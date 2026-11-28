@@ -37,10 +37,10 @@ import {
 } from '@/lib/api';
 
 const VARK_LABELS: Record<VarkMode, string> = {
-  V: 'สายดูภาพ',
-  A: 'สายฟังเล่า',
-  R: 'สายอ่านสรุป',
-  K: 'สายลองทำจริง',
+  V: 'V · สายดูภาพ',
+  A: 'A · สายฟังเล่า',
+  R: 'R · สายอ่านสรุป',
+  K: 'K · สายลองทำจริง',
 };
 
 const TEMPLATE_LABELS: Record<TemplateType, string> = {
@@ -88,7 +88,7 @@ export default function ProofPage() {
 
           const fallback = await generateMission({
             userHash: activeHash,
-            topicId: topicParam || 'ai-prompting',
+            topicId: topicParam || 'personal-finance-503020',
             preferredTemplate: 'matching',
           });
           if (!cancelled) {

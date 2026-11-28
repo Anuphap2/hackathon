@@ -70,7 +70,7 @@ export default function ReadPlayPage() {
 
         const generated = await generateMission({
           userHash: activeUserHash,
-          topicId: topicParam || 'git-branching',
+          topicId: topicParam || 'focus-pomodoro',
           preferredTemplate: 'read',
         });
         if (!cancelled) {
@@ -95,7 +95,7 @@ export default function ReadPlayPage() {
     try {
       const res = await generateMission({
         userHash: 'u_demo_read',
-        topicId: 'git-branching',
+        topicId: 'focus-pomodoro',
         preferredTemplate: 'read',
       });
       saveActiveMission(res);

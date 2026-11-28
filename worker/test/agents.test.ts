@@ -28,16 +28,16 @@ test('Agent 1: routes VARK modes and preferredTemplate to the 3 fixed play route
   assert.equal(visualRoute.templateType, 'visual');
   assert.equal(visualRoute.route, '/play/visual');
 
-  const kinestheticRoute = routeCurriculum({ topicId: 'ai-prompting', varkMode: 'K' });
+  const kinestheticRoute = routeCurriculum({ topicId: 'active-listening', varkMode: 'K' });
   assert.equal(kinestheticRoute.templateType, 'matching');
   assert.equal(kinestheticRoute.route, '/play/matching');
 
-  const readRoute = routeCurriculum({ topicId: 'git-branching', varkMode: 'R' });
+  const readRoute = routeCurriculum({ topicId: 'focus-pomodoro', varkMode: 'R' });
   assert.equal(readRoute.templateType, 'read');
   assert.equal(readRoute.route, '/play/read');
 
   const forcedRoute = routeCurriculum({
-    topicId: 'git-branching',
+    topicId: 'focus-pomodoro',
     varkMode: 'R',
     preferredTemplate: 'visual'
   });
@@ -54,17 +54,17 @@ test('Agent 1: routes VARK modes and preferredTemplate to the 3 fixed play route
     customTopic: 'Docker Container vs VM',
     varkMode: 'V'
   });
-  assert.notEqual(noFalsePositive.topicId, 'ai-prompting');
+  assert.notEqual(noFalsePositive.topicId, 'active-listening');
   assert.equal(noFalsePositive.matchedPreset, undefined);
 });
 
 test('Agent 2: fills [[TAG]] payloads from Fallback Cache when Gemini key is absent and renders templates', async () => {
-  const route = routeCurriculum({ topicId: 'ai-prompting', varkMode: 'K' });
+  const route = routeCurriculum({ topicId: 'active-listening', varkMode: 'K' });
   const mission = await fillMissionTags(route, { env: {} });
 
   assert.equal(mission.source, 'fallback_cache');
   assert.equal(mission.templateType, 'matching');
-  assert.ok(mission.tags['[[TOPIC_TITLE]]'].includes('AI Prompting'));
+  assert.ok(mission.tags['[[TOPIC_TITLE]]'].includes('ศิลปะการฟัง'));
   assert.ok(mission.tags['[[MATCH_PAIR_1]]']?.term);
   assert.ok(mission.tags['[[MATCH_PAIR_4]]']?.meaning);
 
@@ -72,12 +72,12 @@ test('Agent 2: fills [[TAG]] payloads from Fallback Cache when Gemini key is abs
     'หัวข้อ [[TOPIC_TITLE]] ใช้เวลา [[ESTIMATED_MIN]] นาที',
     mission.tags as unknown as Record<string, unknown>
   );
-  assert.ok(rendered.includes('AI Prompting'));
+  assert.ok(rendered.includes('ศิลปะการฟัง'));
   assert.ok(rendered.includes('3 นาที'));
 });
 
 test('Agent 2: aborts slow Gemini calls via AbortController and falls back cleanly', async () => {
-  const route = routeCurriculum({ topicId: 'ui-visual-hierarchy', varkMode: 'V' });
+  const route = routeCurriculum({ topicId: 'sleep-quality-101', varkMode: 'V' });
   const slowFetch: typeof fetch = (_input, init) =>
     new Promise((_resolve, reject) => {
       init?.signal?.addEventListener('abort', () => {
@@ -571,10 +571,10 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     type: 'postback',
     replyToken: 'tok_topic',
     source: { userId: rawLineUserId },
-    postback: { data: 'action=pick_topic&topicId=ai-prompting' }
+    postback: { data: 'action=pick_topic&topicId=sleep-quality-101' }
   });
   assert.equal(missionReply.replies[0]?.type, 'flex');
-  assert.ok(missionReply.replies[0]?.text?.includes('AI Prompting'));
+  assert.ok(missionReply.replies[0]?.text?.includes('นอนหลับให้มีคุณภาพ'));
   const lessonFooter = (
     missionReply.replies[0]?.flexMessage?.contents as {
       footer?: { contents?: Array<{ action?: { type?: string; uri?: string } }> };
@@ -584,7 +584,7 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     lessonFooter?.some(
       (btn) =>
         btn.action?.type === 'uri' &&
-        btn.action?.uri === 'https://liff.line.me/2009999999-sparkstep/play/read?topicId=ai-prompting'
+        btn.action?.uri === 'https://liff.line.me/2009999999-sparkstep/play/read?topicId=sleep-quality-101'
     )
   );
 
@@ -595,7 +595,7 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     mission: { topicId: string; templateType: string } | null;
   };
   assert.equal(activeJson.ok, true);
-  assert.equal(activeJson.mission?.topicId, 'ai-prompting');
+  assert.equal(activeJson.mission?.topicId, 'sleep-quality-101');
   assert.equal(activeJson.mission?.templateType, 'read');
 
   // 5. User types 1-line summary with phone PII -> Agent 3 redacts + returns Verified Micro-Artifact Flex
@@ -1011,7 +1011,7 @@ test('Researcher: falls back to ASCII keyword extraction on OpenAlex when full T
 });
 
 test('Interactive Templates: varkMode A -> /play/audio + [[AUDIO_SCRIPT]], V -> [[ANIMATION_STEPS]], K -> [[GAME_CHALLENGES]]', async () => {
-  const audioRoute = routeCurriculum({ topicId: 'ai-prompting', varkMode: 'A' });
+  const audioRoute = routeCurriculum({ topicId: 'sleep-quality-101', varkMode: 'A' });
   assert.equal(audioRoute.templateType, 'audio');
   assert.equal(audioRoute.route, '/play/audio');
 
@@ -1026,7 +1026,7 @@ test('Interactive Templates: varkMode A -> /play/audio + [[AUDIO_SCRIPT]], V -> 
   assert.equal(visualMission.tags['[[ANIMATION_STEPS]]']?.length, 4);
   assert.ok(visualMission.tags['[[ELI12_ANALOGY]]']);
 
-  const matchingRoute = routeCurriculum({ topicId: 'git-branching', varkMode: 'K' });
+  const matchingRoute = routeCurriculum({ topicId: 'active-listening', varkMode: 'K' });
   const matchingMission = await fillMissionTags(matchingRoute, { env: {}, forceFallback: true });
   assert.equal(matchingMission.templateType, 'matching');
   assert.ok((matchingMission.tags['[[GAME_CHALLENGES]]']?.length ?? 0) >= 2);
@@ -1134,7 +1134,7 @@ test('Roadmap API: GET /api/roadmap returns RoadmapResponse contract and advance
   });
 
   const app = createApp({ storage, env: {} });
-  const initialRes = await app.request(`/api/roadmap?topicId=ai-prompting&userHash=${userHash}`);
+  const initialRes = await app.request(`/api/roadmap?topicId=sleep-quality-101&userHash=${userHash}`);
   assert.equal(initialRes.status, 200);
   const initialJson = (await initialRes.json()) as {
     ok: boolean;
@@ -1154,7 +1154,7 @@ test('Roadmap API: GET /api/roadmap returns RoadmapResponse contract and advance
   };
   assert.equal(initialJson.ok, true);
   assert.equal(initialJson.streakCount, 0);
-  assert.equal(initialJson.roadmap.topicId, 'ai-prompting');
+  assert.equal(initialJson.roadmap.topicId, 'sleep-quality-101');
   assert.equal(initialJson.roadmap.currentStep, 1);
   assert.equal(initialJson.roadmap.steps.length, 4);
   assert.equal(initialJson.roadmap.steps[0]?.step, 1);
@@ -1170,11 +1170,11 @@ test('Roadmap API: GET /api/roadmap returns RoadmapResponse contract and advance
   await storage.saveProof({
     id: 'proof_rm_1',
     userHash,
-    missionId: 'm_ai-prompting_1',
-    topicTitle: 'AI Prompting 101',
+    missionId: 'm_sleep-quality-101_1',
+    topicTitle: 'นอนหลับให้มีคุณภาพ',
     templateType: 'visual',
     varkMode: 'V',
-    sanitizedSummary: 'Role + Task + Format',
+    sanitizedSummary: 'งดคาเฟอีนหลังบ่าย 2 และวางหน้าจอก่อนนอน 30 นาที',
     redactedPiiTypes: [],
     auditorFeedback: 'Great!',
     flexMessage: {},
@@ -1183,7 +1183,7 @@ test('Roadmap API: GET /api/roadmap returns RoadmapResponse contract and advance
   });
   await storage.incrementUserStreak(userHash);
 
-  const nextRes = await app.request(`/api/roadmap?topicId=ai-prompting&userHash=${userHash}`);
+  const nextRes = await app.request(`/api/roadmap?topicId=sleep-quality-101&userHash=${userHash}`);
   assert.equal(nextRes.status, 200);
   const nextJson = (await nextRes.json()) as typeof initialJson;
   assert.equal(nextJson.streakCount, 1);
@@ -1298,11 +1298,11 @@ test('Security, PDPA Purge, Thai Safety & Daily Streak hardening', async () => {
   const unauthMissionRes = await securedApp.request('/api/mission/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ userHash: realHash, topicId: 'ai-prompting' })
+    body: JSON.stringify({ userHash: realHash, topicId: 'sleep-quality-101' })
   });
   assert.equal(unauthMissionRes.status, 401);
 
-  const unauthRoadmapRes = await securedApp.request(`/api/roadmap?topicId=ai-prompting&userHash=${realHash}`);
+  const unauthRoadmapRes = await securedApp.request(`/api/roadmap?topicId=sleep-quality-101&userHash=${realHash}`);
   assert.equal(unauthRoadmapRes.status, 401);
 
   // 7. Daily Streak: 3 consecutive days -> 3, missing 1 day or 7 days -> resets to 1
@@ -1347,11 +1347,11 @@ test('Security, PDPA Purge, Thai Safety & Daily Streak hardening', async () => {
   const anonMissionRes = await securedApp.request('/api/mission/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topicId: 'ai-prompting' })
+    body: JSON.stringify({ topicId: 'sleep-quality-101' })
   });
   assert.ok(anonMissionRes.status === 400 || anonMissionRes.status === 401);
 
-  const anonRoadmapRes = await securedApp.request('/api/roadmap?topicId=ai-prompting');
+  const anonRoadmapRes = await securedApp.request('/api/roadmap?topicId=sleep-quality-101');
   assert.ok(anonRoadmapRes.status === 400 || anonRoadmapRes.status === 401);
 
   // 9. Webhook Fail Closed: 500 when LINE_CHANNEL_ACCESS_TOKEN is set without LINE_CHANNEL_SECRET
@@ -1368,9 +1368,9 @@ test('Security, PDPA Purge, Thai Safety & Daily Streak hardening', async () => {
 
   // 10. Rate Limiter: returns 429 after exceeding rateLimitMax
   const limitedApp = createApp({ storage, env: {}, rateLimitMax: 2 });
-  const r1 = await limitedApp.request('/api/roadmap?topicId=ai-prompting');
-  const r2 = await limitedApp.request('/api/roadmap?topicId=ai-prompting');
-  const r3 = await limitedApp.request('/api/roadmap?topicId=ai-prompting');
+  const r1 = await limitedApp.request('/api/roadmap?topicId=sleep-quality-101');
+  const r2 = await limitedApp.request('/api/roadmap?topicId=sleep-quality-101');
+  const r3 = await limitedApp.request('/api/roadmap?topicId=sleep-quality-101');
   assert.equal(r1.status, 200);
   assert.equal(r2.status, 200);
   assert.equal(r3.status, 429);
@@ -1507,15 +1507,15 @@ test('Flex Cards: all non-image cards share one unified pattern while image card
   }
 
   // 2. All non-image Flex cards follow the single StandardFlexBubble anatomy
-  const route = routeCurriculum({ topicId: 'ai-prompting', varkMode: 'V' });
+  const route = routeCurriculum({ topicId: 'sleep-quality-101', varkMode: 'V' });
   const mission = await fillMissionTags(route, { env: {}, forceFallback: true });
   const proofArtifact = auditProofSubmission({
     userHash: 'u_pattern_check',
     missionId: mission.missionId,
-    topicTitle: 'AI Prompting 101',
+    topicTitle: 'นอนหลับให้มีคุณภาพ',
     templateType: 'visual',
     varkMode: 'V',
-    summaryText: 'ระบุ Role + Task + Format ชัดเจนตั้งแต่รอบแรก'
+    summaryText: 'งดคาเฟอีนหลังบ่าย 2 และวางหน้าจอก่อนนอน 30 นาที'
   });
 
   const quizCarousel = buildVarkQuizCarouselFlexMessage().contents as { contents: Record<string, unknown>[] };

@@ -41,7 +41,7 @@ function RoadmapPageContent() {
   useEffect(() => {
     const active = loadActiveMission();
     const topicIdParam =
-      searchParams.get('topicId') || active?.topicId || 'ai-prompting';
+      searchParams.get('topicId') || active?.topicId || 'personal-finance-503020';
     const topicTitleParam = searchParams.get('topicTitle') || undefined;
 
     let cancelled = false;

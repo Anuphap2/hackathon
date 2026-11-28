@@ -69,7 +69,7 @@ export default function AudioPlayPage() {
 
         const generated = await generateMission({
           userHash: activeUserHash,
-          topicId: topicParam || 'ai-prompting',
+          topicId: topicParam || 'sleep-quality-101',
           preferredTemplate: 'audio',
         });
         if (!cancelled) {
@@ -94,7 +94,7 @@ export default function AudioPlayPage() {
     try {
       const res = await generateMission({
         userHash: 'u_demo_audio',
-        topicId: 'ai-prompting',
+        topicId: 'sleep-quality-101',
         preferredTemplate: 'audio',
       });
       saveActiveMission(res);

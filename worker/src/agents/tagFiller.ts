@@ -340,7 +340,7 @@ async function tryGroqSynthesize(
           {
             role: 'system',
             content:
-              'You are SparkStep Agent 2 (Grounded Tag Synthesizer). Output ONLY valid JSON matching the requested [[TAG]] schema in warm, engaging conversational Thai.'
+              'You are 1st-ep Agent 2 (Grounded Tag Synthesizer). Output ONLY valid JSON matching the requested [[TAG]] schema in warm, engaging conversational Thai.'
           },
           {
             role: 'user',

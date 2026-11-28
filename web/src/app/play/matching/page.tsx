@@ -119,7 +119,7 @@ export default function MatchingPlayPage() {
 
         const generated = await generateMission({
           userHash: activeUserHash,
-          topicId: topicParam || 'ai-prompting',
+          topicId: topicParam || 'active-listening',
           preferredTemplate: 'matching',
         });
         if (!cancelled) {
@@ -269,7 +269,7 @@ export default function MatchingPlayPage() {
     try {
       const res = await generateMission({
         userHash: 'u_demo_matching',
-        topicId: 'ai-prompting',
+        topicId: 'active-listening',
         preferredTemplate: 'matching',
       });
       saveActiveMission(res);

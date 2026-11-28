@@ -163,10 +163,10 @@ const VARK_LABELS: Record<VarkMode, string> = {
 };
 
 const PRESET_TOPIC_SHORT_LABELS: Record<string, string> = {
-  'ai-prompting': 'AI Prompting 101',
   'personal-finance-503020': 'การเงิน 50/30/20',
-  'git-branching': 'Git Branch & PR',
-  'ui-visual-hierarchy': 'UI Visual Hierarchy'
+  'sleep-quality-101': 'นอนหลับคุณภาพ',
+  'active-listening': 'ศิลปะการฟัง',
+  'focus-pomodoro': 'โฟกัส 25 นาที'
 };
 
 function topicQuickReplies(): SimulatorQuickReply[] {

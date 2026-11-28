@@ -26,10 +26,10 @@ import {
 } from '@/lib/liff-client';
 
 const VARK_LABELS: Record<VarkMode, string> = {
-  V: 'สายดูภาพ',
-  A: 'สายฟังเล่า',
-  R: 'สายอ่านสรุป',
-  K: 'สายลองทำจริง',
+  V: 'V · สายดูภาพ',
+  A: 'A · สายฟังเล่า',
+  R: 'R · สายอ่านสรุป',
+  K: 'K · สายลองทำจริง',
 };
 
 const TEMPLATE_LABELS: Record<TemplateType, string> = {

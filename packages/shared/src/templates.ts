@@ -2,40 +2,40 @@ import type { MissionTopic, PlayRoute, TemplateType } from './types.js';
 
 export const PRESET_TOPICS: MissionTopic[] = [
   {
-    id: 'ai-prompting',
-    title: 'AI Prompting 101: สูตรสั่ง AI ให้แม่นในครั้งเดียว',
-    subtitle: 'Role + Context + Task + Format เพื่อลดการแก้คำตอบซ้ำ',
-    category: 'AI & Productivity',
-    estimatedMin: 3,
-    recommendedTemplates: ['matching', 'read', 'visual'],
-    keywords: ['ai', 'prompt', 'chatgpt', 'gemini', 'เขียนพรอมต์', 'สั่งเอไอ']
-  },
-  {
     id: 'personal-finance-503020',
-    title: 'Personal Finance 50/30/20: แบ่งเงินเดือนให้เหลือเก็บ',
-    subtitle: 'สูตร Need 50% / Want 30% / Savings 20% ที่ปรับตามรายได้จริงได้',
-    category: 'Money & Life',
+    title: 'การเงินส่วนบุคคล 50/30/20: แบ่งเงินให้เหลือเก็บ',
+    subtitle: 'สูตรรายจ่ายจำเป็น 50% ความสุข 30% และเงินออม 20% ที่ปรับใช้ได้จริงทุกวัย',
+    category: 'การเงินและชีวิต',
     estimatedMin: 3,
     recommendedTemplates: ['visual', 'read', 'matching'],
     keywords: ['finance', 'money', '50/30/20', 'ออมเงิน', 'การเงิน', 'เงินเดือน', 'budget']
   },
   {
-    id: 'git-branching',
-    title: 'Git Branching & PR Flow: แยกโค้ดทำงานแบบไม่พัง',
-    subtitle: 'เข้าใจ main, feature branch, commit และ Pull Request ใน 3 นาที',
-    category: 'Software Craft',
+    id: 'sleep-quality-101',
+    title: 'นอนหลับให้มีคุณภาพ: สูตรตื่นสดชื่นใน 3 นาที',
+    subtitle: 'เข้าใจวงจรการนอน แสงสีฟ้า คาเฟอีน และนิสัยก่อนนอนที่ทำได้คืนนี้เลย',
+    category: 'สุขภาพและร่างกาย',
     estimatedMin: 3,
-    recommendedTemplates: ['matching', 'visual', 'read'],
-    keywords: ['git', 'branch', 'github', 'pr', 'commit', 'merge', 'โค้ด']
+    recommendedTemplates: ['visual', 'audio', 'matching'],
+    keywords: ['sleep', 'นอน', 'หลับ', 'นอนไม่หลับ', 'พักผ่อน', 'สุขภาพการนอน', 'คาเฟอีน']
   },
   {
-    id: 'ui-visual-hierarchy',
-    title: 'UI Visual Hierarchy: จัดลำดับสายตาให้หน้าจออ่านง่าย',
-    subtitle: 'ใช้ Size, Contrast และ Whitespace นำสายตาผู้ใช้สู่ปุ่มสำคัญ',
-    category: 'Design & UX',
+    id: 'active-listening',
+    title: 'ศิลปะการฟังและสื่อสาร: คุยยังไงให้คนอยากเปิดใจ',
+    subtitle: 'ทวนความเข้าใจ ตั้งคำถามปลายเปิด และฟังโดยไม่ด่วนตัดสินใน 3 นาที',
+    category: 'การสื่อสารและความสัมพันธ์',
     estimatedMin: 3,
-    recommendedTemplates: ['visual', 'matching', 'read'],
-    keywords: ['ui', 'ux', 'design', 'hierarchy', 'contrast', 'ออกแบบ', 'หน้าจอ']
+    recommendedTemplates: ['matching', 'audio', 'read'],
+    keywords: ['listen', 'สื่อสาร', 'การฟัง', 'คุย', 'ความสัมพันธ์', 'active listening', 'เข้าใจกัน']
+  },
+  {
+    id: 'focus-pomodoro',
+    title: 'เทคนิคโฟกัสและจำแม่น: สูตร 25 นาทีไม่วอกแวก',
+    subtitle: 'ใช้ Pomodoro + การทวนความจำแบบ Active Recall ให้ทำเสร็จไวโดยไม่ล้า',
+    category: 'การเรียนรู้และเวลา',
+    estimatedMin: 3,
+    recommendedTemplates: ['read', 'matching', 'visual'],
+    keywords: ['pomodoro', 'โฟกัส', 'สมาธิ', 'จำแม่น', 'อ่านหนังสือ', 'บริหารเวลา', 'active recall']
   }
 ];
 
