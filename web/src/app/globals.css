@@ -74,7 +74,15 @@ body {
   transform-origin: bottom;
 }
 
-/* Star Character SVG Rigging & Animations (from character/star_character_vector_animation_studio.html) */
+/* Star Character SVG Rigging & Animations (from character/star_character_vector_animation_studio.html)
+ *
+ * Each mood has 3 acts. StarCharacter.tsx rotates acts at a loop boundary of #character-root
+ * (animationiteration), so every act's keyframes start and end on that mood's BASE pose:
+ *   idle      base: everything at 0
+ *   celebrate base: arms up (left 120deg, right -120deg)
+ *   thinking  base: right hand at chin (-72deg, -6px), head 8deg, left arm -12deg
+ * Within an act, all parts share one duration so they stay in sync.
+ */
 .star-svg #character-root {
   transform-origin: 200px 345px;
   transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -87,54 +95,265 @@ body {
 .star-svg #left-foot { transform-origin: 162px 320px; }
 .star-svg #right-foot { transform-origin: 238px 320px; }
 .star-svg #ground-shadow { transform-origin: 200px 350px; }
-
-.star-svg.anim-idle #character-root { animation: idleBreathe 2.6s ease-in-out infinite; }
-.star-svg.anim-idle #star-head-group { animation: idleHeadTilt 4.2s ease-in-out infinite; }
-.star-svg.anim-idle #left-arm { animation: idleArmLeft 2.6s ease-in-out infinite; }
-.star-svg.anim-idle #right-arm { animation: idleArmWave 7.8s ease-in-out infinite; }
-/* idle extras: blink + glance around (also while thinking) */
 .star-svg .star-pupils,
 .star-svg .star-look { transform-box: fill-box; transform-origin: center; }
+
+/* blink runs in every act of idle + thinking */
 .star-svg.anim-idle .star-pupils,
 .star-svg.anim-thinking .star-pupils { animation: starBlink 4.4s ease-in-out infinite; }
-.star-svg.anim-idle .star-look { animation: starGlance 7.8s ease-in-out infinite; }
-.star-bubble { animation: bubbleIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; transform-origin: left center; }
-.star-svg.anim-idle #ground-shadow { animation: idleShadow 2.6s ease-in-out infinite; }
 
-.star-svg.anim-celebrate #character-root { animation: celebrateJump 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
-.star-svg.anim-celebrate #left-arm { animation: celebrateArmLeft 0.45s ease-in-out infinite alternate; }
-.star-svg.anim-celebrate #right-arm { animation: celebrateArmRight 0.45s ease-in-out infinite alternate; }
-.star-svg.anim-celebrate #star-head-group { animation: celebrateHead 0.9s ease-in-out infinite; }
-.star-svg.anim-celebrate #ground-shadow { animation: celebrateShadow 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+/* ---------- IDLE ---------- */
+/* act 1: breathe + glance around */
+.star-svg.anim-idle.act-1 #character-root { animation: idleBreathe 2.6s ease-in-out infinite; }
+.star-svg.anim-idle.act-1 #star-head-group { animation: idleHeadTilt 2.6s ease-in-out infinite; }
+.star-svg.anim-idle.act-1 #left-arm { animation: idleArmLeft 2.6s ease-in-out infinite; }
+.star-svg.anim-idle.act-1 #right-arm { animation: idleArmRight 2.6s ease-in-out infinite; }
+.star-svg.anim-idle.act-1 .star-look { animation: starGlance 5.2s ease-in-out infinite; }
+.star-svg.anim-idle.act-1 #ground-shadow { animation: idleShadow 2.6s ease-in-out infinite; }
+/* act 2: wave hello */
+.star-svg.anim-idle.act-2 #character-root { animation: idleWaveBody 2.4s ease-in-out infinite; }
+.star-svg.anim-idle.act-2 #right-arm { animation: idleWaveArm 2.4s ease-in-out infinite; }
+.star-svg.anim-idle.act-2 #star-head-group { animation: idleWaveHead 2.4s ease-in-out infinite; }
+.star-svg.anim-idle.act-2 #left-arm { animation: idleArmLeft 2.4s ease-in-out infinite; }
+/* act 3: little side-to-side hops */
+.star-svg.anim-idle.act-3 #character-root { animation: idleHop 1.6s ease-in-out infinite; }
+.star-svg.anim-idle.act-3 #left-foot { animation: idleFootL 1.6s ease-in-out infinite; }
+.star-svg.anim-idle.act-3 #right-foot { animation: idleFootR 1.6s ease-in-out infinite; }
+.star-svg.anim-idle.act-3 #left-arm { animation: idleSwingL 1.6s ease-in-out infinite; }
+.star-svg.anim-idle.act-3 #right-arm { animation: idleSwingR 1.6s ease-in-out infinite; }
+.star-svg.anim-idle.act-3 #ground-shadow { animation: idleHopShadow 1.6s ease-in-out infinite; }
 
-.star-svg.anim-thinking #character-root { animation: thinkSway 3s ease-in-out infinite; }
-.star-svg.anim-thinking #star-head-group { animation: thinkHead 3s ease-in-out infinite; }
-.star-svg.anim-thinking #right-arm { animation: thinkArm 3s ease-in-out infinite; }
+/* ---------- CELEBRATE ---------- */
+.star-svg.anim-celebrate #left-arm { transform: rotate(120deg); }
+.star-svg.anim-celebrate #right-arm { transform: rotate(-120deg); }
+/* act 1: big jump, arms wiggling up */
+.star-svg.anim-celebrate.act-1 #character-root { animation: celebrateJump 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+.star-svg.anim-celebrate.act-1 #left-arm { animation: celebrateArmLeft 0.9s ease-in-out infinite; }
+.star-svg.anim-celebrate.act-1 #right-arm { animation: celebrateArmRight 0.9s ease-in-out infinite; }
+.star-svg.anim-celebrate.act-1 #star-head-group { animation: celebrateHead 0.9s ease-in-out infinite; }
+.star-svg.anim-celebrate.act-1 #ground-shadow { animation: celebrateShadow 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+/* act 2: spin around on a hop */
+.star-svg.anim-celebrate.act-2 #character-root { animation: celebrateSpin 1.2s ease-in-out infinite; }
+.star-svg.anim-celebrate.act-2 #ground-shadow { animation: celebrateSpinShadow 1.2s ease-in-out infinite; }
+/* act 3: fist pumps */
+.star-svg.anim-celebrate.act-3 #character-root { animation: celebrateBounce 0.8s ease-in-out infinite; }
+.star-svg.anim-celebrate.act-3 #left-arm { animation: celebratePumpL 0.8s ease-in-out infinite; }
+.star-svg.anim-celebrate.act-3 #right-arm { animation: celebratePumpR 0.8s ease-in-out infinite; }
+.star-svg.anim-celebrate.act-3 #star-head-group { animation: celebrateNod 0.8s ease-in-out infinite; }
+
+/* ---------- THINKING ---------- */
 .star-svg.anim-thinking #left-arm { transform: rotate(-12deg); }
+.star-svg.anim-thinking #right-arm { transform: rotate(-72deg) translateY(-6px); }
+.star-svg.anim-thinking #star-head-group { transform: rotate(8deg); }
+/* act 1: tap chin */
+.star-svg.anim-thinking.act-1 #character-root { animation: thinkSway 3s ease-in-out infinite; }
+.star-svg.anim-thinking.act-1 #star-head-group { animation: thinkHead 3s ease-in-out infinite; }
+.star-svg.anim-thinking.act-1 #right-arm { animation: thinkArm 3s ease-in-out infinite; }
+/* act 2: look up and scratch head */
+.star-svg.anim-thinking.act-2 #character-root { animation: thinkLookBody 3s ease-in-out infinite; }
+.star-svg.anim-thinking.act-2 #right-arm { animation: thinkScratch 3s ease-in-out infinite; }
+.star-svg.anim-thinking.act-2 #star-head-group { animation: thinkLookHead 3s ease-in-out infinite; }
+.star-svg.anim-thinking.act-2 .star-look { animation: thinkLookUp 3s ease-in-out infinite; }
+/* act 3: pace left and right */
+.star-svg.anim-thinking.act-3 #character-root { animation: thinkPace 3.2s ease-in-out infinite; }
+.star-svg.anim-thinking.act-3 #left-foot { animation: thinkStepL 3.2s ease-in-out infinite; }
+.star-svg.anim-thinking.act-3 #right-foot { animation: thinkStepR 3.2s ease-in-out infinite; }
+.star-svg.anim-thinking.act-3 #ground-shadow { animation: thinkPaceShadow 3.2s ease-in-out infinite; }
 
+.star-bubble { animation: bubbleIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; transform-origin: left center; }
 .star-svg.boop-active #character-root { animation: boopElastic 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
 .star-svg .fx-pop { transform-box: fill-box; transform-origin: center; animation: fxPopAnim 1.4s ease-in-out infinite; }
 .star-svg .fx-pop-delay { transform-box: fill-box; transform-origin: center; animation: fxPopAnim 1.4s ease-in-out 0.45s infinite; }
 .star-svg .fx-float { animation: fxFloatAnim 2.2s ease-in-out infinite; }
 
+/* idle keyframes */
 @keyframes idleBreathe {
-  0%, 100% { transform: translateY(0px) scaleX(1.01) scaleY(0.99); }
+  0%, 100% { transform: translateY(0) scaleX(1) scaleY(1); }
   50% { transform: translateY(-16px) scaleX(0.98) scaleY(1.03); }
 }
-@keyframes idleArmWave {
+@keyframes idleHeadTilt {
   0%, 100% { transform: rotate(0deg); }
-  8% { transform: rotate(-7deg); }
-  16% { transform: rotate(0deg); }
-  25% { transform: rotate(-7deg); }
-  33% { transform: rotate(0deg); }
-  42% { transform: rotate(-7deg); }
-  52% { transform: rotate(-118deg); }
-  58% { transform: rotate(-142deg); }
-  64% { transform: rotate(-118deg); }
-  70% { transform: rotate(-142deg); }
-  76% { transform: rotate(-118deg); }
-  86% { transform: rotate(0deg); }
+  30% { transform: rotate(3deg); }
+  70% { transform: rotate(-2.5deg); }
 }
+@keyframes idleArmLeft {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(7deg); }
+}
+@keyframes idleArmRight {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-7deg); }
+}
+@keyframes idleShadow {
+  0%, 100% { transform: scaleX(1); opacity: 1; }
+  50% { transform: scaleX(0.93); opacity: 0.75; }
+}
+@keyframes idleWaveBody {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(-2deg); }
+}
+@keyframes idleWaveArm {
+  0%, 100% { transform: rotate(0deg); }
+  18% { transform: rotate(-125deg); }
+  32% { transform: rotate(-152deg); }
+  46% { transform: rotate(-122deg); }
+  60% { transform: rotate(-152deg); }
+  74% { transform: rotate(-125deg); }
+  90% { transform: rotate(-10deg); }
+}
+@keyframes idleWaveHead {
+  0%, 100% { transform: rotate(0deg); }
+  20%, 75% { transform: rotate(6deg); }
+}
+@keyframes idleHop {
+  0%, 100% { transform: translate(0, 0); }
+  12% { transform: translate(-4px, 0) scaleY(0.94); }
+  25% { transform: translate(-10px, -18px) scaleY(1.04); }
+  38% { transform: translate(-12px, 0) scaleY(0.95); }
+  50% { transform: translate(-6px, 0); }
+  62% { transform: translate(4px, 0) scaleY(0.94); }
+  75% { transform: translate(10px, -18px) scaleY(1.04); }
+  88% { transform: translate(12px, 0) scaleY(0.95); }
+}
+@keyframes idleFootL {
+  0%, 50%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-8px) rotate(-10deg); }
+}
+@keyframes idleFootR {
+  0%, 50%, 100% { transform: translateY(0); }
+  75% { transform: translateY(-8px) rotate(10deg); }
+}
+@keyframes idleSwingL {
+  0%, 50%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(28deg); }
+  75% { transform: rotate(-12deg); }
+}
+@keyframes idleSwingR {
+  0%, 50%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(12deg); }
+  75% { transform: rotate(-28deg); }
+}
+@keyframes idleHopShadow {
+  0%, 50%, 100% { transform: scaleX(1); opacity: 1; }
+  25%, 75% { transform: scaleX(0.8); opacity: 0.55; }
+}
+
+/* celebrate keyframes (base: arms up 120 / -120) */
+@keyframes celebrateJump {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  12% { transform: translateY(0) scale(1.12, 0.88); }
+  30% { transform: translateY(-14px) scale(0.92, 1.1); }
+  52% { transform: translateY(-38px) scale(0.96, 1.05); }
+  78% { transform: translateY(0) scale(1.14, 0.86); }
+  90% { transform: translateY(-4px) scale(0.98, 1.02); }
+}
+@keyframes celebrateArmLeft {
+  0%, 50%, 100% { transform: rotate(120deg); }
+  25%, 75% { transform: rotate(145deg); }
+}
+@keyframes celebrateArmRight {
+  0%, 50%, 100% { transform: rotate(-120deg); }
+  25%, 75% { transform: rotate(-145deg); }
+}
+@keyframes celebrateHead {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-5deg); }
+  75% { transform: rotate(5deg); }
+}
+@keyframes celebrateShadow {
+  0%, 100% { transform: scaleX(1); opacity: 1; }
+  52% { transform: scaleX(0.62); opacity: 0.4; }
+  78% { transform: scaleX(1.12); opacity: 1; }
+}
+@keyframes celebrateSpin {
+  0%, 100% { transform: translateY(0) scaleX(1); }
+  15% { transform: translateY(0) scale(1.08, 0.92); }
+  35% { transform: translateY(-26px) scaleX(0.15); }
+  50% { transform: translateY(-30px) scaleX(-1); }
+  65% { transform: translateY(-26px) scaleX(-0.15); }
+  85% { transform: translateY(0) scale(1.08, 0.92); }
+}
+@keyframes celebrateSpinShadow {
+  0%, 100% { transform: scaleX(1); opacity: 1; }
+  50% { transform: scaleX(0.7); opacity: 0.45; }
+}
+@keyframes celebrateBounce {
+  0%, 50%, 100% { transform: translateY(0) scale(1, 1); }
+  25%, 75% { transform: translateY(-8px) scale(0.98, 1.02); }
+}
+@keyframes celebratePumpL {
+  0%, 100% { transform: rotate(120deg); }
+  25% { transform: rotate(165deg); }
+  50% { transform: rotate(120deg); }
+  75% { transform: rotate(60deg); }
+}
+@keyframes celebratePumpR {
+  0%, 100% { transform: rotate(-120deg); }
+  25% { transform: rotate(-60deg); }
+  50% { transform: rotate(-120deg); }
+  75% { transform: rotate(-165deg); }
+}
+@keyframes celebrateNod {
+  0%, 50%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg) translateY(2px); }
+  75% { transform: rotate(6deg) translateY(2px); }
+}
+
+/* thinking keyframes (base: hand at chin, head 8deg) */
+@keyframes thinkSway {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(1.5deg); }
+}
+@keyframes thinkHead {
+  0%, 100% { transform: rotate(8deg); }
+  50% { transform: rotate(12deg); }
+}
+@keyframes thinkArm {
+  0%, 100% { transform: rotate(-72deg) translateY(-6px); }
+  20%, 60% { transform: rotate(-80deg) translateY(-9px); }
+  40%, 80% { transform: rotate(-72deg) translateY(-6px); }
+}
+@keyframes thinkLookBody {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes thinkScratch {
+  0%, 100% { transform: rotate(-72deg) translateY(-6px); }
+  25% { transform: rotate(-150deg) translateY(-4px); }
+  35% { transform: rotate(-160deg) translateY(-4px); }
+  45% { transform: rotate(-148deg) translateY(-4px); }
+  55% { transform: rotate(-160deg) translateY(-4px); }
+  75% { transform: rotate(-72deg) translateY(-6px); }
+}
+@keyframes thinkLookHead {
+  0%, 100% { transform: rotate(8deg); }
+  40%, 60% { transform: rotate(-8deg); }
+}
+@keyframes thinkLookUp {
+  0%, 100% { transform: translate(0, 0); }
+  30%, 70% { transform: translate(-4px, -8px); }
+}
+@keyframes thinkPace {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-14px) rotate(-2deg); }
+  50% { transform: translateX(0) rotate(0deg); }
+  75% { transform: translateX(14px) rotate(2deg); }
+}
+@keyframes thinkStepL {
+  0%, 25%, 50%, 75%, 100% { transform: translateY(0); }
+  12%, 62% { transform: translateY(-7px); }
+}
+@keyframes thinkStepR {
+  0%, 25%, 50%, 75%, 100% { transform: translateY(0); }
+  37%, 87% { transform: translateY(-7px); }
+}
+@keyframes thinkPaceShadow {
+  0%, 50%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-14px); }
+  75% { transform: translateX(14px); }
+}
+
+/* shared */
 @keyframes starBlink {
   0%, 90%, 100% { transform: scaleY(1); }
   93% { transform: scaleY(0.08); }
@@ -149,60 +368,6 @@ body {
 @keyframes bubbleIn {
   0% { opacity: 0; transform: scale(0.85) translateX(-6px); }
   100% { opacity: 1; transform: scale(1) translateX(0); }
-}
-@keyframes idleHeadTilt {
-  0%, 100% { transform: rotate(0deg); }
-  30% { transform: rotate(2.5deg); }
-  70% { transform: rotate(-2deg); }
-}
-@keyframes idleArmLeft {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(7deg); }
-}
-@keyframes idleArmRight {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-7deg); }
-}
-@keyframes idleShadow {
-  0%, 100% { transform: scaleX(1); opacity: 1; }
-  50% { transform: scaleX(0.93); opacity: 0.75; }
-}
-@keyframes celebrateJump {
-  0% { transform: translateY(0) scaleX(1.12) scaleY(0.88); }
-  20% { transform: translateY(-10px) scaleX(0.92) scaleY(1.1); }
-  48% { transform: translateY(-38px) scaleX(0.96) scaleY(1.05); }
-  75% { transform: translateY(0px) scaleX(1.14) scaleY(0.86); }
-  90% { transform: translateY(-4px) scaleX(0.98) scaleY(1.02); }
-  100% { transform: translateY(0) scaleX(1.12) scaleY(0.88); }
-}
-@keyframes celebrateArmLeft {
-  0% { transform: rotate(105deg); }
-  100% { transform: rotate(142deg); }
-}
-@keyframes celebrateArmRight {
-  0% { transform: rotate(-105deg); }
-  100% { transform: rotate(-142deg); }
-}
-@keyframes celebrateHead {
-  0%, 100% { transform: rotate(-4deg); }
-  50% { transform: rotate(4deg); }
-}
-@keyframes celebrateShadow {
-  0%, 100% { transform: scaleX(1.08); opacity: 1; }
-  48% { transform: scaleX(0.62); opacity: 0.4; }
-  75% { transform: scaleX(1.12); opacity: 1; }
-}
-@keyframes thinkSway {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-3px) rotate(1.5deg); }
-}
-@keyframes thinkHead {
-  0%, 100% { transform: rotate(8deg); }
-  50% { transform: rotate(12deg); }
-}
-@keyframes thinkArm {
-  0%, 100% { transform: rotate(-72deg) translateY(-6px); }
-  50% { transform: rotate(-80deg) translateY(-9px); }
 }
 @keyframes boopElastic {
   0% { transform: scale(1, 1); }

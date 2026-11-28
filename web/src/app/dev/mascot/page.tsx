@@ -1,8 +1,9 @@
 import { notFound } from 'next/navigation';
-import { StarCharacter, type StarMood } from '@/components/StarCharacter';
+import { StarCharacter } from '@/components/StarCharacter';
+import { STAR_ACT_NAMES, type StarAct, type StarMood } from '@/components/starActs';
 
 /**
- * Temporary dev-only gallery of every StarCharacter mood, size and streak badge.
+ * Temporary dev-only gallery of every StarCharacter mood and its 3 acts.
  * Open http://localhost:3000/dev/mascot while running `npm run dev`.
  * Returns 404 in production builds.
  */
@@ -14,7 +15,7 @@ const MOODS: { mood: StarMood; use: string; speech: string }[] = [
   { mood: 'celebrate', use: 'ทำภารกิจสำเร็จ / ตอบถูก', speech: 'เย้! ทำสำเร็จแล้ว เก่งมาก' },
 ];
 
-const SIZES = ['sm', 'md', 'lg'] as const;
+const ACTS: StarAct[] = [1, 2, 3];
 const STREAKS = [1, 3, 5];
 
 export default function MascotGalleryPage() {
@@ -25,8 +26,8 @@ export default function MascotGalleryPage() {
       <header className="space-y-1">
         <h1 className="text-base font-bold">Mascot gallery (dev only)</h1>
         <p className="text-xs text-muted-strong">
-          ทุกท่าของ <code>&lt;StarCharacter /&gt;</code> แตะตัวละครเพื่อดูท่าเด้ง หน้านี้เปิดได้เฉพาะตอน{' '}
-          <code>npm run dev</code>
+          แต่ละอารมณ์มี 3 ท่า ในแอปจะสลับท่าเองหลังเล่นจบรอบ (สุ่มท่าถัดไป) แตะตัวละครเพื่อดูท่าเด้ง
+          หน้านี้เปิดได้เฉพาะตอน <code>npm run dev</code>
         </p>
       </header>
 
@@ -36,19 +37,21 @@ export default function MascotGalleryPage() {
             <h2 className="text-sm font-bold">
               <code>mood=&quot;{mood}&quot;</code>
             </h2>
-            <span className="text-[11px] text-muted">{use}</span>
+            <span className="text-xs text-muted">{use}</span>
           </div>
 
-          <div className="flex items-end gap-4">
-            {SIZES.map((size) => (
-              <div key={size} className="flex flex-col items-center gap-1">
-                <StarCharacter mood={mood} size={size} />
-                <span className="text-[10px] text-muted">size=&quot;{size}&quot;</span>
+          <div className="grid grid-cols-3 gap-2">
+            {ACTS.map((act) => (
+              <div key={act} className="flex flex-col items-center gap-1 text-center">
+                <StarCharacter mood={mood} size="md" act={act} />
+                <span className="text-xs font-bold">ท่า {act}</span>
+                <span className="text-xs text-muted leading-tight">{STAR_ACT_NAMES[mood][act - 1]}</span>
               </div>
             ))}
           </div>
 
-          <div className="border-t border-line pt-3">
+          <div className="border-t border-line pt-3 space-y-1">
+            <span className="text-xs text-muted">แบบที่ใช้ในแอป (สลับท่าอัตโนมัติ)</span>
             <StarCharacter mood={mood} size="sm" speech={speech} />
           </div>
         </section>

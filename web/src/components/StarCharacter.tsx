@@ -1,8 +1,12 @@
 'use client';
 
-import React, { useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 
-export type StarMood = 'idle' | 'celebrate' | 'thinking';
+import { type StarAct, type StarMood } from './starActs';
+
+export type { StarAct, StarMood } from './starActs';
+
+const LOOPS_PER_ACT: Record<StarMood, number> = { idle: 2, celebrate: 3, thinking: 2 };
 
 export interface StarCharacterProps {
   mood?: StarMood;
@@ -10,6 +14,8 @@ export interface StarCharacterProps {
   streakCount?: number;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  /** Pin one act (e.g. for the dev gallery). Omit to rotate through all 3. */
+  act?: StarAct;
 }
 
 function getGrowthBadge(streakCount?: number): string | null {
@@ -25,9 +31,48 @@ export function StarCharacter({
   streakCount,
   size = 'md',
   className = '',
+  act,
 }: StarCharacterProps) {
   const uid = useId().replace(/:/g, '');
   const [booping, setBooping] = useState(false);
+  const [autoAct, setAutoAct] = useState<StarAct>(1);
+  const [loops, setLoops] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReduceMotion(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  // a new mood always starts from its first act
+  useEffect(() => {
+    setAutoAct(1);
+    setLoops(0);
+  }, [mood]);
+
+  const handleLoop = useCallback(
+    (e: React.AnimationEvent<SVGSVGElement>) => {
+      if (act || reduceMotion || booping) return;
+      if ((e.target as Element).id !== 'character-root') return;
+      const next = loops + 1;
+      if (next < LOOPS_PER_ACT[mood]) {
+        setLoops(next);
+        return;
+      }
+      setLoops(0);
+      // pick a different act at random so the order does not feel scripted
+      setAutoAct((cur) => {
+        const options = ([1, 2, 3] as StarAct[]).filter((a) => a !== cur);
+        return options[Math.floor(Math.random() * options.length)];
+      });
+    },
+    [act, reduceMotion, booping, loops, mood],
+  );
+
+  const currentAct: StarAct = act ?? autoAct;
 
   const sizeClass =
     size === 'sm' ? 'w-16 h-16' : size === 'lg' ? 'w-32 h-32' : 'w-24 h-24';
@@ -55,7 +100,9 @@ export function StarCharacter({
         className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
       >
         <svg
-          className={`star-svg ${sizeClass} ${animClass} ${booping ? 'boop-active' : ''}`}
+          className={`star-svg ${sizeClass} ${animClass} act-${currentAct} ${booping ? 'boop-active' : ''}`}
+          onAnimationIteration={handleLoop}
+          data-act={currentAct}
           viewBox="0 0 400 400"
           xmlns="http://www.w3.org/2000/svg"
           role="img"
