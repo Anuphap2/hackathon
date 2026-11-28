@@ -301,7 +301,7 @@ function normalizeToSimMessage(raw: unknown, index: number): SimulatorChatMessag
         id,
         sender: 'bot',
         type: 'flex',
-        text: typeof obj.altText === 'string' ? obj.altText : 'Verified Micro-Artifact',
+        text: typeof obj.altText === 'string' ? obj.altText : 'บันทึกการเรียนรู้',
         flexMessage: obj,
         timestamp: now,
       };
@@ -311,7 +311,7 @@ function normalizeToSimMessage(raw: unknown, index: number): SimulatorChatMessag
       id,
       sender: 'bot',
       type: 'flex',
-      text: 'Verified Micro-Artifact Card',
+      text: 'การ์ดบันทึกการเรียนรู้',
       flexMessage: obj,
       timestamp: now,
     };

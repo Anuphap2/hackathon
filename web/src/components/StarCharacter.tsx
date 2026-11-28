@@ -1,8 +1,12 @@
 'use client';
 
-import React, { useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 
-export type StarMood = 'idle' | 'celebrate' | 'thinking';
+import { type StarAct, type StarMood } from './starActs';
+
+export type { StarAct, StarMood } from './starActs';
+
+const LOOPS_PER_ACT: Record<StarMood, number> = { idle: 2, celebrate: 3, thinking: 2, encourage: 2, sleepy: 1 };
 
 export interface StarCharacterProps {
   mood?: StarMood;
@@ -10,6 +14,8 @@ export interface StarCharacterProps {
   streakCount?: number;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  /** Pin one act (e.g. for the dev gallery). Omit to rotate through all 3. */
+  act?: StarAct;
 }
 
 function getGrowthBadge(streakCount?: number): string | null {
@@ -25,19 +31,53 @@ export function StarCharacter({
   streakCount,
   size = 'md',
   className = '',
+  act,
 }: StarCharacterProps) {
   const uid = useId().replace(/:/g, '');
   const [booping, setBooping] = useState(false);
+  const [autoAct, setAutoAct] = useState<StarAct>(1);
+  const [loops, setLoops] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReduceMotion(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  // a new mood always starts from its first act
+  useEffect(() => {
+    setAutoAct(1);
+    setLoops(0);
+  }, [mood]);
+
+  const handleLoop = useCallback(
+    (e: React.AnimationEvent<SVGSVGElement>) => {
+      if (act || reduceMotion || booping) return;
+      if ((e.target as Element).id !== 'character-root') return;
+      const next = loops + 1;
+      if (next < LOOPS_PER_ACT[mood]) {
+        setLoops(next);
+        return;
+      }
+      setLoops(0);
+      // pick a different act at random so the order does not feel scripted
+      setAutoAct((cur) => {
+        const options = ([1, 2, 3] as StarAct[]).filter((a) => a !== cur);
+        return options[Math.floor(Math.random() * options.length)];
+      });
+    },
+    [act, reduceMotion, booping, loops, mood],
+  );
+
+  const currentAct: StarAct = act ?? autoAct;
 
   const sizeClass =
     size === 'sm' ? 'w-16 h-16' : size === 'lg' ? 'w-32 h-32' : 'w-24 h-24';
 
-  const animClass =
-    mood === 'celebrate'
-      ? 'anim-celebrate'
-      : mood === 'thinking'
-        ? 'anim-thinking'
-        : 'anim-idle';
+  const animClass = `anim-${mood}`;
 
   const growthBadge = getGrowthBadge(streakCount);
 
@@ -52,10 +92,12 @@ export function StarCharacter({
         type="button"
         onClick={handleBoop}
         aria-label="แตะน้องดาวเพื่อนคู่เรียน"
-        className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06C755] cursor-pointer"
+        className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
       >
         <svg
-          className={`star-svg ${sizeClass} ${animClass} ${booping ? 'boop-active' : ''}`}
+          className={`star-svg ${sizeClass} ${animClass} act-${currentAct} ${booping ? 'boop-active' : ''}`}
+          onAnimationIteration={handleLoop}
+          data-act={currentAct}
           viewBox="0 0 400 400"
           xmlns="http://www.w3.org/2000/svg"
           role="img"
@@ -114,6 +156,20 @@ export function StarCharacter({
                   ?
                 </text>
                 <circle cx="286" cy="136" r="6" fill="#3A00F8" />
+              </g>
+            )}
+            {mood === 'encourage' && (
+              <g id="fx-encourage" className="fx-float">
+                <path
+                  d="M 318 120 C 318 108 334 104 338 116 C 342 104 358 108 358 120 C 358 134 338 144 338 148 C 338 144 318 134 318 120 Z"
+                  fill="#3A00F8"
+                />
+              </g>
+            )}
+            {mood === 'sleepy' && (
+              <g id="fx-sleepy" fontWeight="900" fill="#3A00F8">
+                <text className="fx-zz" x="300" y="122" fontSize="30">Z</text>
+                <text className="fx-zz fx-zz-2" x="328" y="92" fontSize="22">z</text>
               </g>
             )}
           </g>
@@ -211,10 +267,18 @@ export function StarCharacter({
                     {mood === 'celebrate' ? (
                       <path d="M 134 192 Q 152 168 170 192" fill="none" stroke="#18181B" strokeWidth="7.5" strokeLinecap="round" />
                     ) : (
-                      <g>
-                        <ellipse cx="158" cy="188" rx="17" ry="20" fill="#18181B" />
-                        <circle cx="152" cy="179" r="6" fill="#F9F9F9" />
-                        <circle cx="164" cy="195" r="2.8" fill="#F9F9F9" />
+                      <g className="star-look">
+                        <g className="star-pupils">
+                          <ellipse cx="158" cy="188" rx="17" ry="20" fill="#18181B" />
+                          <circle cx="152" cy="179" r="6" fill="#F9F9F9" />
+                          <circle cx="164" cy="195" r="2.8" fill="#F9F9F9" />
+                        </g>
+                      </g>
+                    )}
+                    {mood === 'sleepy' && (
+                      <g className="star-lid">
+                        <rect x="114" y="148" width="76" height="40" fill="#FFF839" />
+                        <line x1="114" y1="188" x2="190" y2="188" stroke="#18181B" strokeWidth="5" strokeLinecap="round" />
                       </g>
                     )}
                   </g>
@@ -223,16 +287,30 @@ export function StarCharacter({
                     {mood === 'celebrate' ? (
                       <path d="M 230 192 Q 248 168 266 192" fill="none" stroke="#18181B" strokeWidth="7.5" strokeLinecap="round" />
                     ) : (
-                      <g>
-                        <ellipse cx="242" cy="188" rx="17" ry="20" fill="#18181B" />
-                        <circle cx="236" cy="179" r="6" fill="#F9F9F9" />
-                        <circle cx="248" cy="195" r="2.8" fill="#F9F9F9" />
+                      <g className="star-look">
+                        <g className="star-pupils">
+                          <ellipse cx="242" cy="188" rx="17" ry="20" fill="#18181B" />
+                          <circle cx="236" cy="179" r="6" fill="#F9F9F9" />
+                          <circle cx="248" cy="195" r="2.8" fill="#F9F9F9" />
+                        </g>
+                      </g>
+                    )}
+                    {mood === 'sleepy' && (
+                      <g className="star-lid">
+                        <rect x="210" y="148" width="76" height="40" fill="#FFF839" />
+                        <line x1="210" y1="188" x2="286" y2="188" stroke="#18181B" strokeWidth="5" strokeLinecap="round" />
                       </g>
                     )}
                   </g>
 
                   <circle cx="152" cy="186" r="35.5" fill="none" stroke="#18181B" strokeWidth="5.5" />
                   <circle cx="248" cy="186" r="35.5" fill="none" stroke="#18181B" strokeWidth="5.5" />
+                  {mood === 'encourage' && (
+                    <g fill="none" stroke="#18181B" strokeWidth="5" strokeLinecap="round">
+                      <path d="M 130 140 Q 146 134 164 138" />
+                      <path d="M 236 138 Q 254 134 270 140" />
+                    </g>
+                  )}
 
                   <ellipse cx="122" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
                   <ellipse cx="278" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
@@ -250,6 +328,10 @@ export function StarCharacter({
                     </g>
                   ) : mood === 'thinking' ? (
                     <circle cx="204" cy="208" r="5.5" fill="#18181B" />
+                  ) : mood === 'encourage' ? (
+                    <path d="M 188 204 Q 200 216 212 204" fill="none" stroke="#18181B" strokeWidth="5" strokeLinecap="round" />
+                  ) : mood === 'sleepy' ? (
+                    <ellipse className="star-mouth" cx="200" cy="210" rx="6" ry="4" fill="#18181B" />
                   ) : (
                     <ellipse cx="200" cy="206" rx="8.5" ry="6.5" fill="#FFB800" stroke="#18181B" strokeWidth="4" />
                   )}
@@ -261,14 +343,21 @@ export function StarCharacter({
       </button>
 
       {(speech || growthBadge) && (
-        <div className="min-w-0 flex-1 space-y-1">
+        <div
+          key={speech}
+          className="star-bubble relative min-w-0 flex-1 rounded-2xl border border-line bg-white px-3.5 py-2.5 shadow-sm space-y-1"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute -left-[7px] top-1/2 -translate-y-1/2 h-3 w-3 rotate-45 border-b border-l border-line bg-white"
+          />
           {growthBadge && (
-            <span className="inline-block rounded-full bg-[#3A00F8]/10 text-[#3A00F8] px-2.5 py-0.5 text-[10px] font-bold">
+            <span className="relative inline-block rounded-full bg-brand/10 text-brand px-2.5 py-0.5 text-[10px] font-bold">
               {growthBadge}
             </span>
           )}
           {speech && (
-            <p className="text-xs text-[#18181B] leading-relaxed font-medium">
+            <p className="relative text-xs text-ink leading-relaxed font-medium">
               {speech}
             </p>
           )}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -66,7 +66,16 @@ export default function MatchingPlayPage() {
   const [maxStreak, setMaxStreak] = useState<number>(0);
   const [score, setScore] = useState<number>(0);
   const [mistakes, setMistakes] = useState<number>(0);
+  // mascot switches to "encourage" for a moment after a wrong match
+  const [oops, setOops] = useState(false);
+  const oopsTimer = useRef<number | null>(null);
   const [lastMatchedTime, setLastMatchedTime] = useState<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (oopsTimer.current) window.clearTimeout(oopsTimer.current);
+    };
+  }, []);
 
   // Stage 2 Boss Challenges
   const [challengeIndex, setChallengeIndex] = useState<number>(0);
@@ -223,6 +232,9 @@ export default function MatchingPlayPage() {
       // Mismatch: reset streak & trigger shake
       setStreak(0);
       setMistakes((prev) => prev + 1);
+      setOops(true);
+      if (oopsTimer.current) window.clearTimeout(oopsTimer.current);
+      oopsTimer.current = window.setTimeout(() => setOops(false), 2600);
       setShakeTermId(term.id);
       setShakeMeaningId(meaning.id);
       setTimeout(() => {
@@ -274,14 +286,14 @@ export default function MatchingPlayPage() {
     return (
       <AppShell title="ภารกิจจับคู่คำศัพท์ & Mini-Game" backHref="/mission">
         <div className="space-y-6 pt-6">
-          <div className="bg-white rounded-2xl p-6 border border-[#E7E1D4] text-center shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center mx-auto mb-3">
+          <div className="bg-white rounded-2xl p-6 border border-line text-center shadow-xs">
+            <div className="w-12 h-12 rounded-2xl bg-brand/15 text-brand flex items-center justify-center mx-auto mb-3">
               <Layers className="w-6 h-6" />
             </div>
-            <h2 className="text-base font-bold text-[#18181B] mb-1">
+            <h2 className="text-base font-bold text-ink mb-1">
               กำลังเตรียมเกมทดสอบ...
             </h2>
-            <p className="text-xs text-[#71717A] leading-relaxed mb-5">
+            <p className="text-xs text-muted leading-relaxed mb-5">
               คุณสามารถโหลดตัวอย่างภารกิจจับคู่คำศัพท์ 4 คู่ หรือกลับไปเลือกหัวข้อที่ต้องการในหน้าภารกิจ
             </p>
             <div className="space-y-2.5">
@@ -289,7 +301,7 @@ export default function MatchingPlayPage() {
                 type="button"
                 onClick={handleLoadSample}
                 disabled={loadingSample}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#06C755] text-white py-3 px-4 text-xs font-bold hover:bg-[#05A847] transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-xs disabled:opacity-50"
               >
                 {loadingSample ? (
                   <RotateCcw className="w-4 h-4 animate-spin" />
@@ -300,7 +312,7 @@ export default function MatchingPlayPage() {
               </button>
               <Link
                 href="/mission"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E7E1D4] bg-white text-[#18181B] py-2.5 px-4 text-xs font-semibold hover:border-[#18181B] transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white text-ink py-2.5 px-4 text-xs font-semibold hover:border-ink transition-colors"
               >
                 กลับไปเลือกหัวข้อภารกิจ
               </Link>
@@ -325,31 +337,31 @@ export default function MatchingPlayPage() {
     <AppShell title={topicTitle} subtitle={topicSubtitle} backHref="/mission">
       <div className="space-y-4">
         {/* Mission Info Bar */}
-        <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs">
-          <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
-            <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
-              <Swords className="w-4 h-4 text-[#06C755]" />
+        <div className="bg-white rounded-2xl p-4 border border-line shadow-xs">
+          <div className="flex items-center justify-between text-xs text-muted mb-1.5">
+            <span className="font-semibold text-ink flex items-center gap-1.5">
+              <Swords className="w-4 h-4 text-brand" />
               2-Stage Mini-Game (จับคู่ + Boss Challenge)
             </span>
-            <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
-              <Clock className="w-3 h-3 text-[#F59E0B]" />
+            <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
+              <Clock className="w-3 h-3 text-brand" />
               {estimatedMin} นาที
             </span>
           </div>
-          <h1 className="text-sm font-bold text-[#18181B] leading-snug">{topicTitle}</h1>
+          <h1 className="text-sm font-bold text-ink leading-snug">{topicTitle}</h1>
           {topicSubtitle && (
-            <p className="text-xs text-[#71717A] mt-1 leading-relaxed">{topicSubtitle}</p>
+            <p className="text-xs text-muted mt-1 leading-relaxed">{topicSubtitle}</p>
           )}
 
           {/* ELI12 10-Second Analogy Highlight Card */}
           {analogyText && (
-            <div className="mt-3 bg-amber-50/70 border border-[#F59E0B]/30 rounded-xl p-3 flex items-start gap-2.5">
-              <Lightbulb className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+            <div className="mt-3 bg-accent-tint/70 border border-accent-line rounded-xl p-3 flex items-start gap-2.5">
+              <Lightbulb className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E] block">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-ink block">
                   เข้าใจง่ายๆ ใน 10 วิ (ELI12)
                 </span>
-                <p className="text-xs text-[#78350F] font-medium leading-relaxed mt-0.5">
+                <p className="text-xs text-accent-ink-strong font-medium leading-relaxed mt-0.5">
                   &ldquo;{analogyText}&rdquo;
                 </p>
               </div>
@@ -357,24 +369,24 @@ export default function MatchingPlayPage() {
           )}
 
           {/* Progress Bar & Combo Streak */}
-          <div className="mt-3 pt-2.5 border-t border-[#E7E1D4]/70">
+          <div className="mt-3 pt-2.5 border-t border-line/70">
             <div className="flex items-center justify-between text-[11px] mb-1">
               <div className="flex items-center gap-1.5">
-                <span className="text-[#71717A] font-medium">Stage 1: จับคู่คำศัพท์</span>
+                <span className="text-muted font-medium">Stage 1: จับคู่คำศัพท์</span>
                 {streak >= 2 && (
-                  <span className="inline-flex items-center gap-1 font-bold text-[#D97706] bg-amber-100/80 px-1.5 py-0.2 rounded-md text-[10px] animate-pulse">
+                  <span className="inline-flex items-center gap-1 font-bold text-accent-icon bg-accent-tint/80 px-1.5 py-0.2 rounded-md text-[10px] animate-pulse">
                     <Zap className="w-3 h-3 fill-amber-500 text-amber-500" />
                     Combo x{streak}!
                   </span>
                 )}
               </div>
-              <span className="font-bold text-[#06C755]">
+              <span className="font-bold text-brand">
                 {score} คะแนน · {completedCount}/{totalPairs} คู่
               </span>
             </div>
-            <div className="w-full bg-[#E7E1D4]/60 h-2 rounded-full overflow-hidden">
+            <div className="w-full bg-line/60 h-2 rounded-full overflow-hidden">
               <div
-                className="bg-[#06C755] h-full transition-all duration-300 rounded-full"
+                className="bg-brand h-full transition-all duration-300 rounded-full"
                 style={{ width: `${(completedCount / totalPairs) * 100}%` }}
               />
             </div>
@@ -395,7 +407,7 @@ export default function MatchingPlayPage() {
         <div
           role="tablist"
           aria-label="เลือกโหมดการเล่น"
-          className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#F3EFE6] p-1 border border-[#E7E1D4]"
+          className="grid grid-cols-2 gap-1.5 rounded-2xl bg-surface-2 p-1 border border-line"
         >
           <button
             type="button"
@@ -404,11 +416,11 @@ export default function MatchingPlayPage() {
             onClick={() => setPlayTab('flashcard')}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-3 min-h-[44px] text-xs font-bold transition-all cursor-pointer ${
               playTab === 'flashcard'
-                ? 'bg-white text-[#18181B] shadow-xs'
-                : 'text-[#52525B] hover:text-[#18181B]'
+                ? 'bg-white text-ink shadow-xs'
+                : 'text-muted-strong hover:text-ink'
             }`}
           >
-            <Layers className="w-3.5 h-3.5 text-[#06C755]" />
+            <Layers className="w-3.5 h-3.5 text-brand" />
             <span>1. Flashcard ท่องจำ</span>
           </button>
           <button
@@ -418,11 +430,11 @@ export default function MatchingPlayPage() {
             onClick={() => setPlayTab('matching')}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-3 min-h-[44px] text-xs font-bold transition-all cursor-pointer ${
               playTab === 'matching'
-                ? 'bg-white text-[#18181B] shadow-xs'
-                : 'text-[#52525B] hover:text-[#18181B]'
+                ? 'bg-white text-ink shadow-xs'
+                : 'text-muted-strong hover:text-ink'
             }`}
           >
-            <Swords className="w-3.5 h-3.5 text-[#F59E0B]" />
+            <Swords className="w-3.5 h-3.5 text-brand" />
             <span>2. เกมจับคู่ + Boss</span>
           </button>
         </div>
@@ -438,13 +450,24 @@ export default function MatchingPlayPage() {
         {/* STAGE 1: Interactive Matching Game Arena */}
         {playTab === 'matching' && !isStage1Finished && (
           <div className="space-y-3">
-            <div className="bg-[#FAF8F5] border border-[#E7E1D4] rounded-xl px-3.5 py-2 text-xs text-[#71717A] flex items-center justify-between">
+            <div className="px-1">
+              <StarCharacter
+                mood={oops ? 'encourage' : 'idle'}
+                size="sm"
+                speech={
+                  oops
+                    ? 'ไม่เป็นไร คู่นี้ยังไม่ใช่ ลองอ่านคำอธิบายอีกทีแล้วจับคู่ใหม่นะ'
+                    : 'แตะคำศัพท์ทางซ้าย แล้วแตะคำอธิบายทางขวาที่คู่กัน'
+                }
+              />
+            </div>
+            <div className="bg-surface border border-line rounded-xl px-3.5 py-2 text-xs text-muted flex items-center justify-between">
               <span>แตะคำศัพท์ซ้าย แล้วแตะคำอธิบายขวาที่คู่กัน</span>
               <button
                 type="button"
                 onClick={() => setupGame(pairs)}
                 title="เริ่มสลับใหม่"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#18181B] hover:text-[#06C755] cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink hover:text-brand cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>สลับการ์ด</span>
@@ -454,7 +477,7 @@ export default function MatchingPlayPage() {
             <div className="grid grid-cols-2 gap-2.5">
               {/* Terms Column (Left) */}
               <div className="space-y-2">
-                <div className="text-[11px] font-bold tracking-wide uppercase text-[#71717A] px-1">
+                <div className="text-[11px] font-bold tracking-wide uppercase text-muted px-1">
                   คำศัพท์ / หลักการ
                 </div>
                 {termItems.map((item) => {
@@ -470,16 +493,16 @@ export default function MatchingPlayPage() {
                       onClick={() => handleSelectTerm(item)}
                       className={`w-full text-left p-3 rounded-xl border text-xs font-semibold transition-all duration-150 cursor-pointer flex items-center justify-between gap-1.5 min-h-[64px] ${
                         isMatched
-                          ? 'bg-[#06C755]/10 border-[#06C755]/40 text-[#05A847] opacity-80 cursor-default'
+                          ? 'bg-brand/10 border-brand/40 text-brand-strong opacity-80 cursor-default'
                           : isShaking
                           ? 'bg-rose-50 border-rose-400 text-rose-700 animate-shake'
                           : isSelected
-                          ? 'bg-[#18181B] border-[#18181B] border-b-[4px] text-white shadow-sm ring-2 ring-[#06C755]/40'
-                          : 'bg-white border-[#E7E1D4] border-b-[4px] text-[#18181B] hover:border-[#06C755]/60 active:translate-y-[1px] shadow-xs'
+                          ? 'bg-brand border-brand border-b-[4px] text-white shadow-sm ring-2 ring-accent'
+                          : 'bg-white border-line border-b-[4px] text-ink hover:border-brand/60 active:translate-y-[1px] shadow-xs'
                       }`}
                     >
                       <span className="line-clamp-2 leading-tight">{item.text}</span>
-                      {isMatched && <CheckCircle2 className="w-4 h-4 text-[#06C755] shrink-0" />}
+                      {isMatched && <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />}
                     </button>
                   );
                 })}
@@ -487,7 +510,7 @@ export default function MatchingPlayPage() {
 
               {/* Meanings Column (Right) */}
               <div className="space-y-2">
-                <div className="text-[11px] font-bold tracking-wide uppercase text-[#71717A] px-1">
+                <div className="text-[11px] font-bold tracking-wide uppercase text-muted px-1">
                   ความหมาย / หน้าที่
                 </div>
                 {meaningItems.map((item) => {
@@ -503,16 +526,16 @@ export default function MatchingPlayPage() {
                       onClick={() => handleSelectMeaning(item)}
                       className={`w-full text-left p-3 rounded-xl border text-xs font-normal transition-all duration-150 cursor-pointer flex items-center justify-between gap-1.5 min-h-[64px] ${
                         isMatched
-                          ? 'bg-[#06C755]/10 border-[#06C755]/40 text-[#05A847] opacity-80 cursor-default'
+                          ? 'bg-brand/10 border-brand/40 text-brand-strong opacity-80 cursor-default'
                           : isShaking
                           ? 'bg-rose-50 border-rose-400 text-rose-700 animate-shake'
                           : isSelected
-                          ? 'bg-[#18181B] border-[#18181B] border-b-[4px] text-white shadow-sm ring-2 ring-[#06C755]/40 font-medium'
-                          : 'bg-white border-[#E7E1D4] border-b-[4px] text-[#27272A] hover:border-[#06C755]/60 active:translate-y-[1px] shadow-xs'
+                          ? 'bg-brand border-brand border-b-[4px] text-white shadow-sm ring-2 ring-accent font-medium'
+                          : 'bg-white border-line border-b-[4px] text-ink-hover hover:border-brand/60 active:translate-y-[1px] shadow-xs'
                       }`}
                     >
                       <span className="line-clamp-3 leading-snug">{item.text}</span>
-                      {isMatched && <CheckCircle2 className="w-4 h-4 text-[#06C755] shrink-0" />}
+                      {isMatched && <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />}
                     </button>
                   );
                 })}
@@ -523,21 +546,21 @@ export default function MatchingPlayPage() {
 
         {/* STAGE 2: Boss Challenges (Unlocked after matching complete) */}
         {playTab === 'matching' && isStage1Finished && challenges.length > 0 && (
-          <div className="bg-white rounded-2xl p-4.5 border border-[#E7E1D4] shadow-xs space-y-4 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-2 border-b border-[#E7E1D4]">
+          <div className="bg-white rounded-2xl p-4.5 border border-line shadow-xs space-y-4 animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between pb-2 border-b border-line">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-[#F59E0B]/15 text-[#B45309] flex items-center justify-center font-bold text-xs">
+                <div className="w-7 h-7 rounded-lg bg-accent/15 text-accent-ink-soft flex items-center justify-center font-bold text-xs">
                   <Trophy className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold text-[#18181B]">Stage 2: Boss Challenge</h3>
-                  <span className="text-[10px] text-[#71717A]">
+                  <h3 className="text-xs font-bold text-ink">Stage 2: Boss Challenge</h3>
+                  <span className="text-[10px] text-muted">
                     โจทย์สถานการณ์จริง ({challengeIndex + 1}/{totalChallenges})
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 text-[11px] font-bold text-[#B45309]">
+              <div className="flex items-center gap-1 text-[11px] font-bold text-accent-ink-soft">
                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                 <span>{challengeScore}/{totalChallenges} คะแนน</span>
               </div>
@@ -545,7 +568,7 @@ export default function MatchingPlayPage() {
 
             {currentChallenge && (
               <div className="space-y-3">
-                <p className="text-xs font-bold text-[#18181B] leading-relaxed">
+                <p className="text-xs font-bold text-ink leading-relaxed">
                   {currentChallenge.scenario}
                 </p>
 
@@ -556,14 +579,14 @@ export default function MatchingPlayPage() {
                     const isAnswered = selected !== undefined;
                     const isCorrect = optIdx === currentChallenge.correctIndex;
 
-                    let btnClass = 'bg-[#FAF8F5] border-[#E7E1D4] text-[#18181B] hover:border-[#18181B]/40';
+                    let btnClass = 'bg-surface border-line text-ink hover:border-ink/40';
                     if (isAnswered) {
                       if (isCorrect) {
-                        btnClass = 'bg-[#06C755]/15 border-[#06C755] text-[#05A847] font-bold';
+                        btnClass = 'bg-brand/15 border-brand text-brand-strong font-bold';
                       } else if (isPicked) {
                         btnClass = 'bg-rose-50 border-rose-400 text-rose-700 font-bold';
                       } else {
-                        btnClass = 'bg-[#FAF8F5]/60 border-[#E7E1D4]/60 text-[#71717A] opacity-60';
+                        btnClass = 'bg-surface/60 border-line/60 text-muted opacity-60';
                       }
                     }
 
@@ -577,7 +600,7 @@ export default function MatchingPlayPage() {
                       >
                         <span className="leading-snug">{optText}</span>
                         {isAnswered && isCorrect && (
-                          <CheckCircle2 className="w-4 h-4 text-[#06C755] shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
                         )}
                       </button>
                     );
@@ -585,29 +608,44 @@ export default function MatchingPlayPage() {
                 </div>
 
                 {/* Explanation feedback */}
-                {selectedOptions[challengeIndex] !== undefined && (
-                  <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E7E1D4] text-xs space-y-1 animate-in fade-in">
-                    <span className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider block">
-                      เฉลย & คำอธิบาย
-                    </span>
-                    <p className="text-xs text-[#27272A] leading-relaxed">
-                      {currentChallenge.explanation}
-                    </p>
-
-                    {challengeIndex < totalChallenges - 1 && (
-                      <div className="pt-2 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setChallengeIndex((prev) => prev + 1)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#18181B] text-white text-[11px] font-bold hover:bg-[#27272A] cursor-pointer"
-                        >
-                          <span>ข้อถัดไป</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
+                {selectedOptions[challengeIndex] !== undefined && (() => {
+                  const isChallengeCorrect =
+                    selectedOptions[challengeIndex] === currentChallenge.correctIndex;
+                  return (
+                    <div className="p-3 rounded-xl bg-surface border border-line text-xs space-y-2.5 animate-in fade-in">
+                      <StarCharacter
+                        mood={isChallengeCorrect ? 'celebrate' : 'encourage'}
+                        size="sm"
+                        speech={
+                          isChallengeCorrect
+                            ? 'ตอบถูกเป๊ะ! เก็บหลักการนี้ไปใช้จริงได้เลย'
+                            : 'ไม่เป็นไรเลย มาดูเหตุผลของข้อนี้กันนะ'
+                        }
+                      />
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">
+                          เฉลย & คำอธิบาย
+                        </span>
+                        <p className="text-xs text-ink-hover leading-relaxed">
+                          {currentChallenge.explanation}
+                        </p>
                       </div>
-                    )}
-                  </div>
-                )}
+
+                      {challengeIndex < totalChallenges - 1 && (
+                        <div className="pt-1 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setChallengeIndex((prev) => prev + 1)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-[11px] font-bold hover:bg-brand-strong cursor-pointer"
+                          >
+                            <span>ข้อถัดไป</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -615,33 +653,33 @@ export default function MatchingPlayPage() {
 
         {/* Completion Card & Next Step */}
         {playTab === 'matching' && isStage1Finished && isStage2Finished ? (
-          <div className="bg-[#06C755]/10 border border-[#06C755]/30 rounded-2xl p-4.5 space-y-3.5 shadow-xs animate-in fade-in zoom-in-95 duration-200">
-            <StarCharacter
-              mood="celebrate"
-              size="sm"
-              speech={cheerText}
-            />
+          <div className="space-y-3">
+          <div className="px-1">
+            <StarCharacter mood="celebrate" size="sm" speech={cheerText} />
+          </div>
+          <div className="bg-brand/10 border border-brand/30 rounded-2xl p-4.5 space-y-3.5 shadow-xs animate-in fade-in zoom-in-95 duration-200">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-bold text-[#05A847] bg-white border border-[#06C755]/30 px-2.5 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold text-brand-strong bg-white border border-brand/30 px-2.5 py-0.5 rounded-full">
                 คะแนนรวม: {score}
               </span>
-              <span className="text-[10px] font-bold text-[#92400E] bg-[#F59E0B]/20 px-2.5 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold text-accent-ink bg-accent/20 px-2.5 py-0.5 rounded-full">
                 Max Combo: x{Math.max(1, maxStreak)}
               </span>
-              <span className="text-[10px] font-bold text-[#18181B] bg-white border border-[#E7E1D4] px-2.5 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold text-ink bg-white border border-line px-2.5 py-0.5 rounded-full">
                 แม่นยำ {Math.round((totalPairs / Math.max(totalPairs, totalPairs + mistakes)) * 100)}%
               </span>
             </div>
 
-            <div className="pt-1 border-t border-[#06C755]/20 flex items-center gap-2">
+            <div className="pt-1 border-t border-brand/20 flex items-center gap-2">
               <Link
                 href="/proof"
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] text-white py-3 px-4 text-xs font-bold hover:bg-[#27272A] transition-all cursor-pointer shadow-sm"
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm"
               >
                 <span>ไปสรุป 1 บรรทัดรับ Skill Proof</span>
-                <ArrowRight className="w-4 h-4 text-[#06C755]" />
+                <ArrowRight className="w-4 h-4 text-accent" />
               </Link>
             </div>
+          </div>
           </div>
         ) : null}
 

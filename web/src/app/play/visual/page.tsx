@@ -185,14 +185,14 @@ export default function VisualPlayPage() {
     return (
       <AppShell title="ภารกิจแผนภาพ Interactive & Animation" backHref="/mission">
         <div className="space-y-6 pt-6">
-          <div className="bg-white rounded-2xl p-6 border border-[#E7E1D4] text-center shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center mx-auto mb-3">
+          <div className="bg-white rounded-2xl p-6 border border-line text-center shadow-xs">
+            <div className="w-12 h-12 rounded-2xl bg-brand/15 text-brand flex items-center justify-center mx-auto mb-3">
               <Eye className="w-6 h-6" />
             </div>
-            <h2 className="text-base font-bold text-[#18181B] mb-1">
+            <h2 className="text-base font-bold text-ink mb-1">
               กำลังเตรียมแอนิเมชัน...
             </h2>
-            <p className="text-xs text-[#71717A] leading-relaxed mb-5">
+            <p className="text-xs text-muted leading-relaxed mb-5">
               คุณสามารถโหลดตัวอย่างแผนภาพ Interactive สำหรับสายภาพ หรือกลับไปเลือกหัวข้อที่ต้องการ
             </p>
             <div className="space-y-2.5">
@@ -200,7 +200,7 @@ export default function VisualPlayPage() {
                 type="button"
                 onClick={handleLoadSample}
                 disabled={loadingSample}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#06C755] text-white py-3 px-4 text-xs font-bold hover:bg-[#05A847] transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-xs disabled:opacity-50"
               >
                 {loadingSample ? (
                   <RotateCcw className="w-4 h-4 animate-spin" />
@@ -211,7 +211,7 @@ export default function VisualPlayPage() {
               </button>
               <Link
                 href="/mission"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E7E1D4] bg-white text-[#18181B] py-2.5 px-4 text-xs font-semibold hover:border-[#18181B] transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white text-ink py-2.5 px-4 text-xs font-semibold hover:border-ink transition-colors"
               >
                 กลับไปเลือกหัวข้อภารกิจ
               </Link>
@@ -261,31 +261,31 @@ export default function VisualPlayPage() {
     <AppShell title={topicTitle} subtitle={topicSubtitle} backHref="/mission">
       <div className="space-y-4">
         {/* Mission Info Bar */}
-        <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs">
-          <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
-            <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
-              <Activity className="w-4 h-4 text-[#06C755]" />
+        <div className="bg-white rounded-2xl p-4 border border-line shadow-xs">
+          <div className="flex items-center justify-between text-xs text-muted mb-1.5">
+            <span className="font-semibold text-ink flex items-center gap-1.5">
+              <Activity className="w-4 h-4 text-brand" />
               Animation Explainer & Live Lab
             </span>
-            <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
-              <Clock className="w-3 h-3 text-[#F59E0B]" />
+            <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
+              <Clock className="w-3 h-3 text-brand" />
               {estimatedMin} นาที
             </span>
           </div>
-          <h1 className="text-sm font-bold text-[#18181B] leading-snug">{topicTitle}</h1>
+          <h1 className="text-sm font-bold text-ink leading-snug">{topicTitle}</h1>
           {topicSubtitle && (
-            <p className="text-xs text-[#71717A] mt-1 leading-relaxed">{topicSubtitle}</p>
+            <p className="text-xs text-muted mt-1 leading-relaxed">{topicSubtitle}</p>
           )}
 
           {/* ELI12 10-Second Analogy Card */}
           {analogyText && (
-            <div className="mt-3 bg-amber-50/70 border border-[#F59E0B]/30 rounded-xl p-3 flex items-start gap-2.5">
-              <Lightbulb className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+            <div className="mt-3 bg-accent-tint/70 border border-accent-line rounded-xl p-3 flex items-start gap-2.5">
+              <Lightbulb className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E] block">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-ink block">
                   เปรียบเทียบให้เห็นภาพใน 10 วิ (ELI12)
                 </span>
-                <p className="text-xs text-[#78350F] font-medium leading-relaxed mt-0.5">
+                <p className="text-xs text-accent-ink-strong font-medium leading-relaxed mt-0.5">
                   &ldquo;{analogyText}&rdquo;
                 </p>
               </div>
@@ -304,26 +304,26 @@ export default function VisualPlayPage() {
         />
 
         {/* FEATURE 1: Animated Step-by-Step Visual Explainer */}
-        <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs space-y-3">
+        <div className="bg-white rounded-2xl p-4 border border-line shadow-xs space-y-3">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-[#18181B] flex items-center gap-1.5">
-              <Eye className="w-4 h-4 text-[#06C755]" />
+            <span className="font-bold text-ink flex items-center gap-1.5">
+              <Eye className="w-4 h-4 text-brand" />
               แอนิเมชันจำลองลำดับขั้นตอน (Animated Flow)
             </span>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setIsPlayingAnim((prev) => !prev)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E7E1D4] bg-[#FAF8F5] text-[10px] font-bold text-[#18181B] hover:border-[#18181B] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-line bg-surface text-[10px] font-bold text-ink hover:border-ink cursor-pointer"
               >
                 {isPlayingAnim ? (
                   <>
-                    <Pause className="w-3 h-3 text-[#F59E0B]" />
+                    <Pause className="w-3 h-3 text-brand" />
                     <span>หยุดชั่วคราว</span>
                   </>
                 ) : (
                   <>
-                    <Play className="w-3 h-3 text-[#06C755]" />
+                    <Play className="w-3 h-3 text-brand" />
                     <span>เล่นอัตโนมัติ</span>
                   </>
                 )}
@@ -332,12 +332,12 @@ export default function VisualPlayPage() {
           </div>
 
           {/* SVG Animated Flow Canvas */}
-          <div className="bg-[#FAF8F5] rounded-xl border border-[#E7E1D4] p-3.5 space-y-3 relative overflow-hidden">
+          <div className="bg-surface rounded-xl border border-line p-3.5 space-y-3 relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#18181B] text-white">
+              <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand text-white">
                 {currentStep.badge}
               </span>
-              <span className="text-[11px] font-bold text-[#06C755]">
+              <span className="text-[11px] font-bold text-brand">
                 {currentStep.title}
               </span>
             </div>
@@ -345,40 +345,40 @@ export default function VisualPlayPage() {
             {/* Dynamic Diagram Node Flow */}
             <div className="flex items-center justify-between gap-2 py-3 px-1">
               {/* Left Node */}
-              <div className="flex-1 bg-white border border-[#E7E1D4] rounded-xl p-2.5 text-center shadow-xs transition-all duration-300 transform">
-                <span className="text-[10px] text-[#71717A] block font-medium">ต้นทาง</span>
-                <span className="text-xs font-bold text-[#18181B] line-clamp-2 mt-0.5">
+              <div className="flex-1 bg-white border border-line rounded-xl p-2.5 text-center shadow-xs transition-all duration-300 transform">
+                <span className="text-[10px] text-muted block font-medium">ต้นทาง</span>
+                <span className="text-xs font-bold text-ink line-clamp-2 mt-0.5">
                   {currentStep.leftNode}
                 </span>
               </div>
 
               {/* Animated Center Arrow & Pulse */}
               <div className="flex flex-col items-center justify-center shrink-0 w-20 px-1">
-                <span className="text-[9px] font-bold text-[#05A847] text-center leading-tight mb-1 truncate max-w-[76px]">
+                <span className="text-[9px] font-bold text-brand-strong text-center leading-tight mb-1 truncate max-w-[76px]">
                   {currentStep.actionLabel}
                 </span>
                 <div className="relative w-full flex items-center justify-center">
-                  <div className="w-full h-1 bg-[#06C755]/20 rounded-full overflow-hidden">
+                  <div className="w-full h-1 bg-brand/20 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#06C755] rounded-full transition-all duration-500 animate-pulse"
+                      className="h-full bg-brand rounded-full transition-all duration-500 animate-pulse"
                       style={{ width: `${currentStep.highlightRatio}%` }}
                     />
                   </div>
-                  <div className="absolute right-0 w-2 h-2 rounded-full bg-[#06C755] animate-ping" />
+                  <div className="absolute right-0 w-2 h-2 rounded-full bg-brand animate-ping" />
                 </div>
               </div>
 
               {/* Right Node */}
-              <div className="flex-1 bg-white border border-[#06C755]/40 rounded-xl p-2.5 text-center shadow-xs transition-all duration-300">
-                <span className="text-[10px] text-[#05A847] block font-medium">ปลายทาง</span>
-                <span className="text-xs font-bold text-[#18181B] line-clamp-2 mt-0.5">
+              <div className="flex-1 bg-white border border-brand/40 rounded-xl p-2.5 text-center shadow-xs transition-all duration-300">
+                <span className="text-[10px] text-brand-strong block font-medium">ปลายทาง</span>
+                <span className="text-xs font-bold text-ink line-clamp-2 mt-0.5">
                   {currentStep.rightNode}
                 </span>
               </div>
             </div>
 
             {/* Caption */}
-            <p className="text-xs text-[#52525B] text-center leading-relaxed font-medium bg-white/80 p-2.5 rounded-lg border border-[#E7E1D4]">
+            <p className="text-xs text-muted-strong text-center leading-relaxed font-medium bg-white/80 p-2.5 rounded-lg border border-line">
               {currentStep.caption}
             </p>
 
@@ -391,7 +391,7 @@ export default function VisualPlayPage() {
                     prev === 0 ? animationSteps.length - 1 : prev - 1
                   )
                 }
-                className="w-7 h-7 rounded-lg border border-[#E7E1D4] bg-white flex items-center justify-center text-[#18181B] hover:border-[#18181B] cursor-pointer"
+                className="w-7 h-7 rounded-lg border border-line bg-white flex items-center justify-center text-ink hover:border-ink cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -404,8 +404,8 @@ export default function VisualPlayPage() {
                     onClick={() => setCurrentStepIdx(idx)}
                     className={`h-2 rounded-full transition-all cursor-pointer ${
                       currentStepIdx === idx
-                        ? 'w-6 bg-[#06C755]'
-                        : 'w-2 bg-[#E7E1D4] hover:bg-[#71717A]'
+                        ? 'w-6 bg-brand'
+                        : 'w-2 bg-line hover:bg-muted'
                     }`}
                   />
                 ))}
@@ -416,7 +416,7 @@ export default function VisualPlayPage() {
                 onClick={() =>
                   setCurrentStepIdx((prev) => (prev + 1) % animationSteps.length)
                 }
-                className="w-7 h-7 rounded-lg border border-[#E7E1D4] bg-white flex items-center justify-center text-[#18181B] hover:border-[#18181B] cursor-pointer"
+                className="w-7 h-7 rounded-lg border border-line bg-white flex items-center justify-center text-ink hover:border-ink cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -425,19 +425,19 @@ export default function VisualPlayPage() {
         </div>
 
         {/* FEATURE 2: Interactive Parameter Slider Lab */}
-        <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs space-y-4">
+        <div className="bg-white rounded-2xl p-4 border border-line shadow-xs space-y-4">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-[#18181B] flex items-center gap-1.5">
-              <Sliders className="w-4 h-4 text-[#F59E0B]" />
+            <span className="font-bold text-ink flex items-center gap-1.5">
+              <Sliders className="w-4 h-4 text-brand" />
               ห้องทดลองปรับค่าจริง: {preset.paramName}
             </span>
-            <span className="font-bold text-[#06C755] bg-[#06C755]/10 px-2.5 py-0.5 rounded-full">
+            <span className="font-bold text-brand bg-brand/10 px-2.5 py-0.5 rounded-full">
               {sliderValue} {preset.paramUnit}
             </span>
           </div>
 
           {/* SVG Diagram Canvas */}
-          <div className="relative bg-[#FAF8F5] rounded-xl border border-[#E7E1D4] p-3 flex flex-col items-center justify-center min-h-[175px]">
+          <div className="relative bg-surface rounded-xl border border-line p-3 flex flex-col items-center justify-center min-h-[175px]">
             <svg
               className="w-full h-40 max-w-[320px] transition-all duration-200"
               viewBox="0 0 300 160"
@@ -446,15 +446,15 @@ export default function VisualPlayPage() {
             >
               <defs>
                 <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <circle cx="2" cy="2" r="1" fill="#E7E1D4" />
+                  <circle cx="2" cy="2" r="1" style={{ fill: 'var(--color-line)' }} />
                 </pattern>
                 <linearGradient id="primaryGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#06C755" />
-                  <stop offset="100%" stopColor="#05A847" />
+                  <stop offset="0%" style={{ stopColor: 'var(--color-brand)' }} />
+                  <stop offset="100%" style={{ stopColor: 'var(--color-brand-strong)' }} />
                 </linearGradient>
                 <linearGradient id="amberGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#F59E0B" />
-                  <stop offset="100%" stopColor="#D97706" />
+                  <stop offset="0%" style={{ stopColor: 'var(--color-accent)' }} />
+                  <stop offset="100%" style={{ stopColor: 'var(--color-accent-line)' }} />
                 </linearGradient>
               </defs>
               <rect width="300" height="160" fill="url(#grid)" rx="8" />
@@ -473,13 +473,13 @@ export default function VisualPlayPage() {
                 x="85"
                 y={Math.max(25, 130 - barHeight)}
                 textAnchor="middle"
-                fill="#18181B"
+                style={{ fill: 'var(--color-ink)' }}
                 fontSize="11"
                 fontWeight="bold"
               >
                 {leftPercent}%
               </text>
-              <text x="85" y="153" textAnchor="middle" fill="#71717A" fontSize="10">
+              <text x="85" y="153" textAnchor="middle" style={{ fill: 'var(--color-muted)' }} fontSize="10">
                 {comparisonSide === 'left' ? 'ฝั่งหลัก' : 'ปรับเปลี่ยน'}
               </text>
 
@@ -491,19 +491,20 @@ export default function VisualPlayPage() {
                 height={Math.max(24, Math.round((1 - normalizedRatio) * 140))}
                 rx="6"
                 fill="url(#amberGrad)"
+                style={{ stroke: 'var(--color-ink)', strokeWidth: 1.5 }}
                 className="transition-all duration-150"
               />
               <text
                 x="215"
                 y={Math.max(25, 130 - Math.max(24, Math.round((1 - normalizedRatio) * 140)))}
                 textAnchor="middle"
-                fill="#18181B"
+                style={{ fill: 'var(--color-ink)' }}
                 fontSize="11"
                 fontWeight="bold"
               >
                 {rightPercent}%
               </text>
-              <text x="215" y="153" textAnchor="middle" fill="#71717A" fontSize="10">
+              <text x="215" y="153" textAnchor="middle" style={{ fill: 'var(--color-muted)' }} fontSize="10">
                 สัดส่วนที่เหลือ
               </text>
 
@@ -513,14 +514,14 @@ export default function VisualPlayPage() {
                 y1={140 - barHeight}
                 x2="215"
                 y2={140 - Math.max(24, Math.round((1 - normalizedRatio) * 140))}
-                stroke="#18181B"
+                style={{ stroke: 'var(--color-ink)' }}
                 strokeWidth="2"
                 strokeDasharray="4 4"
                 opacity="0.4"
               />
             </svg>
 
-            <div className="w-full flex items-center justify-between text-[11px] text-[#71717A] mt-2 px-1">
+            <div className="w-full flex items-center justify-between text-[11px] text-muted mt-2 px-1">
               <span>{preset.leftLabel}: {leftPercent}%</span>
               <span>{preset.rightLabel}: {rightPercent}%</span>
             </div>
@@ -534,9 +535,9 @@ export default function VisualPlayPage() {
               max={maxVal}
               value={sliderValue}
               onChange={(e) => setSliderValue(Number(e.target.value))}
-              className="w-full h-2 bg-[#E7E1D4] rounded-lg appearance-none cursor-pointer accent-[#06C755]"
+              className="w-full h-2 bg-line rounded-lg appearance-none cursor-pointer accent-brand"
             />
-            <div className="flex justify-between text-[11px] text-[#71717A] font-medium">
+            <div className="flex justify-between text-[11px] text-muted font-medium">
               <span>ต่ำสุด ({minVal}{preset.paramUnit})</span>
               <span>ลากเพื่อดูการเปลี่ยนรูปทรงและสัดส่วน</span>
               <span>สูงสุด ({maxVal}{preset.paramUnit})</span>
@@ -544,14 +545,14 @@ export default function VisualPlayPage() {
           </div>
 
           {/* Comparison Toggle */}
-          <div className="grid grid-cols-2 gap-2 p-1 bg-[#FAF8F5] rounded-xl border border-[#E7E1D4] mt-2">
+          <div className="grid grid-cols-2 gap-2 p-1 bg-surface rounded-xl border border-line mt-2">
             <button
               type="button"
               onClick={() => setComparisonSide('left')}
               className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 comparisonSide === 'left'
-                  ? 'bg-white text-[#18181B] shadow-xs border border-[#E7E1D4]'
-                  : 'text-[#71717A] hover:text-[#18181B]'
+                  ? 'bg-white text-ink shadow-xs border border-line'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               {preset.leftLabel || 'มุมมองมาตรฐาน'}
@@ -561,8 +562,8 @@ export default function VisualPlayPage() {
               onClick={() => setComparisonSide('right')}
               className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 comparisonSide === 'right'
-                  ? 'bg-white text-[#18181B] shadow-xs border border-[#E7E1D4]'
-                  : 'text-[#71717A] hover:text-[#18181B]'
+                  ? 'bg-white text-ink shadow-xs border border-line'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               {preset.rightLabel || 'มุมมองปรับแต่ง'}
@@ -571,9 +572,9 @@ export default function VisualPlayPage() {
         </div>
 
         {/* 3 Visual Takeaways List */}
-        <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs space-y-3">
-          <div className="text-xs font-bold text-[#18181B] flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-[#06C755]" />
+        <div className="bg-white rounded-2xl p-4 border border-line shadow-xs space-y-3">
+          <div className="text-xs font-bold text-ink flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-brand" />
             3 ประเด็นสำคัญจากภาพ (Takeaways)
           </div>
 
@@ -581,9 +582,9 @@ export default function VisualPlayPage() {
             {preset.takeaways?.map((point: string, idx: number) => (
               <div
                 key={idx}
-                className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E7E1D4]/70 text-xs text-[#27272A]"
+                className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-line/70 text-xs text-ink-hover"
               >
-                <span className="w-5 h-5 rounded-full bg-[#06C755]/15 text-[#05A847] font-bold text-[11px] flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-full bg-brand/15 text-brand-strong font-bold text-[11px] flex items-center justify-center shrink-0">
                   {idx + 1}
                 </span>
                 <span className="leading-relaxed">{point}</span>
@@ -593,17 +594,20 @@ export default function VisualPlayPage() {
         </div>
 
         {/* Quiz Prompt & Reflection */}
-        <div className="bg-amber-50/80 rounded-2xl p-4 border border-[#F59E0B]/30 shadow-xs space-y-3">
+        <div className="bg-accent-tint/80 rounded-2xl p-4 border border-accent-line shadow-xs space-y-3">
           <div className="flex items-start gap-2.5">
-            <HelpCircle className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
+            <HelpCircle className="w-5 h-5 text-accent-icon shrink-0 mt-0.5" />
             <div>
-              <div className="text-xs font-bold text-[#92400E]">คำถามชวนคิดก่อนสรุป (Micro-Check)</div>
-              <p className="text-xs text-[#78350F] mt-1 leading-relaxed font-medium">
+              <div className="text-xs font-bold text-accent-ink">คำถามชวนคิดก่อนสรุป (Micro-Check)</div>
+              <p className="text-xs text-accent-ink-strong mt-1 leading-relaxed font-medium">
                 {quizPrompt}
               </p>
             </div>
           </div>
-          <StarCharacter mood="celebrate" size="sm" speech={cheerText} />
+        </div>
+
+        <div className="px-1">
+          <StarCharacter mood="idle" size="sm" speech={cheerText} />
         </div>
 
         <MissionSourcesCard mission={mission} />
@@ -612,10 +616,10 @@ export default function VisualPlayPage() {
         <div className="pt-2">
           <Link
             href="/proof"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] text-white py-3.5 px-4 text-xs font-bold hover:bg-[#27272A] transition-all cursor-pointer shadow-sm"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm"
           >
             <span>เข้าใจแล้ว ไปสรุป 1 บรรทัดรับ Skill Proof</span>
-            <ArrowRight className="w-4 h-4 text-[#06C755]" />
+            <ArrowRight className="w-4 h-4 text-accent" />
           </Link>
         </div>
       </div>

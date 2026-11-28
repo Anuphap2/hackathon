@@ -120,37 +120,37 @@ export function AppShell({
   }, [toast]);
 
   return (
-    <div className="max-w-md mx-auto min-h-dvh flex flex-col bg-[#FAF8F5] text-[#18181B] border-x border-[#E7E1D4]/80 shadow-[0_0_40px_rgba(24,24,27,0.06)] relative">
+    <div className="max-w-md mx-auto min-h-dvh flex flex-col bg-surface text-ink border-x border-line/80 shadow-[0_0_40px_rgba(24,24,27,0.06)] relative">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-[#FAF8F5]/95 backdrop-blur-sm border-b border-[#E7E1D4] px-4 py-3">
+      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-sm border-b border-line px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             {backHref ? (
               <Link
                 href={backHref}
                 aria-label="ย้อนกลับ"
-                className="w-8 h-8 rounded-xl border border-[#E7E1D4] bg-white flex items-center justify-center text-[#18181B] hover:border-[#06C755] transition-colors shrink-0"
+                className="w-8 h-8 rounded-xl border border-line bg-white flex items-center justify-center text-ink hover:border-brand transition-colors shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" />
               </Link>
             ) : (
               <Link
                 href="/mission"
-                className="w-8 h-8 rounded-xl bg-[#06C755] text-white flex items-center justify-center shrink-0 shadow-xs"
+                className="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 shadow-xs"
               >
                 <Sparkles className="w-4 h-4" />
               </Link>
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold tracking-tight text-[#18181B] truncate">
+                <span className="text-sm font-bold tracking-tight text-ink truncate">
                   {title || '1st-ep'}
                 </span>
               </div>
               {subtitle ? (
-                <p className="text-[11px] text-[#71717A] truncate">{subtitle}</p>
+                <p className="text-[11px] text-muted truncate">{subtitle}</p>
               ) : (
-                <p className="text-[11px] text-[#71717A] truncate">
+                <p className="text-[11px] text-muted truncate">
                   เพื่อนคู่เรียน 3 นาทีใน LINE OA
                 </p>
               )}
@@ -167,7 +167,7 @@ export function AppShell({
                     setHasUnreadSim(false);
                   }}
                   title="โหมดการเรียนรู้ VARK ปัจจุบัน"
-                  className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 px-2.5 py-1 text-[11px] font-bold text-[#92400E] hover:bg-[#F59E0B]/25 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full bg-accent/15 border border-accent-line px-2.5 py-1 text-[11px] font-bold text-accent-ink hover:bg-accent/25 transition-colors cursor-pointer"
                 >
                   <span>{VARK_BADGE_TEXT[activeVark]}</span>
                 </button>
@@ -179,19 +179,19 @@ export function AppShell({
                     setHasUnreadSim(false);
                   }}
                   aria-label="เปิด LINE OA Simulator"
-                  className="relative inline-flex items-center gap-1.5 rounded-full bg-[#18181B] text-white px-2.5 py-1 text-[11px] font-semibold hover:bg-[#27272A] transition-colors cursor-pointer"
+                  className="relative inline-flex items-center gap-1.5 rounded-full bg-brand text-white px-2.5 py-1 text-[11px] font-semibold hover:bg-brand-strong transition-colors cursor-pointer"
                 >
-                  <MessageSquare className="w-3.5 h-3.5 text-[#06C755]" />
+                  <MessageSquare className="w-3.5 h-3.5 text-accent" />
                   <span>LINE OA</span>
                   {hasUnreadSim && (
-                    <span className="w-2 h-2 rounded-full bg-[#06C755]" />
+                    <span className="w-2 h-2 rounded-full bg-brand" />
                   )}
                 </button>
               </>
             ) : (
               <span
                 title="โหมดการเรียนรู้ VARK ปัจจุบัน"
-                className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 px-2.5 py-1 text-[11px] font-bold text-[#92400E]"
+                className="inline-flex items-center gap-1 rounded-full bg-accent/15 border border-accent-line px-2.5 py-1 text-[11px] font-bold text-accent-ink"
               >
                 <span>{VARK_BADGE_TEXT[activeVark]}</span>
               </span>
@@ -220,7 +220,7 @@ export function AppShell({
 
       {/* Simulator Toast */}
       {toast && (
-        <div className="mx-4 mt-3 rounded-xl bg-[#18181B] text-white px-3.5 py-2 text-xs font-medium flex items-center justify-between shadow-md">
+        <div className="mx-4 mt-3 rounded-xl bg-brand text-white px-3.5 py-2 text-xs font-medium flex items-center justify-between shadow-md">
           <span>{toast}</span>
           <button
             type="button"
@@ -237,13 +237,13 @@ export function AppShell({
 
       {/* Bottom Navigation */}
       {showBottomNav && (
-        <nav className="sticky bottom-0 z-20 bg-white/95 backdrop-blur-sm border-t border-[#E7E1D4] px-4 py-2 flex items-center justify-around">
+        <nav className="sticky bottom-0 z-20 bg-white/95 backdrop-blur-sm border-t border-line px-4 py-2 flex items-center justify-around">
           <Link
             href="/mission"
             className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
               pathname?.startsWith('/mission') || pathname?.startsWith('/play')
-                ? 'bg-[#06C755]/12 text-[#05A847]'
-                : 'text-[#52525B] hover:text-[#18181B]'
+                ? 'bg-brand/12 text-brand-strong'
+                : 'text-muted-strong hover:text-ink'
             }`}
           >
             <Compass className="w-4 h-4" />
@@ -254,8 +254,8 @@ export function AppShell({
             href="/portfolio"
             className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
               pathname?.startsWith('/portfolio')
-                ? 'bg-[#F59E0B]/15 text-[#B45309]'
-                : 'text-[#52525B] hover:text-[#18181B]'
+                ? 'bg-accent/15 text-accent-ink-soft'
+                : 'text-muted-strong hover:text-ink'
             }`}
           >
             <Award className="w-4 h-4" />

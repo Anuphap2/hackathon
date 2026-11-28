@@ -86,22 +86,22 @@ export default function HomePage() {
   };
 
   return (
-    <main className="min-h-dvh w-full bg-[#F4F5FB] flex items-center justify-center p-6">
-      <div className="w-full max-w-xs rounded-3xl border border-[#E5E7F5] bg-white p-7 shadow-sm flex flex-col items-center text-center space-y-4">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#3A00F8] px-3.5 py-1 text-xs font-extrabold text-white">
-          <Sparkles className="w-3.5 h-3.5 text-[#FFF839]" />
+    <main className="min-h-dvh w-full bg-surface flex items-center justify-center p-6">
+      <div className="w-full max-w-xs rounded-3xl border border-line bg-white p-7 shadow-sm flex flex-col items-center text-center space-y-4">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-1 text-xs font-extrabold text-white">
+          <Sparkles className="w-3.5 h-3.5 text-accent" />
           <span>1st-ep</span>
         </div>
 
         {status === 'error' ? (
           <div className="w-full space-y-3 pt-1">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center">
-              <AlertTriangle className="w-6 h-6 text-amber-500" />
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-accent-tint border border-accent-line flex items-center justify-center">
+              <AlertTriangle className="w-6 h-6 text-brand" />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-bold text-[#18181B]">{message}</p>
+              <p className="text-sm font-bold text-ink">{message}</p>
               {liffError && (
-                <p className="text-xs text-[#52525B] break-words leading-relaxed">
+                <p className="text-xs text-muted-strong break-words leading-relaxed">
                   {liffError}
                 </p>
               )}
@@ -110,7 +110,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={handleRetry}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#3A00F8] hover:bg-[#2900CC] text-white text-xs font-bold px-4 py-2.5 transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-brand hover:bg-brand-strong text-white text-xs font-bold px-4 py-2.5 transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>ลองโหลดอีกครั้ง</span>
@@ -120,7 +120,7 @@ export default function HomePage() {
                   type="button"
                   disabled={enteringPreview}
                   onClick={handleEnterLocalPreview}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#D3CFF4] bg-[#F4F5FB] hover:bg-[#ECEAF8] text-[#3A00F8] text-xs font-semibold px-4 py-2.5 transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-brand-line bg-brand-tint hover:bg-brand/12 disabled:opacity-60 text-brand text-xs font-semibold px-4 py-2.5 transition-colors cursor-pointer"
                 >
                   {enteringPreview ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -134,16 +134,16 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="flex flex-col items-center space-y-3.5 py-2">
-            <div className="w-14 h-14 rounded-2xl bg-[#F0EFFB] flex items-center justify-center">
-              <Loader2 className="w-7 h-7 text-[#3A00F8] animate-spin" />
+            <div className="w-14 h-14 rounded-2xl bg-brand-tint flex items-center justify-center">
+              <Loader2 className="w-7 h-7 text-brand animate-spin" />
             </div>
             <div className="space-y-1">
               {displayName && (
-                <p className="text-sm font-bold text-[#18181B]">
+                <p className="text-sm font-bold text-ink">
                   สวัสดี {displayName}
                 </p>
               )}
-              <p className="text-xs font-medium text-[#52525B] leading-relaxed">
+              <p className="text-xs font-medium text-muted-strong leading-relaxed">
                 {message}
               </p>
             </div>

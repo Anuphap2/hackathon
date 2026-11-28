@@ -103,14 +103,14 @@ export default function AudioPlayPage() {
     return (
       <AppShell title="ภารกิจฟังแทนอ่าน · Voice Buddy" backHref="/mission">
         <div className="space-y-6 pt-6">
-          <div className="bg-white rounded-2xl p-6 border border-[#E7E1D4] text-center shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center mx-auto mb-3">
+          <div className="bg-white rounded-2xl p-6 border border-line text-center shadow-xs">
+            <div className="w-12 h-12 rounded-2xl bg-brand/15 text-brand flex items-center justify-center mx-auto mb-3">
               <Headphones className="w-6 h-6" />
             </div>
-            <h2 className="text-base font-bold text-[#18181B] mb-1">
+            <h2 className="text-base font-bold text-ink mb-1">
               กำลังเตรียม Voice Buddy...
             </h2>
-            <p className="text-xs text-[#71717A] leading-relaxed mb-5">
+            <p className="text-xs text-muted leading-relaxed mb-5">
               คุณสามารถโหลดตัวอย่างบทเรียนเสียงสำหรับสายฟัง หรือกลับไปเลือกหัวข้อที่ต้องการ
             </p>
             <div className="space-y-2.5">
@@ -118,7 +118,7 @@ export default function AudioPlayPage() {
                 type="button"
                 onClick={handleLoadSample}
                 disabled={loadingSample}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#06C755] text-white py-3 px-4 text-xs font-bold hover:bg-[#05A847] transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-xs disabled:opacity-50"
               >
                 {loadingSample ? (
                   <RotateCcw className="w-4 h-4 animate-spin" />
@@ -129,7 +129,7 @@ export default function AudioPlayPage() {
               </button>
               <Link
                 href="/mission"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E7E1D4] bg-white text-[#18181B] py-2.5 px-4 text-xs font-semibold hover:border-[#18181B] transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white text-ink py-2.5 px-4 text-xs font-semibold hover:border-ink transition-colors"
               >
                 กลับไปเลือกหัวข้อภารกิจ
               </Link>
@@ -153,31 +153,31 @@ export default function AudioPlayPage() {
     <AppShell title={topicTitle} subtitle={topicSubtitle} backHref="/mission">
       <div className="space-y-4">
         {/* Mission Info Bar */}
-        <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs">
-          <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
-            <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
-              <Volume2 className="w-4 h-4 text-[#06C755]" />
+        <div className="bg-white rounded-2xl p-4 border border-line shadow-xs">
+          <div className="flex items-center justify-between text-xs text-muted mb-1.5">
+            <span className="font-semibold text-ink flex items-center gap-1.5">
+              <Volume2 className="w-4 h-4 text-brand" />
               ฟังแทนอ่าน (Listen-First Voice Buddy)
             </span>
-            <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
-              <Clock className="w-3 h-3 text-[#F59E0B]" />
+            <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
+              <Clock className="w-3 h-3 text-brand" />
               {estimatedMin} นาที
             </span>
           </div>
-          <h1 className="text-sm font-bold text-[#18181B] leading-snug">{topicTitle}</h1>
+          <h1 className="text-sm font-bold text-ink leading-snug">{topicTitle}</h1>
           {topicSubtitle && (
-            <p className="text-xs text-[#71717A] mt-1 leading-relaxed">{topicSubtitle}</p>
+            <p className="text-xs text-muted mt-1 leading-relaxed">{topicSubtitle}</p>
           )}
 
           {/* ELI12 10-Second Analogy Highlight Card */}
           {analogyText && (
-            <div className="mt-3 bg-amber-50/70 border border-[#F59E0B]/30 rounded-xl p-3 flex items-start gap-2.5">
-              <Lightbulb className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+            <div className="mt-3 bg-accent-tint/70 border border-accent-line rounded-xl p-3 flex items-start gap-2.5">
+              <Lightbulb className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E] block">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-ink block">
                   เข้าใจง่ายๆ ใน 10 วิ (ELI12)
                 </span>
-                <p className="text-xs text-[#78350F] font-medium leading-relaxed mt-0.5">
+                <p className="text-xs text-accent-ink-strong font-medium leading-relaxed mt-0.5">
                   &ldquo;{analogyText}&rdquo;
                 </p>
               </div>
@@ -201,27 +201,27 @@ export default function AudioPlayPage() {
 
         {/* Key Takeaways Card (from Cheat Sheet if present) */}
         {sheet && (
-          <div className="bg-white rounded-2xl p-4.5 border border-[#E7E1D4] shadow-xs space-y-3">
-            <div className="text-xs font-bold text-[#18181B] flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#06C755]" />
+          <div className="bg-white rounded-2xl p-4.5 border border-line shadow-xs space-y-3">
+            <div className="text-xs font-bold text-ink flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-brand" />
               3 ประเด็นสำคัญที่ควรจำจากการฟัง
             </div>
 
             <div className="space-y-2.5">
-              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E7E1D4]/70 text-xs text-[#27272A]">
-                <span className="w-5 h-5 rounded-full bg-[#18181B] text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-line/70 text-xs text-ink-hover">
+                <span className="w-5 h-5 rounded-full bg-brand text-white font-bold text-[11px] flex items-center justify-center shrink-0">
                   1
                 </span>
                 <span className="leading-relaxed">{sheet.line1}</span>
               </div>
-              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E7E1D4]/70 text-xs text-[#27272A]">
-                <span className="w-5 h-5 rounded-full bg-[#06C755] text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-line/70 text-xs text-ink-hover">
+                <span className="w-5 h-5 rounded-full bg-brand text-white font-bold text-[11px] flex items-center justify-center shrink-0">
                   2
                 </span>
                 <span className="leading-relaxed">{sheet.line2}</span>
               </div>
-              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E7E1D4]/70 text-xs text-[#27272A]">
-                <span className="w-5 h-5 rounded-full bg-[#F59E0B] text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-line/70 text-xs text-ink-hover">
+                <span className="w-5 h-5 rounded-full bg-accent text-ink font-bold text-[11px] flex items-center justify-center shrink-0">
                   3
                 </span>
                 <span className="leading-relaxed">{sheet.line3}</span>
@@ -231,17 +231,20 @@ export default function AudioPlayPage() {
         )}
 
         {/* Quiz Prompt & Reflection */}
-        <div className="bg-amber-50/80 rounded-2xl p-4 border border-[#F59E0B]/30 shadow-xs space-y-3">
+        <div className="bg-accent-tint/80 rounded-2xl p-4 border border-accent-line shadow-xs space-y-3">
           <div className="flex items-start gap-2.5">
-            <HelpCircle className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
+            <HelpCircle className="w-5 h-5 text-accent-icon shrink-0 mt-0.5" />
             <div>
-              <div className="text-xs font-bold text-[#92400E]">คำถามทบทวนจากการฟัง (Micro-Check)</div>
-              <p className="text-xs text-[#78350F] mt-1 leading-relaxed font-medium">
+              <div className="text-xs font-bold text-accent-ink">คำถามทบทวนจากการฟัง (Micro-Check)</div>
+              <p className="text-xs text-accent-ink-strong mt-1 leading-relaxed font-medium">
                 {quizPrompt}
               </p>
             </div>
           </div>
-          <StarCharacter mood="celebrate" size="sm" speech={cheerText} />
+        </div>
+
+        <div className="px-1">
+          <StarCharacter mood="idle" size="sm" speech={cheerText} />
         </div>
 
         <MissionSourcesCard mission={mission} />
@@ -250,10 +253,10 @@ export default function AudioPlayPage() {
         <div className="pt-2">
           <Link
             href="/proof"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] text-white py-3.5 px-4 text-xs font-bold hover:bg-[#27272A] transition-all cursor-pointer shadow-sm"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm"
           >
             <span>ฟังเข้าใจแล้ว ไปสรุป 1 บรรทัดรับ Skill Proof</span>
-            <ArrowRight className="w-4 h-4 text-[#06C755]" />
+            <ArrowRight className="w-4 h-4 text-accent" />
           </Link>
         </div>
       </div>

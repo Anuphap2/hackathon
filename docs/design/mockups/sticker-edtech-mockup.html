@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>1st-ep — Sticker Edtech Mockup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Colour tokens (Spec Section 3) */
+      --brand: #3A00F8;
+      --brand-strong: #2D00C9;
+      --brand-tint: #EEEAFF;
+      --accent: #FFF839;
+      --accent-line: #E6DD00;
+      --ink: #18181B;
+      --muted: #6B7280;
+      --line: #E5E7EB;
+      --surface: #F9F9F9;
+      --white: #FFFFFF;
+      --line-green: #06C755;
+      --danger: #E11D48;
+      --danger-strong: #BE123C;
+
+      /* Presentation backdrop (mockup only) */
+      --backdrop: #E9E7F5;
+      --frame-border: #D1D5DB;
+
+      /* Shape & depth tokens (Spec Section 5) */
+      --radius-frame: 36px;
+      --radius-header: 28px;
+      --radius-card: 20px;
+      --radius-bubble: 18px;
+      --radius-tile: 16px;
+      --radius-input: 14px;
+      --radius-pill: 999px;
+      /* soft, brand-tinted depth (no ink outlines, no hard offset shadows) */
+      --shadow-soft: 0 6px 18px rgba(58, 0, 248, 0.16);
+      --shadow-soft-sm: 0 2px 10px rgba(24, 24, 27, 0.07);
+      --shadow-cta: 0 8px 20px rgba(58, 0, 248, 0.22);
+      --shadow-line: 0 8px 20px rgba(6, 199, 85, 0.28);
+      --brand-soft-line: #CFC4FF;
+      /* motion tokens: press is fast, hover/colour a bit slower */
+      --dur-press: 120ms;
+      --dur-hover: 180ms;
+      --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+      /* Typography */
+      --font-sans: "Anuphan", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--backdrop);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      letter-spacing: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      letter-spacing: 0;
+      cursor: pointer;
+    }
+
+    /* Presentation layout */
+    .stage {
+      min-height: 100vh;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 32px;
+      padding: 36px 24px 56px;
+    }
+
+    .frame-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .frame-caption {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* Phone frame */
+    .phone {
+      width: 390px;
+      min-height: 844px;
+      background-color: var(--surface);
+      border-radius: var(--radius-frame);
+      border: 1px solid var(--frame-border);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* Indigo header block (Spec 6.1) */
+    .screen-header {
+      background-color: var(--brand);
+      color: var(--white);
+      border-radius: 0 0 var(--radius-header) var(--radius-header);
+      padding: 20px 20px 44px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .back-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-pill);
+      border: 2px solid var(--white);
+      background-color: transparent;
+      color: var(--white);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background-color var(--dur-hover) var(--ease-out);
+    }
+
+    .back-btn:hover {
+      background-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .back-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Tilted level sticker (Spec 6.4) */
+    .level-sticker {
+      display: inline-flex;
+      align-items: center;
+      background-color: var(--accent);
+      color: var(--ink);
+      border: 0;
+      border-radius: var(--radius-pill);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+      padding: 4px 12px;
+      font-size: 12px;
+      line-height: 1.4;
+      font-weight: 700;
+      transform: rotate(-3deg);
+      white-space: nowrap;
+      gap: 4px;
+    }
+
+    .header-copy {
+      position: relative;
+      z-index: 2;
+      padding-right: 0;
+    }
+
+    .header-copy--wide {
+      padding-right: 0;
+    }
+
+    .display-title {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.25;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    .header-subtitle {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.55;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    /* Header sparkles (Screen 3 only, max 3) */
+    .header-sparkle {
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .header-sparkle--1 {
+      top: 18px;
+      right: 94px;
+    }
+
+    .header-sparkle--2 {
+      top: 34px;
+      right: 26px;
+    }
+
+    .header-sparkle--3 {
+      bottom: 52px;
+      right: 118px;
+    }
+
+    /* Mascot anchored at bottom-right edge, overlapping ~24px into content */
+    /* Mascot stands at the right of the speech-bubble row; the row is pulled up so
+       the mascot's head pokes into the header and the bubble tail points at its body. */
+    .header-mascot {
+      width: 104px;
+      height: 104px;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+
+    .star-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    /* Mascot animations */
+    .anim-idle .character-root {
+      animation: star-bob 2.6s ease-in-out infinite;
+    }
+
+    .anim-idle .ground-shadow {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: star-shadow 2.6s ease-in-out infinite;
+    }
+
+    .anim-idle .star-pupils {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: star-blink 4.4s ease-in-out infinite;
+    }
+
+    .anim-celebrate .character-root {
+      animation: star-bob 2.2s ease-in-out infinite;
+    }
+
+    .anim-celebrate .ground-shadow {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: star-shadow 2.2s ease-in-out infinite;
+    }
+
+    .anim-celebrate .fx-pop {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: fx-twinkle 1.8s ease-in-out infinite;
+    }
+
+    .anim-celebrate .fx-pop-delay {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: fx-twinkle 1.8s ease-in-out 0.6s infinite;
+    }
+
+    @keyframes star-bob {
+      0%, 100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(-16px);
+      }
+    }
+
+    @keyframes star-shadow {
+      0%, 100% {
+        transform: scaleX(1);
+        opacity: 0.14;
+      }
+      50% {
+        transform: scaleX(0.84);
+        opacity: 0.08;
+      }
+    }
+
+    @keyframes star-blink {
+      0%, 92%, 100% {
+        transform: scaleY(1);
+      }
+      96% {
+        transform: scaleY(0.08);
+      }
+    }
+
+    @keyframes fx-twinkle {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.18);
+        opacity: 0.78;
+      }
+    }
+
+    @keyframes record-slap {
+      0% {
+        opacity: 0;
+        transform: scale(1.06);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    /* Main content area */
+    .screen-body {
+      flex: 1;
+      padding: 16px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    /* Speech bubble row positioned beside the overlapping mascot */
+    .mascot-bubble-row {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      margin-top: -48px; /* 16px body padding + 32px overlap into the header */
+    }
+
+    .mascot-bubble-row .speech-bubble {
+      flex: 1;
+      min-width: 0;
+      margin-bottom: 4px;
+    }
+
+    .speech-bubble {
+      position: relative;
+      background-color: var(--white);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-bubble);
+      box-shadow: var(--shadow-soft-sm);
+      padding: 12px 16px;
+      font-size: 13px;
+      line-height: 1.55;
+      font-weight: 500;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      right: -7px;
+      top: 50%;
+      margin-top: -6px;
+      width: 11px;
+      height: 11px;
+      background-color: var(--white);
+      border-top: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      transform: rotate(45deg);
+    }
+
+    /* Highlighter mark (Spec 6.2) */
+    .highlight {
+      background: linear-gradient(transparent 55%, var(--accent) 55%);
+      color: var(--ink);
+      font-weight: 600;
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+
+    .highlight-on-brand {
+      /* on indigo the highlight is yellow text (7.39:1), never a yellow mark under white text */
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* Sections (Spec 7: H2 + content, 28px gap, no border, no background) */
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.35;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .body-text {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.65;
+      font-weight: 400;
+      color: var(--ink);
+    }
+
+    /* Choice tiles (Spec 5 & 7) */
+    .tile-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tile-grid-2x2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .choice-tile {
+      width: 100%;
+      text-align: left;
+      background-color: var(--white);
+      color: var(--ink);
+      border: 1.5px solid var(--line);
+      border-radius: var(--radius-tile);
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+      transition: transform var(--dur-press) var(--ease-out), box-shadow var(--dur-press) var(--ease-out), border-color var(--dur-hover) var(--ease-out);
+    }
+
+    .choice-tile:hover:not(.is-selected) {
+      border-color: var(--brand-soft-line);
+    }
+
+    .choice-tile:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .choice-tile.is-selected {
+      background-color: var(--brand);
+      color: var(--white);
+      border-color: var(--brand);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .choice-tile:active {
+      transform: scale(0.98);
+    }
+
+    .tile-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Icons: lucide-react 0.475 (same as the app), stroke 2, sizes 14 / 16 / 20 only */
+    .lucide { flex-shrink: 0; }
+    .ic-xs { width: 14px; height: 14px; }
+    .ic-sm { width: 16px; height: 16px; }
+    .ic-md { width: 20px; height: 20px; }
+
+    .tile-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      margin-top: 0;
+      color: var(--brand);
+      flex-shrink: 0;
+    }
+
+    .choice-tile.is-selected .tile-icon {
+      color: var(--accent);
+    }
+
+    .tile-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 16px;
+      line-height: 1.45;
+      font-weight: 600;
+      color: inherit;
+    }
+
+    .tile-desc {
+      font-size: 13px;
+      line-height: 1.55;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .tile-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      line-height: 1.5;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .choice-tile.is-selected .tile-desc,
+    .choice-tile.is-selected .tile-meta {
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .tile-check {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      margin-top: 2px;
+      display: none;
+      color: var(--white);
+    }
+
+    .choice-tile.is-selected .tile-check {
+      display: inline-flex;
+    }
+
+    /* Read-only cards (Spec 5 & 7) */
+    .card {
+      background-color: var(--white);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-card);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.45;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .summary-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .summary-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--ink);
+    }
+
+    .summary-num {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-pill);
+      background-color: var(--brand-tint);
+      color: var(--brand-strong);
+      font-size: 13px;
+      line-height: 1;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    /* Example block inside Card 2 (no nested card) */
+    .example-divider {
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      margin-top: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .example-quote {
+      margin: 0;
+      padding-left: 12px;
+      border-left: 3px solid var(--brand);
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--ink);
+    }
+
+    .example-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    /* Source line */
+    .source-line {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.55;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    /* Record card on Screen 3 (slap-in animation once on load) */
+    .record-card {
+      animation: record-slap 300ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+      gap: 12px;
+    }
+
+    .record-label {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.55;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .record-topic {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.35;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .record-quote {
+      margin: 0;
+      padding-left: 12px;
+      border-left: 3px solid var(--brand);
+      font-size: 15px;
+      line-height: 1.65;
+      font-weight: 400;
+      color: var(--ink);
+    }
+
+    .record-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-right: 12px;
+    }
+
+    .record-meta {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.55;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .record-guard {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      line-height: 1.55;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .record-guard svg {
+      color: var(--brand);
+      flex-shrink: 0;
+    }
+
+    /* Buttons (Spec 5 & 7) */
+    button, a, [role="button"] {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: var(--radius-pill);
+      border: 0;
+      font-size: 16px;
+      line-height: 1;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform var(--dur-press) var(--ease-out), box-shadow var(--dur-press) var(--ease-out);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 52px;
+      background-color: var(--accent);
+      color: var(--ink);
+      box-shadow: var(--shadow-cta);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 10px 24px rgba(58, 0, 248, 0.26);
+    }
+
+    .btn-line:hover {
+      box-shadow: 0 10px 24px rgba(6, 199, 85, 0.34);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--brand);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow: var(--shadow-soft-sm);
+    }
+
+    .btn-line {
+      width: 100%;
+      height: 52px;
+      background-color: var(--line-green);
+      color: var(--ink);
+      box-shadow: var(--shadow-line);
+    }
+
+    .btn-line:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow: var(--shadow-soft-sm);
+    }
+
+    .btn-secondary {
+      background-color: var(--white);
+      color: var(--brand);
+      border: 1.5px solid var(--brand-soft-line);
+      box-shadow: none;
+      height: 44px;
+      padding: 0 20px;
+      font-size: 15px;
+    }
+
+    .btn-secondary--full {
+      width: 100%;
+      height: 48px;
+      font-size: 16px;
+    }
+
+    .btn-secondary:active {
+      transform: translate(2px, 2px);
+    }
+
+    .btn-text {
+      background: none;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 4px;
+      margin: -12px 0; /* 44px hit area without changing the line box */
+      color: var(--brand);
+      font-size: inherit;
+      line-height: inherit;
+      font-weight: 600;
+      text-decoration: underline;
+      text-decoration-color: transparent;
+      text-underline-offset: 3px;
+      transition: text-decoration-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
+    }
+
+    .btn-text:hover {
+      color: var(--brand-strong);
+      text-decoration-color: currentColor;
+    }
+
+    .btn-text:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    .btn-text--footer {
+      font-size: 15px;
+      line-height: 1.5;
+      margin: 0;
+      padding: 0 12px;
+      align-self: center;
+    }
+
+    /* Sticky bottom bar inside each phone frame */
+    .sticky-footer {
+      position: sticky;
+      bottom: 0;
+      margin-top: auto;
+      background-color: var(--surface);
+      border-top: 1px solid var(--line);
+      padding: 12px 16px max(20px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    /* Reduced motion (Spec 8) */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Prevent horizontal overflow on narrow mobile viewports */
+    @media (max-width: 420px) {
+      .stage {
+        padding: 20px 8px 36px;
+      }
+      .phone {
+        width: 100%;
+        max-width: 390px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+
+    <!-- ============================================================
+         SCREEN 1: /mission
+         ============================================================ -->
+    <div class="frame-col">
+      <p class="frame-caption">1 · /mission</p>
+      <section class="phone" aria-label="1 · /mission">
+        <header class="screen-header">
+          <div class="header-top">
+            <button type="button" class="back-btn" aria-label="ย้อนกลับ">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left ic-md" aria-hidden="true" focusable="false"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+            </button>
+            <span class="level-sticker"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-flame ic-xs" aria-hidden="true" focusable="false"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>Lv.2 ดาวไฟแรง · 3 วันติด</span>
+          </div>
+          <div class="header-copy">
+            <h1 class="display-title">เลือกเรื่องที่อยากเริ่ม</h1>
+            <p class="header-subtitle">วันละ <span class="highlight-on-brand">3 นาที</span> เริ่มจากก้าวเล็กที่สุด</p>
+          </div>
+
+        </header>
+
+        <div class="screen-body">
+          <div class="mascot-bubble-row">
+            <p class="speech-bubble">สวัสดี! เลือกหัวข้อด้านล่าง แล้วมาเริ่มก้าวแรกใน 3 นาทีกันเลย</p>
+          <div class="header-mascot" aria-hidden="true">
+            <svg class="star-svg anim-idle" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="น้องดาวเพื่อนคู่เรียน">
+              <defs>
+                <clipPath id="clip-l-1">
+                  <circle cx="152" cy="186" r="34.5" />
+                </clipPath>
+                <clipPath id="clip-r-1">
+                  <circle cx="248" cy="186" r="34.5" />
+                </clipPath>
+                <linearGradient id="star-grad-1" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#FFF839" />
+                  <stop offset="82%" stop-color="#FFF839" />
+                  <stop offset="100%" stop-color="#F2E718" />
+                </linearGradient>
+                <linearGradient id="overalls-grad-1" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#3A00F8" />
+                  <stop offset="80%" stop-color="#3A00F8" />
+                  <stop offset="100%" stop-color="#2D00C9" />
+                </linearGradient>
+              </defs>
+              <g id="fx-layer-1"></g>
+              <ellipse id="ground-shadow-1" class="ground-shadow" cx="200" cy="350" rx="68" ry="11" fill="#3A00F8" opacity="0.14" />
+              <g id="character-root-1" class="character-root">
+                <g id="left-foot-1">
+                  <path d="M 150 315 L 150 330 C 142 332 140 345 154 347 L 176 347 C 186 347 187 334 182 328 L 182 315 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round" />
+                </g>
+                <g id="right-foot-1">
+                  <path d="M 218 315 L 218 328 C 213 334 214 347 224 347 L 246 347 C 260 345 258 332 250 330 L 250 315 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round" />
+                </g>
+                <g id="upper-body-1">
+                  <g id="left-arm-1">
+                    <path d="M 136 226 C 110 226 88 250 92 272 C 95 288 114 290 123 276 C 128 267 132 256 144 252 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+                  <g id="right-arm-1">
+                    <path d="M 264 226 C 290 226 312 250 308 272 C 305 288 286 290 277 276 C 272 267 268 256 256 252 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+                  <rect x="160" y="236" width="80" height="36" rx="14" fill="#FFF839" />
+                  <g id="overalls-1">
+                    <rect x="155" y="242" width="19" height="30" rx="5" fill="#3A00F8" stroke="#18181B" stroke-width="5" />
+                    <rect x="226" y="242" width="19" height="30" rx="5" fill="#3A00F8" stroke="#18181B" stroke-width="5" />
+                    <path d="M 142 266 L 258 266 C 264 282 262 308 252 320 C 246 326 218 326 210 322 C 205 318 203 313 200 313 C 197 313 195 318 190 322 C 182 326 154 326 148 320 C 138 308 136 282 142 266 Z" fill="url(#overalls-grad-1)" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round" />
+                    <circle cx="164.5" cy="274" r="4.5" fill="#FFF839" stroke="#18181B" stroke-width="3" />
+                    <circle cx="235.5" cy="274" r="4.5" fill="#FFF839" stroke="#18181B" stroke-width="3" />
+                    <path d="M 181 284 L 219 284 C 219 301 212 308 200 308 C 188 308 181 301 181 284 Z" fill="#3100D6" stroke="#18181B" stroke-width="4.5" stroke-linejoin="round" />
+                  </g>
+                  <g id="star-head-group-1">
+                    <path d="M 200 66 C 214 66 229 107 242 130 C 267 135 318 140 324 156 C 330 171 292 200 278 216 C 285 241 298 282 285 292 C 272 302 225 256 200 256 C 175 256 128 302 115 292 C 102 282 115 241 122 216 C 108 200 70 171 76 156 C 82 140 133 135 158 130 C 171 107 186 66 200 66 Z" fill="url(#star-grad-1)" stroke="#18181B" stroke-width="6" stroke-linejoin="round" />
+                    <path d="M 197 82 C 190 92 183 108 178 119" fill="none" stroke="#F9F9F9" stroke-width="5.5" stroke-linecap="round" opacity="0.65" />
+                    <g id="face-group-1">
+                      <path d="M 186 184 Q 200 175 214 184" fill="none" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" />
+                      <circle cx="152" cy="186" r="35.5" fill="#F9F9F9" />
+                      <circle cx="248" cy="186" r="35.5" fill="#F9F9F9" />
+                      <g clip-path="url(#clip-l-1)">
+                        <g class="star-look">
+                          <g class="star-pupils">
+                            <ellipse cx="158" cy="188" rx="17" ry="20" fill="#18181B" />
+                            <circle cx="152" cy="179" r="6" fill="#F9F9F9" />
+                            <circle cx="164" cy="195" r="2.8" fill="#F9F9F9" />
+                          </g>
+                        </g>
+                      </g>
+                      <g clip-path="url(#clip-r-1)">
+                        <g class="star-look">
+                          <g class="star-pupils">
+                            <ellipse cx="242" cy="188" rx="17" ry="20" fill="#18181B" />
+                            <circle cx="236" cy="179" r="6" fill="#F9F9F9" />
+                            <circle cx="248" cy="195" r="2.8" fill="#F9F9F9" />
+                          </g>
+                        </g>
+                      </g>
+                      <circle cx="152" cy="186" r="35.5" fill="none" stroke="#18181B" stroke-width="5.5" />
+                      <circle cx="248" cy="186" r="35.5" fill="none" stroke="#18181B" stroke-width="5.5" />
+                      <ellipse cx="122" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
+                      <ellipse cx="278" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
+                      <ellipse cx="200" cy="206" rx="8.5" ry="6.5" fill="#FFB800" stroke="#18181B" stroke-width="4" />
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </svg>
+          </div>
+          </div>
+
+          <section class="section" aria-labelledby="s1-topics-h">
+            <h2 id="s1-topics-h" class="section-title">เลือกหัวข้อ</h2>
+            <div class="tile-list" data-choice-group="topics">
+              <button type="button" class="choice-tile is-selected" aria-pressed="true">
+                <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-square-text tile-icon-svg" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M13 8H7"></path><path d="M17 12H7"></path></svg></span>
+                  <span class="tile-title">AI Prompting 101: สูตรสั่ง AI ให้แม่นในครั้งเดียว</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
+                </span>
+                <span class="tile-desc">Role + Context + Task + Format เพื่อลดการแก้คำตอบซ้ำ</span>
+                <span class="tile-meta"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock ic-sm" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>3 นาที</span>
+              </button>
+
+              <button type="button" class="choice-tile" aria-pressed="false">
+                <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-piggy-bank tile-icon-svg" aria-hidden="true" focusable="false"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"></path><path d="M2 9v1c0 1.1.9 2 2 2h1"></path><path d="M16 11h.01"></path></svg></span>
+                  <span class="tile-title">Personal Finance 50/30/20: แบ่งเงินเดือนให้เหลือเก็บ</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
+                </span>
+                <span class="tile-desc">สูตร Need 50% / Want 30% / Savings 20% ที่ปรับตามรายได้จริงได้</span>
+                <span class="tile-meta"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock ic-sm" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>3 นาที</span>
+              </button>
+
+              <button type="button" class="choice-tile" aria-pressed="false">
+                <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-git-branch tile-icon-svg" aria-hidden="true" focusable="false"><line x1="6" x2="6" y1="3" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg></span>
+                  <span class="tile-title">Git Branching &amp; PR Flow: แยกโค้ดทำงานแบบไม่พัง</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
+                </span>
+                <span class="tile-desc">เข้าใจ main, feature branch, commit และ Pull Request ใน 3 นาที</span>
+                <span class="tile-meta"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock ic-sm" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>3 นาที</span>
+              </button>
+
+              <button type="button" class="choice-tile" aria-pressed="false">
+                <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panels-top-left tile-icon-svg" aria-hidden="true" focusable="false"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg></span>
+                  <span class="tile-title">UI Visual Hierarchy: จัดลำดับสายตาให้หน้าจออ่านง่าย</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
+                </span>
+                <span class="tile-desc">ใช้ Size, Contrast และ Whitespace นำสายตาผู้ใช้สู่ปุ่มสำคัญ</span>
+                <span class="tile-meta"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock ic-sm" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>3 นาที</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="section" aria-labelledby="s1-vark-h">
+            <h2 id="s1-vark-h" class="section-title">เลือกวิธีเรียน</h2>
+            <div class="tile-grid-2x2" data-choice-group="vark">
+              <button type="button" class="choice-tile" aria-pressed="false">
+                <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye tile-icon-svg" aria-hidden="true" focusable="false"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
+                  <span class="tile-title">ดู</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
+                </span>
+                <span class="tile-desc">ภาพและแผนภาพ</span>
+              </button>
+
+              <button type="button" class="choice-tile" aria-pressed="false">
+                <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-headphones tile-icon-svg" aria-hidden="true" focusable="false"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path></svg></span>
+                  <span class="tile-title">ฟัง</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
+                </span>
+                <span class="tile-desc">เสียงเล่าสั้น 90 วินาที</span>
+              </button>
+
+              <button type="button" class="choice-tile is-selected" aria-pressed="true">
+                <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open tile-icon-svg" aria-hidden="true" focusable="false"><path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path></svg></span>
+                  <span class="tile-title">อ่าน</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
+                </span>
+                <span class="tile-desc">สรุป 1 การ์ด</span>
+              </button>
+
+              <button type="button" class="choice-tile" aria-pressed="false">
+                <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-puzzle tile-icon-svg" aria-hidden="true" focusable="false"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"></path></svg></span>
+                  <span class="tile-title">ลงมือ</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
+                </span>
+                <span class="tile-desc">เกมจับคู่</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <footer class="sticky-footer">
+          <button type="button" class="btn btn-primary">เริ่ม 3 นาทีแรก<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right ic-md" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+        </footer>
+      </section>
+    </div>
+
+    <!-- ============================================================
+         SCREEN 2: /play/read
+         ============================================================ -->
+    <div class="frame-col">
+      <p class="frame-caption">2 · /play/read</p>
+      <section class="phone" aria-label="2 · /play/read">
+        <header class="screen-header">
+          <div class="header-top">
+            <button type="button" class="back-btn" aria-label="ย้อนกลับ">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left ic-md" aria-hidden="true" focusable="false"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+            </button>
+          </div>
+          <div class="header-copy header-copy--wide">
+            <h1 class="display-title">AI Prompting 101: สูตรสั่ง AI ให้แม่นในครั้งเดียว</h1>
+            <p class="header-subtitle">อ่าน · 3 นาที</p>
+          </div>
+
+        </header>
+
+        <div class="screen-body">
+          <div class="mascot-bubble-row">
+            <p class="speech-bubble">สุดยอด! ได้สรุปพร้อมก๊อปไปใช้จริงทันทีแล้ว</p>
+          <div class="header-mascot" aria-hidden="true">
+            <svg class="star-svg anim-idle" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="น้องดาวเพื่อนคู่เรียน">
+              <defs>
+                <clipPath id="clip-l-2">
+                  <circle cx="152" cy="186" r="34.5" />
+                </clipPath>
+                <clipPath id="clip-r-2">
+                  <circle cx="248" cy="186" r="34.5" />
+                </clipPath>
+                <linearGradient id="star-grad-2" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#FFF839" />
+                  <stop offset="82%" stop-color="#FFF839" />
+                  <stop offset="100%" stop-color="#F2E718" />
+                </linearGradient>
+                <linearGradient id="overalls-grad-2" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#3A00F8" />
+                  <stop offset="80%" stop-color="#3A00F8" />
+                  <stop offset="100%" stop-color="#2D00C9" />
+                </linearGradient>
+              </defs>
+              <g id="fx-layer-2"></g>
+              <ellipse id="ground-shadow-2" class="ground-shadow" cx="200" cy="350" rx="68" ry="11" fill="#3A00F8" opacity="0.14" />
+              <g id="character-root-2" class="character-root">
+                <g id="left-foot-2">
+                  <path d="M 150 315 L 150 330 C 142 332 140 345 154 347 L 176 347 C 186 347 187 334 182 328 L 182 315 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round" />
+                </g>
+                <g id="right-foot-2">
+                  <path d="M 218 315 L 218 328 C 213 334 214 347 224 347 L 246 347 C 260 345 258 332 250 330 L 250 315 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round" />
+                </g>
+                <g id="upper-body-2">
+                  <g id="left-arm-2">
+                    <path d="M 136 226 C 110 226 88 250 92 272 C 95 288 114 290 123 276 C 128 267 132 256 144 252 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+                  <g id="right-arm-2">
+                    <path d="M 264 226 C 290 226 312 250 308 272 C 305 288 286 290 277 276 C 272 267 268 256 256 252 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+                  <rect x="160" y="236" width="80" height="36" rx="14" fill="#FFF839" />
+                  <g id="overalls-2">
+                    <rect x="155" y="242" width="19" height="30" rx="5" fill="#3A00F8" stroke="#18181B" stroke-width="5" />
+                    <rect x="226" y="242" width="19" height="30" rx="5" fill="#3A00F8" stroke="#18181B" stroke-width="5" />
+                    <path d="M 142 266 L 258 266 C 264 282 262 308 252 320 C 246 326 218 326 210 322 C 205 318 203 313 200 313 C 197 313 195 318 190 322 C 182 326 154 326 148 320 C 138 308 136 282 142 266 Z" fill="url(#overalls-grad-2)" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round" />
+                    <circle cx="164.5" cy="274" r="4.5" fill="#FFF839" stroke="#18181B" stroke-width="3" />
+                    <circle cx="235.5" cy="274" r="4.5" fill="#FFF839" stroke="#18181B" stroke-width="3" />
+                    <path d="M 181 284 L 219 284 C 219 301 212 308 200 308 C 188 308 181 301 181 284 Z" fill="#3100D6" stroke="#18181B" stroke-width="4.5" stroke-linejoin="round" />
+                  </g>
+                  <g id="star-head-group-2">
+                    <path d="M 200 66 C 214 66 229 107 242 130 C 267 135 318 140 324 156 C 330 171 292 200 278 216 C 285 241 298 282 285 292 C 272 302 225 256 200 256 C 175 256 128 302 115 292 C 102 282 115 241 122 216 C 108 200 70 171 76 156 C 82 140 133 135 158 130 C 171 107 186 66 200 66 Z" fill="url(#star-grad-2)" stroke="#18181B" stroke-width="6" stroke-linejoin="round" />
+                    <path d="M 197 82 C 190 92 183 108 178 119" fill="none" stroke="#F9F9F9" stroke-width="5.5" stroke-linecap="round" opacity="0.65" />
+                    <g id="face-group-2">
+                      <path d="M 186 184 Q 200 175 214 184" fill="none" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" />
+                      <circle cx="152" cy="186" r="35.5" fill="#F9F9F9" />
+                      <circle cx="248" cy="186" r="35.5" fill="#F9F9F9" />
+                      <g clip-path="url(#clip-l-2)">
+                        <g class="star-look">
+                          <g class="star-pupils">
+                            <ellipse cx="158" cy="188" rx="17" ry="20" fill="#18181B" />
+                            <circle cx="152" cy="179" r="6" fill="#F9F9F9" />
+                            <circle cx="164" cy="195" r="2.8" fill="#F9F9F9" />
+                          </g>
+                        </g>
+                      </g>
+                      <g clip-path="url(#clip-r-2)">
+                        <g class="star-look">
+                          <g class="star-pupils">
+                            <ellipse cx="242" cy="188" rx="17" ry="20" fill="#18181B" />
+                            <circle cx="236" cy="179" r="6" fill="#F9F9F9" />
+                            <circle cx="248" cy="195" r="2.8" fill="#F9F9F9" />
+                          </g>
+                        </g>
+                      </g>
+                      <circle cx="152" cy="186" r="35.5" fill="none" stroke="#18181B" stroke-width="5.5" />
+                      <circle cx="248" cy="186" r="35.5" fill="none" stroke="#18181B" stroke-width="5.5" />
+                      <ellipse cx="122" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
+                      <ellipse cx="278" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
+                      <ellipse cx="200" cy="206" rx="8.5" ry="6.5" fill="#FFB800" stroke="#18181B" stroke-width="4" />
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </svg>
+          </div>
+          </div>
+
+          <article class="card">
+            <h3 class="card-title">เปรียบให้เห็นภาพ</h3>
+            <p class="body-text">สั่ง AI ก็เหมือนสั่งชานมไข่มุกที่ร้าน: ถ้าบอกแค่ "เอาแก้วหนึ่ง" บาริสต้าก็ต้องเดา แต่ถ้าบอกว่า "ชานมไต้หวัน หวาน 25% ไข่มุกน้อย แก้วกลาง" <mark class="highlight">ก็ได้แก้วที่ถูกใจในครั้งเดียว</mark></p>
+          </article>
+
+          <article class="card">
+            <h3 class="card-title">สรุป 1 การ์ด</h3>
+            <ol class="summary-list">
+              <li class="summary-item">
+                <span class="summary-num">1</span>
+                <span>Role + Context: บอก AI ว่าเขาคือใคร และสถานการณ์ของคุณเป็นอย่างไร (เช่น มือใหม่ มีเวลา 15 นาที)</span>
+              </li>
+              <li class="summary-item">
+                <span class="summary-num">2</span>
+                <span>Task ชัดเจน: ใช้คำสั่งเฉพาะเจาะจง เช่น "เปรียบเทียบข้อดี-ข้อเสีย 3 ข้อ" แทนคำว่า "ช่วยดูหน่อย"</span>
+              </li>
+              <li class="summary-item">
+                <span class="summary-num">3</span>
+                <span>Format + Constraints: กำหนดความยาว ภาษา หรือโครงสร้างผลลัพธ์ (เช่น ตอบไม่เกิน 100 คำ)</span>
+              </li>
+            </ol>
+
+            <div class="example-divider">
+              <p class="example-quote" id="prompt-example">คุณคือ Mentor ด้าน UX ช่วยสรุป 3 จุดที่ควรแก้ในหน้าสมัครสมาชิกนี้ ตอบเป็นข้อสั้นๆ ไม่เกิน 80 คำ</p>
+              <div class="example-actions">
+                <button type="button" class="btn btn-secondary" data-copy-target="prompt-example"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy ic-sm" aria-hidden="true" focusable="false"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>คัดลอก</button>
+              </div>
+            </div>
+          </article>
+
+          <section class="section" aria-labelledby="s2-reflect-h">
+            <h2 id="s2-reflect-h" class="section-title">ลองคิดต่อ</h2>
+            <p class="body-text">ลองพิมพ์ Prompt แบบ 1 ประโยคสำหรับงานที่คุณต้องทำวันนี้ โดยใช้สูตร Role + Task + Format</p>
+            <p class="source-line">แหล่งอ้างอิง: เนื้อหาที่ทีมเตรียมไว้ · <button type="button" class="btn-text">ดูแหล่งที่มา</button></p>
+          </section>
+        </div>
+
+        <footer class="sticky-footer">
+          <button type="button" class="btn btn-primary">ไปสรุปสิ่งที่ได้<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right ic-md" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+        </footer>
+      </section>
+    </div>
+
+    <!-- ============================================================
+         SCREEN 3: /proof (สำเร็จ)
+         ============================================================ -->
+    <div class="frame-col">
+      <p class="frame-caption">3 · /proof (สำเร็จ)</p>
+      <section class="phone" aria-label="3 · /proof (สำเร็จ)">
+        <header class="screen-header">
+          <!-- Sparkles in header (3 total, spec max 3) -->
+          <svg class="header-sparkle header-sparkle--1" width="18" height="18" viewBox="0 0 24 24" fill="#FFF839" aria-hidden="true">
+            <path d="M12 2 L14.6 9.4 L22 12 L14.6 14.6 L12 22 L9.4 14.6 L2 12 L9.4 9.4 Z"/>
+          </svg>
+          <svg class="header-sparkle header-sparkle--2" width="14" height="14" viewBox="0 0 24 24" fill="#FFF839" aria-hidden="true">
+            <path d="M12 2 L14.6 9.4 L22 12 L14.6 14.6 L12 22 L9.4 14.6 L2 12 L9.4 9.4 Z"/>
+          </svg>
+          <svg class="header-sparkle header-sparkle--3" width="12" height="12" viewBox="0 0 24 24" fill="#FFF839" aria-hidden="true">
+            <path d="M12 2 L14.6 9.4 L22 12 L14.6 14.6 L12 22 L9.4 14.6 L2 12 L9.4 9.4 Z"/>
+          </svg>
+
+          <div class="header-top">
+            <button type="button" class="back-btn" aria-label="ย้อนกลับ">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left ic-md" aria-hidden="true" focusable="false"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+            </button>
+          </div>
+          <div class="header-copy">
+            <h1 class="display-title">บันทึกแล้ว</h1>
+            <p class="header-subtitle">เก็บไว้ในคลังของคุณเรียบร้อย</p>
+          </div>
+
+        </header>
+
+        <div class="screen-body">
+          <div class="mascot-bubble-row">
+            <p class="speech-bubble">เยี่ยมมาก! ไปต่อขั้นถัดไปบน Roadmap กันเลย</p>
+          <div class="header-mascot" aria-hidden="true">
+            <svg class="star-svg anim-celebrate" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="น้องดาวเพื่อนคู่เรียน">
+              <defs>
+                <clipPath id="clip-l-3">
+                  <circle cx="152" cy="186" r="34.5" />
+                </clipPath>
+                <clipPath id="clip-r-3">
+                  <circle cx="248" cy="186" r="34.5" />
+                </clipPath>
+                <linearGradient id="star-grad-3" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#FFF839" />
+                  <stop offset="82%" stop-color="#FFF839" />
+                  <stop offset="100%" stop-color="#F2E718" />
+                </linearGradient>
+                <linearGradient id="overalls-grad-3" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#3A00F8" />
+                  <stop offset="80%" stop-color="#3A00F8" />
+                  <stop offset="100%" stop-color="#2D00C9" />
+                </linearGradient>
+              </defs>
+              <g id="fx-layer-3">
+                <g id="fx-celebrate-3">
+                  <path class="fx-pop" d="M 78 96 L 84 80 L 90 96 L 106 102 L 90 108 L 84 124 L 78 108 L 62 102 Z" fill="#3A00F8" />
+                  <path class="fx-pop-delay" d="M 316 86 L 321 72 L 326 86 L 340 91 L 326 96 L 321 110 L 316 96 L 302 91 Z" fill="#FFF839" stroke="#18181B" stroke-width="2.5" stroke-linejoin="round" />
+                  <circle class="fx-pop-delay" cx="62" cy="180" r="7" fill="#3A00F8" />
+                  <circle class="fx-pop" cx="342" cy="175" r="8" fill="#3A00F8" />
+                </g>
+              </g>
+              <ellipse id="ground-shadow-3" class="ground-shadow" cx="200" cy="350" rx="68" ry="11" fill="#3A00F8" opacity="0.14" />
+              <g id="character-root-3" class="character-root">
+                <g id="left-foot-3">
+                  <path d="M 150 315 L 150 330 C 142 332 140 345 154 347 L 176 347 C 186 347 187 334 182 328 L 182 315 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round" />
+                </g>
+                <g id="right-foot-3">
+                  <path d="M 218 315 L 218 328 C 213 334 214 347 224 347 L 246 347 C 260 345 258 332 250 330 L 250 315 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round" />
+                </g>
+                <g id="upper-body-3">
+                  <g id="left-arm-3">
+                    <path d="M 136 226 C 110 226 88 250 92 272 C 95 288 114 290 123 276 C 128 267 132 256 144 252 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+                  <g id="right-arm-3">
+                    <path d="M 264 226 C 290 226 312 250 308 272 C 305 288 286 290 277 276 C 272 267 268 256 256 252 Z" fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+                  <rect x="160" y="236" width="80" height="36" rx="14" fill="#FFF839" />
+                  <g id="overalls-3">
+                    <rect x="155" y="242" width="19" height="30" rx="5" fill="#3A00F8" stroke="#18181B" stroke-width="5" />
+                    <rect x="226" y="242" width="19" height="30" rx="5" fill="#3A00F8" stroke="#18181B" stroke-width="5" />
+                    <path d="M 142 266 L 258 266 C 264 282 262 308 252 320 C 246 326 218 326 210 322 C 205 318 203 313 200 313 C 197 313 195 318 190 322 C 182 326 154 326 148 320 C 138 308 136 282 142 266 Z" fill="url(#overalls-grad-3)" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round" />
+                    <circle cx="164.5" cy="274" r="4.5" fill="#FFF839" stroke="#18181B" stroke-width="3" />
+                    <circle cx="235.5" cy="274" r="4.5" fill="#FFF839" stroke="#18181B" stroke-width="3" />
+                    <path d="M 181 284 L 219 284 C 219 301 212 308 200 308 C 188 308 181 301 181 284 Z" fill="#3100D6" stroke="#18181B" stroke-width="4.5" stroke-linejoin="round" />
+                  </g>
+                  <g id="star-head-group-3">
+                    <path d="M 200 66 C 214 66 229 107 242 130 C 267 135 318 140 324 156 C 330 171 292 200 278 216 C 285 241 298 282 285 292 C 272 302 225 256 200 256 C 175 256 128 302 115 292 C 102 282 115 241 122 216 C 108 200 70 171 76 156 C 82 140 133 135 158 130 C 171 107 186 66 200 66 Z" fill="url(#star-grad-3)" stroke="#18181B" stroke-width="6" stroke-linejoin="round" />
+                    <path d="M 197 82 C 190 92 183 108 178 119" fill="none" stroke="#F9F9F9" stroke-width="5.5" stroke-linecap="round" opacity="0.65" />
+                    <g id="face-group-3">
+                      <path d="M 186 184 Q 200 175 214 184" fill="none" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" />
+                      <circle cx="152" cy="186" r="35.5" fill="#F9F9F9" />
+                      <circle cx="248" cy="186" r="35.5" fill="#F9F9F9" />
+                      <g clip-path="url(#clip-l-3)">
+                        <path d="M 134 192 Q 152 168 170 192" fill="none" stroke="#18181B" stroke-width="7.5" stroke-linecap="round" />
+                      </g>
+                      <g clip-path="url(#clip-r-3)">
+                        <path d="M 230 192 Q 248 168 266 192" fill="none" stroke="#18181B" stroke-width="7.5" stroke-linecap="round" />
+                      </g>
+                      <circle cx="152" cy="186" r="35.5" fill="none" stroke="#18181B" stroke-width="5.5" />
+                      <circle cx="248" cy="186" r="35.5" fill="none" stroke="#18181B" stroke-width="5.5" />
+                      <ellipse cx="122" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
+                      <ellipse cx="278" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
+                      <g>
+                        <path d="M 186 202 Q 200 202 214 202 C 214 218 207 224 200 224 C 193 224 186 218 186 202 Z" fill="#18181B" stroke="#18181B" stroke-width="3.5" stroke-linejoin="round" />
+                        <path d="M 192 216 Q 200 212 208 216 Q 200 223 192 216 Z" fill="#FF6B8B" />
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </svg>
+          </div>
+          </div>
+
+          <article class="card record-card">
+            <p class="record-label">บันทึกการเรียนรู้ · 28 พ.ย. 2569</p>
+            <h2 class="record-topic">AI Prompting 101</h2>
+            <p class="record-quote">"prompt ที่ดีต้องบอกบทบาท บริบท งาน และรูปแบบผลลัพธ์ให้ชัด"</p>
+            <p class="record-meta"><span><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open ic-sm" aria-hidden="true" focusable="false"><path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path></svg>วิธีเรียน: อ่าน</span><span><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock ic-sm" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>ใช้เวลา 3 นาที</span></p>
+            <div class="record-guard">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-check ic-md" aria-hidden="true" focusable="false"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>
+              <span>ตรวจคำและข้อมูลส่วนตัวให้แล้ว</span>
+            </div>
+          </article>
+        </div>
+
+        <footer class="sticky-footer">
+          <button type="button" class="btn btn-line">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3.5C6.75 3.5 2.5 7.05 2.5 11.42C2.5 14.37 4.44 16.95 7.36 18.28C7.6 18.39 7.72 18.67 7.66 18.93L7.12 21.14C7.05 21.43 7.37 21.65 7.62 21.48L10.48 19.55C10.97 19.61 11.48 19.65 12 19.65C17.25 19.65 21.5 16.1 21.5 11.73C21.5 7.36 17.25 3.5 12 3.5Z" fill="#18181B"/>
+            </svg>
+            <span>ส่งเข้าแชต LINE</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-secondary--full">ไปขั้นถัดไป<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right ic-md" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+          <button type="button" class="btn-text btn-text--footer"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-library ic-sm" aria-hidden="true" focusable="false"><path d="m16 6 4 14"></path><path d="M12 6v14"></path><path d="M8 8v12"></path><path d="M4 4v16"></path></svg>ดูคลังบันทึกของฉัน</button>
+        </footer>
+      </section>
+    </div>
+
+  </main>
+
+  <script>
+    /* Interactive choice tiles on Screen 1 */
+    document.querySelectorAll('[data-choice-group]').forEach(function (group) {
+      group.addEventListener('click', function (event) {
+        var tile = event.target.closest('.choice-tile');
+        if (!tile) return;
+        group.querySelectorAll('.choice-tile').forEach(function (item) {
+          var selected = item === tile;
+          item.classList.toggle('is-selected', selected);
+          item.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        });
+      });
+    });
+
+    /* Copy button on Screen 2 */
+    document.querySelectorAll('[data-copy-target]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = document.getElementById(btn.getAttribute('data-copy-target'));
+        if (target && navigator.clipboard) {
+          navigator.clipboard.writeText(target.textContent.trim()).catch(function () {});
+        }
+      });
+    });
+  </script>
+</body>
+</html>

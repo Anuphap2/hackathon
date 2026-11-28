@@ -161,26 +161,26 @@ export default function ProofPage() {
     <AppShell title="สรุป 1 บรรทัด (Skill Proof)" backHref="/mission">
       <div className="space-y-4">
         {/* Mission Context Bar */}
-        <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs">
-          <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
-            <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#06C755]" />
+        <div className="bg-white rounded-2xl p-4 border border-line shadow-xs">
+          <div className="flex items-center justify-between text-xs text-muted mb-1.5">
+            <span className="font-semibold text-ink flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-brand" />
               Agent 3: Proof Auditor & PII Guard
             </span>
-            <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
-              <Clock className="w-3 h-3 text-[#F59E0B]" />
+            <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
+              <Clock className="w-3 h-3 text-brand" />
               1 นาที
             </span>
           </div>
-          <h1 className="text-sm font-bold text-[#18181B] leading-snug">{topicTitle}</h1>
+          <h1 className="text-sm font-bold text-ink leading-snug">{topicTitle}</h1>
           {topicSubtitle && (
-            <p className="text-xs text-[#71717A] mt-1 leading-relaxed">{topicSubtitle}</p>
+            <p className="text-xs text-muted mt-1 leading-relaxed">{topicSubtitle}</p>
           )}
         </div>
 
         {/* Success Toast */}
         {sentSuccessToast && (
-          <div className="rounded-xl bg-[#06C755] text-white p-3 text-xs font-bold flex items-center justify-between shadow-md">
+          <div className="rounded-xl bg-brand text-white p-3 text-xs font-bold flex items-center justify-between shadow-md">
             <span className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               {sentSuccessToast}
@@ -190,14 +190,14 @@ export default function ProofPage() {
 
         {/* Input Form (if not yet submitted) */}
         {!artifact ? (
-          <div className="bg-white rounded-2xl p-4.5 border border-[#E7E1D4] shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl p-4.5 border border-line shadow-xs space-y-4">
             {/* Guiding Question / Prompt */}
-            <div className="bg-[#FAF8F5] rounded-xl p-3.5 border border-[#E7E1D4] space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#18181B]">
-                <HelpCircle className="w-4 h-4 text-[#F59E0B]" />
+            <div className="bg-surface rounded-xl p-3.5 border border-line space-y-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                <HelpCircle className="w-4 h-4 text-brand" />
                 <span>คำถามชวนคิดเพื่อการสรุปผล</span>
               </div>
-              <p className="text-xs text-[#52525B] leading-relaxed font-medium">
+              <p className="text-xs text-muted-strong leading-relaxed font-medium">
                 {quizPrompt}
               </p>
             </div>
@@ -205,12 +205,12 @@ export default function ProofPage() {
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <label htmlFor="summary" className="font-bold text-[#18181B]">
+                  <label htmlFor="summary" className="font-bold text-ink">
                     สรุป 1 บรรทัดของคุณ
                   </label>
                   <span
                     className={`text-[11px] font-medium ${
-                      summaryText.length > 140 ? 'text-rose-500' : 'text-[#71717A]'
+                      summaryText.length > 140 ? 'text-rose-500' : 'text-muted'
                     }`}
                   >
                     {summaryText.length} / 140 ตัวอักษร
@@ -223,32 +223,41 @@ export default function ProofPage() {
                   value={summaryText}
                   onChange={(e) => setSummaryText(e.target.value)}
                   placeholder="เช่น ต้องกำหนด Role + Task ให้ชัดเจนก่อน จึงจะลดการแก้ไขผลลัพธ์ซ้ำซ้อน"
-                  className="w-full rounded-xl border border-[#E7E1D4] p-3 text-xs text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#06C755] focus:outline-none focus:ring-2 focus:ring-[#06C755]/20 bg-[#FAF8F5]/50 leading-relaxed resize-none"
+                  className="w-full rounded-xl border border-line p-3 text-xs text-ink placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 bg-surface/50 leading-relaxed resize-none"
                   required
                 />
               </div>
 
               {/* PDPA & PII Demonstration Hint */}
-              <div className="rounded-xl bg-amber-50/70 border border-[#F59E0B]/25 p-3 flex items-start gap-2.5 text-[11px] text-[#92400E]">
-                <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+              <div className="rounded-xl bg-accent-tint/70 border border-accent-line p-3 flex items-start gap-2.5 text-[11px] text-accent-ink">
+                <AlertTriangle className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
                   <span className="font-bold block">ระบบตรวจจับและเซ็นเซอร์ข้อมูลส่วนบุคคล (PII Redaction)</span>
-                  <span className="text-[#B45309] leading-relaxed block">
+                  <span className="text-accent-ink-soft leading-relaxed block">
                     หากมีเบอร์โทร (เช่น 0812345678), อีเมล หรือเลขบัตรประชาชน ระบบจะตัดออกอัตโนมัติก่อนบันทึกตามมาตรฐาน PDPA
                   </span>
                 </div>
               </div>
 
               {errorMsg && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-medium">
-                  {errorMsg}
+                <div className="space-y-2">
+                  <div className="px-1">
+                    <StarCharacter
+                      mood="encourage"
+                      size="sm"
+                      speech="ไม่เป็นไร ปรับข้อความนิดเดียวแล้วส่งใหม่ได้เลย"
+                    />
+                  </div>
+                  <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-medium">
+                    {errorMsg}
+                  </div>
                 </div>
               )}
 
               <button
                 type="submit"
                 disabled={isSubmitting || !summaryText.trim()}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#06C755] text-white py-3 px-4 text-xs font-bold hover:bg-[#05A847] transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <>
@@ -265,68 +274,79 @@ export default function ProofPage() {
             </form>
           </div>
         ) : (
-          /* Verified Micro-Artifact Card View */
+          /* Learning record card view */
           <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200">
             {/* Header Badge & Celebrating Character */}
-            <div className="bg-[#06C755]/10 border border-[#06C755]/30 rounded-2xl p-4 shadow-xs space-y-3">
+            <div className="bg-brand/10 border border-brand/30 rounded-2xl p-4 shadow-xs">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#06C755] text-white flex items-center justify-center font-bold shadow-xs">
+                  <div className="w-9 h-9 rounded-xl bg-brand text-white flex items-center justify-center font-bold shadow-xs">
                     <Award className="w-5 h-5" />
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-[#05A847] block">
+                    <span className="text-xs font-bold text-brand-strong block">
                       บันทึกความสำเร็จเรียบร้อย!
                     </span>
-                    <span className="text-[11px] text-[#71717A]">
+                    <span className="text-[11px] text-muted">
                       สรุปบทเรียนของคุณถูกเก็บไว้ในคลังแล้ว
                     </span>
                   </div>
                 </div>
-                <span className="text-[10px] font-mono bg-white px-2 py-1 rounded-md border border-[#E7E1D4] text-[#71717A]">
+                <span className="text-[10px] font-mono bg-white px-2 py-1 rounded-md border border-line text-muted">
                   ID: {artifact.id.slice(-6)}
                 </span>
               </div>
+            </div>
+
+            <div className="px-1">
               <StarCharacter
-                mood="celebrate"
-                size="sm"
-                speech={artifact.auditorFeedback || 'เยี่ยมมาก! ไปต่อขั้นถัดไปบน Roadmap กันเลย'}
+                mood={errorMsg ? 'encourage' : 'celebrate'}
+                size="md"
+                speech={
+                  errorMsg
+                    ? 'ส่งเข้าแชท LINE ยังไม่สำเร็จ ไม่เป็นไรนะ การ์ดถูกเก็บไว้ในคลังแล้ว ลองส่งใหม่ได้เลย'
+                    : artifact.redactedPiiTypes && artifact.redactedPiiTypes.length > 0
+                      ? artifact.auditorFeedback
+                        ? `น้องดาวช่วยซ่อนข้อมูลส่วนตัวให้เรียบร้อยแล้วนะ — ${artifact.auditorFeedback}`
+                        : 'เยี่ยมมาก! น้องดาวช่วยซ่อนข้อมูลส่วนตัวให้เรียบร้อยแล้ว ไปต่อขั้นถัดไปบน Roadmap กันเลย'
+                      : artifact.auditorFeedback || 'เยี่ยมมาก! ไปต่อขั้นถัดไปบน Roadmap กันเลย'
+                }
               />
             </div>
 
             {/* PII Redacted Warning if present */}
             {artifact.redactedPiiTypes && artifact.redactedPiiTypes.length > 0 && (
-              <div className="rounded-xl bg-amber-50 border border-[#F59E0B]/40 p-3 flex items-start gap-2.5 text-xs text-[#92400E]">
-                <ShieldCheck className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+              <div className="rounded-xl bg-accent-tint border border-accent-line p-3 flex items-start gap-2.5 text-xs text-accent-ink">
+                <ShieldCheck className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
                 <div>
                   <span className="font-bold block">
                     ตรวจพบและเซ็นเซอร์ข้อมูลระบุตัวตน (PII): {artifact.redactedPiiTypes.join(', ')}
                   </span>
-                  <span className="text-[11px] text-[#B45309] block mt-0.5">
-                    ข้อความของคุณได้รับการปกป้องตามมาตรา 33 พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)
+                  <span className="text-[11px] text-accent-ink-soft block mt-0.5">
+                    ระบบซ่อนข้อมูลส่วนตัวก่อนบันทึก เพื่อความเป็นส่วนตัวตาม PDPA
                   </span>
                 </div>
               </div>
             )}
 
             {/* Sanitized Summary & Auditor Feedback */}
-            <div className="bg-white rounded-2xl p-4.5 border border-[#E7E1D4] shadow-xs space-y-3.5">
+            <div className="bg-white rounded-2xl p-4.5 border border-line shadow-xs space-y-3.5">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#71717A] block mb-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted block mb-1">
                   ข้อความสรุปที่ผ่านการตรวจสอบ
                 </span>
-                <p className="text-xs font-semibold text-[#18181B] bg-[#FAF8F5] p-3 rounded-xl border border-[#E7E1D4] leading-relaxed">
+                <p className="text-xs font-semibold text-ink bg-surface p-3 rounded-xl border border-line leading-relaxed">
                   &ldquo;{artifact.sanitizedSummary}&rdquo;
                 </p>
               </div>
 
               {artifact.auditorFeedback && (
                 <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#06C755] block mb-1 flex items-center gap-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-brand block mb-1 flex items-center gap-1">
                     <FileCheck2 className="w-3.5 h-3.5" />
                     ข้อเสนอแนะจาก AI Auditor
                   </span>
-                  <p className="text-xs text-[#27272A] leading-relaxed bg-[#06C755]/5 p-3 rounded-xl border border-[#06C755]/20">
+                  <p className="text-xs text-ink-hover leading-relaxed bg-brand/5 p-3 rounded-xl border border-brand/20">
                     {artifact.auditorFeedback}
                   </p>
                 </div>
@@ -334,9 +354,9 @@ export default function ProofPage() {
             </div>
 
             {/* LINE Flex Message Card Preview */}
-            <div className="bg-[#18181B] rounded-2xl p-4 text-white shadow-md space-y-3">
+            <div className="bg-brand rounded-2xl p-4 text-white shadow-md space-y-3">
               <div className="flex items-center justify-between text-xs border-b border-zinc-800 pb-2.5">
-                <span className="font-bold flex items-center gap-1.5 text-[#06C755]">
+                <span className="font-bold flex items-center gap-1.5 text-brand">
                   <MessageSquare className="w-4 h-4" />
                   LINE Flex Message Card Preview
                 </span>
@@ -344,9 +364,9 @@ export default function ProofPage() {
               </div>
 
               {/* Unified Standard Flex Bubble Preview */}
-              <div className="bg-white text-[#18181B] rounded-2xl overflow-hidden shadow-sm border border-[#E5E7F5]">
-                <div className="bg-[#3A00F8] px-3.5 py-3 space-y-0.5">
-                  <p className="text-[11px] font-bold text-[#FFF839]">
+              <div className="bg-white text-ink rounded-2xl overflow-hidden shadow-sm border border-line">
+                <div className="bg-brand px-3.5 py-3 space-y-0.5">
+                  <p className="text-[11px] font-bold text-accent">
                     VERIFIED MICRO-ARTIFACT
                   </p>
                   <h4 className="text-sm font-bold text-white leading-snug">
@@ -354,30 +374,30 @@ export default function ProofPage() {
                   </h4>
                 </div>
                 <div className="p-3.5 space-y-2">
-                  <p className="text-[11px] text-[#52525B]">
+                  <p className="text-[11px] text-muted-strong">
                     VARK: {artifact.varkMode} · {artifact.templateType}
                   </p>
-                  <div className="rounded-[10px] bg-[#F0EFFB] p-2.5 space-y-1">
-                    <p className="text-[11px] font-bold text-[#3A00F8]">
+                  <div className="rounded-[10px] bg-brand-tint p-2.5 space-y-1">
+                    <p className="text-[11px] font-bold text-brand">
                       สรุป 1 บรรทัดของคุณ
                     </p>
-                    <p className="text-[11px] text-[#232536] leading-relaxed">
+                    <p className="text-[11px] text-ink leading-relaxed">
                       {artifact.sanitizedSummary}
                     </p>
                   </div>
                   {artifact.auditorFeedback && (
-                    <div className="rounded-[10px] bg-[#FEF9DC] p-2.5 space-y-1">
-                      <p className="text-[11px] font-bold text-[#3A00F8]">
+                    <div className="rounded-[10px] bg-accent-tint p-2.5 space-y-1">
+                      <p className="text-[11px] font-bold text-brand">
                         คำแนะนำเพื่อนคู่เรียน
                       </p>
-                      <p className="text-[11px] text-[#18181B] leading-relaxed">
+                      <p className="text-[11px] text-ink leading-relaxed">
                         {artifact.auditorFeedback}
                       </p>
                     </div>
                   )}
                 </div>
                 <div className="px-3 pb-3 pt-1">
-                  <p className="text-[10px] text-[#52525B] text-center border-t border-[#D3CFF4] pt-2">
+                  <p className="text-[10px] text-muted-strong text-center border-t border-brand-line pt-2">
                     1st-ep • {artifact.createdAt.slice(0, 10)} · Reply-Only ฿0
                   </p>
                 </div>
@@ -395,7 +415,7 @@ export default function ProofPage() {
                 type="button"
                 onClick={handleSendToLine}
                 disabled={sendingLine}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#06C755] text-white py-3.5 px-4 text-xs font-bold hover:bg-[#05A847] transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-xs disabled:opacity-50"
               >
                 {sendingLine ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -407,7 +427,7 @@ export default function ProofPage() {
 
               <Link
                 href={`/roadmap?topicTitle=${encodeURIComponent(artifact.topicTitle)}`}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] text-white py-3 px-4 text-xs font-bold hover:bg-zinc-800 transition-colors min-h-[44px]"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-zinc-800 transition-colors min-h-[44px]"
               >
                 <span>ทำภารกิจถัดไปบน Roadmap</span>
                 <ArrowRight className="w-4 h-4" />
@@ -416,15 +436,15 @@ export default function ProofPage() {
               <div className="grid grid-cols-2 gap-2">
                 <Link
                   href="/portfolio"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7E1D4] bg-white text-[#18181B] py-2.5 px-3 text-xs font-semibold hover:border-[#18181B] transition-colors min-h-[44px]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white text-ink py-2.5 px-3 text-xs font-semibold hover:border-ink transition-colors min-h-[44px]"
                 >
-                  <Award className="w-4 h-4 text-[#F59E0B]" />
+                  <Award className="w-4 h-4 text-brand" />
                   <span>ดูคลังการเรียน</span>
                 </Link>
 
                 <Link
                   href="/mission"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7E1D4] bg-white text-[#18181B] py-2.5 px-3 text-xs font-semibold hover:border-[#18181B] transition-colors min-h-[44px]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white text-ink py-2.5 px-3 text-xs font-semibold hover:border-ink transition-colors min-h-[44px]"
                 >
                   <span>เลือกหัวข้ออื่น</span>
                   <ArrowRight className="w-4 h-4" />
