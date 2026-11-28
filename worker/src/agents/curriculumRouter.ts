@@ -93,13 +93,32 @@ export function evaluateTopicSafety(rawTopic: string): {
   return { passed: true };
 }
 
+function shortHash(text: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36).slice(0, 6);
+}
+
+function isRoadmapSubStepTopic(customTopic?: string): boolean {
+  if (!customTopic) return false;
+  const trimmed = customTopic.trim();
+  return (
+    /(?:^|\s)(?:Lv\.?\s*\d+|ขั้นที่\s*\d+)/i.test(trimmed) ||
+    /\s[-–—]\s/.test(trimmed)
+  );
+}
+
 function slugifyTopic(text: string): string {
-  const ascii = text
-    .toLowerCase()
+  const normalized = text.trim().toLowerCase();
+  const base = normalized
     .replace(/[^a-z0-9\u0E00-\u0E7F]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-  return ascii || 'topic-skill';
+    .slice(0, 38);
+  const suffix = shortHash(normalized);
+  return base ? `custom-${base}-${suffix}` : `custom-topic-${suffix}`;
 }
 
 function matchesKeyword(customTopic: string, lower: string, keyword: string): boolean {
@@ -176,12 +195,13 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
     };
   }
 
-  const preset = findMatchingPreset(input.topicId, input.customTopic);
+  const isSubStep = isRoadmapSubStepTopic(input.customTopic);
+  const preset = isSubStep ? undefined : findMatchingPreset(input.topicId, input.customTopic);
   const topicId = preset ? preset.id : slugifyTopic(rawTopic);
   const topicTitle = preset ? preset.title : rawTopic;
   const topicSubtitle = preset
     ? preset.subtitle
-    : `จุดประกายความอยากรู้เรื่อง "${rawTopic}" ใน 3 นาที (${input.varkMode})`;
+    : `เจาะลึกเฉพาะหัวข้อ "${rawTopic}" ใน 3 นาที (${input.varkMode})`;
 
   let templateType: TemplateType;
   if (input.preferredTemplate && input.preferredTemplate !== 'auto') {

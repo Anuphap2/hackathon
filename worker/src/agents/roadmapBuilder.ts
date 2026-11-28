@@ -227,12 +227,16 @@ export async function buildLearningRoadmap(
     activeMissionId = session?.activeMission?.missionId;
 
     const normalizedTopic = topicTitle.toLowerCase();
-    completedCount = proofs.filter(
-      (p) =>
-        p.topicTitle.toLowerCase().includes(normalizedTopic) ||
-        normalizedTopic.includes(p.topicTitle.toLowerCase()) ||
-        (topicId !== 'topic' && p.missionId.includes(topicId))
-    ).length;
+    const stepTitlesLower = finalDrafts.map((d) => d.title.trim().toLowerCase());
+    completedCount = proofs.filter((p) => {
+      const pt = p.topicTitle.toLowerCase();
+      return (
+        pt.includes(normalizedTopic) ||
+        normalizedTopic.includes(pt) ||
+        (topicId !== 'topic' && p.missionId.includes(topicId)) ||
+        stepTitlesLower.some((st) => st.length >= 6 && pt.includes(st))
+      );
+    }).length;
   }
 
   const clampedDone = Math.min(completedCount, finalDrafts.length);

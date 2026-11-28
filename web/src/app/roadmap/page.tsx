@@ -157,7 +157,7 @@ function RoadmapPageContent() {
       const mission = await generateMission({
         userHash: userHash || 'u_demo_local',
         varkMode,
-        customTopic: `${roadmap.topicTitle} - ${step.title}`,
+        customTopic: `Lv.${step.step} ${step.title} — ${roadmap.topicTitle}`,
       });
       saveActiveMission(mission);
       router.push(mission.route);
