@@ -17,6 +17,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { playSfx } from '@/lib/sfx-client';
 import { NextCuriosityCard } from '@/components/NextCuriosityCard';
 import { StarCharacter } from '@/components/StarCharacter';
 import {
@@ -135,6 +136,7 @@ export default function ProofPage() {
         summaryText: summaryText.trim(),
       });
       setArtifact(res);
+      playSfx('celebrate');
     } catch (err: unknown) {
       console.error('Failed to submit proof', err);
       const msg = err instanceof Error ? err.message : 'ไม่สามารถส่งสรุปผลได้';

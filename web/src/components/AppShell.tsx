@@ -9,7 +9,10 @@ import {
   Award,
   Compass,
   MessageSquare,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { isSfxEnabled, playSfx, setSfxEnabled } from '@/lib/sfx-client';
 import type { VarkMode } from '@/lib/api';
 import { getUser } from '@/lib/api';
 import {
@@ -56,6 +59,31 @@ export function AppShell({
   const [internalVark, setInternalVark] = useState<VarkMode>(propVarkMode || 'V');
   const [toast, setToast] = useState<string | null>(null);
   const [hasUnreadSim, setHasUnreadSim] = useState(false);
+  const [sfxOn, setSfxOn] = useState<boolean>(true);
+
+  useEffect(() => {
+    setSfxOn(isSfxEnabled());
+    const handleGlobalClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const interactive = target?.closest('button, a');
+      if (!interactive) return;
+      if (interactive.getAttribute('data-sfx') === 'none') return;
+      playSfx('pop');
+    };
+    document.addEventListener('click', handleGlobalClick, { capture: true });
+    return () => {
+      document.removeEventListener('click', handleGlobalClick, { capture: true });
+    };
+  }, []);
+
+  const toggleSfx = () => {
+    const next = !sfxOn;
+    setSfxOn(next);
+    setSfxEnabled(next);
+    if (next) {
+      playSfx('step');
+    }
+  };
 
   const activeVark = propVarkMode ?? internalVark;
 
@@ -162,6 +190,20 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-sfx="none"
+              onClick={toggleSfx}
+              aria-label={sfxOn ? 'ปิดเสียงเอฟเฟก' : 'เปิดเสียงเอฟเฟก'}
+              title={sfxOn ? 'เสียงเอฟเฟก: เปิด' : 'เสียงเอฟเฟก: ปิด'}
+              className="w-8 h-8 rounded-full border border-line bg-white flex items-center justify-center text-muted hover:text-brand hover:border-brand transition-colors cursor-pointer shrink-0"
+            >
+              {sfxOn ? (
+                <Volume2 className="w-3.5 h-3.5 text-brand" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-muted" />
+              )}
+            </button>
             {isMock ? (
               <>
                 <button
