@@ -36,8 +36,12 @@
       --radius-tile: 16px;
       --radius-input: 14px;
       --radius-pill: 999px;
-      --shadow-sticker: 3px 3px 0 var(--ink);
-      --shadow-sticker-sm: 2px 2px 0 var(--ink);
+      /* soft, brand-tinted depth (no ink outlines, no hard offset shadows) */
+      --shadow-soft: 0 6px 18px rgba(58, 0, 248, 0.16);
+      --shadow-soft-sm: 0 2px 10px rgba(24, 24, 27, 0.07);
+      --shadow-cta: 0 8px 20px rgba(58, 0, 248, 0.22);
+      --shadow-line: 0 8px 20px rgba(6, 199, 85, 0.28);
+      --brand-soft-line: #CFC4FF;
 
       /* Typography */
       --font-sans: "Anuphan", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
@@ -150,9 +154,9 @@
       align-items: center;
       background-color: var(--accent);
       color: var(--ink);
-      border: 1.5px solid var(--ink);
+      border: 0;
       border-radius: var(--radius-pill);
-      box-shadow: var(--shadow-sticker-sm);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
       padding: 5px 12px;
       font-size: 12px;
       line-height: 1.4;
@@ -309,11 +313,11 @@
     @keyframes record-slap {
       0% {
         opacity: 0;
-        transform: scale(1.12) rotate(-6deg);
+        transform: scale(1.06);
       }
       100% {
         opacity: 1;
-        transform: scale(1) rotate(0deg);
+        transform: scale(1);
       }
     }
 
@@ -337,8 +341,9 @@
     .speech-bubble {
       position: relative;
       background-color: var(--white);
-      border: 2px solid var(--ink);
+      border: 1px solid var(--line);
       border-radius: var(--radius-bubble);
+      box-shadow: var(--shadow-soft-sm);
       padding: 10px 13px;
       font-size: 13px;
       line-height: 1.55;
@@ -355,8 +360,8 @@
       width: 11px;
       height: 11px;
       background-color: var(--white);
-      border-top: 2px solid var(--ink);
-      border-right: 2px solid var(--ink);
+      border-top: 1px solid var(--line);
+      border-right: 1px solid var(--line);
       transform: rotate(45deg);
     }
 
@@ -416,7 +421,7 @@
       text-align: left;
       background-color: var(--white);
       color: var(--ink);
-      border: 2px solid var(--line);
+      border: 1.5px solid var(--line);
       border-radius: var(--radius-tile);
       padding: 13px 14px;
       display: flex;
@@ -427,7 +432,7 @@
     }
 
     .choice-tile:hover:not(.is-selected) {
-      border-color: var(--ink);
+      border-color: var(--brand-soft-line);
     }
 
     .choice-tile:focus-visible {
@@ -438,13 +443,12 @@
     .choice-tile.is-selected {
       background-color: var(--brand);
       color: var(--white);
-      border-color: var(--ink);
-      box-shadow: var(--shadow-sticker);
+      border-color: var(--brand);
+      box-shadow: var(--shadow-soft);
     }
 
-    .choice-tile.is-selected:active {
-      transform: translate(3px, 3px);
-      box-shadow: none;
+    .choice-tile:active {
+      transform: scale(0.98);
     }
 
     .tile-head {
@@ -645,7 +649,7 @@
       justify-content: center;
       gap: 8px;
       border-radius: var(--radius-pill);
-      border: 2px solid var(--ink);
+      border: 0;
       font-size: 16px;
       line-height: 1;
       font-weight: 700;
@@ -663,12 +667,12 @@
       height: 52px;
       background-color: var(--accent);
       color: var(--ink);
-      box-shadow: var(--shadow-sticker);
+      box-shadow: var(--shadow-cta);
     }
 
     .btn-primary:active {
-      transform: translate(3px, 3px);
-      box-shadow: none;
+      transform: translateY(1px) scale(0.99);
+      box-shadow: var(--shadow-soft-sm);
     }
 
     .btn-line {
@@ -676,17 +680,18 @@
       height: 52px;
       background-color: var(--line-green);
       color: var(--ink);
-      box-shadow: var(--shadow-sticker);
+      box-shadow: var(--shadow-line);
     }
 
     .btn-line:active {
-      transform: translate(3px, 3px);
-      box-shadow: none;
+      transform: translateY(1px) scale(0.99);
+      box-shadow: var(--shadow-soft-sm);
     }
 
     .btn-secondary {
       background-color: var(--white);
-      color: var(--ink);
+      color: var(--brand);
+      border: 1.5px solid var(--brand-soft-line);
       box-shadow: none;
       height: 44px;
       padding: 0 18px;
