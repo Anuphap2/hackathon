@@ -504,7 +504,7 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     'Learning_Guide Flex Card should trigger action=start_vark_quiz'
   );
 
-  // 2b. start_vark_quiz -> Quiz 1/3 Flex Card
+  // 2b. start_vark_quiz -> Flex Carousel with all 3 VARK quiz questions at once
   const q1 = await sendSim({
     type: 'postback',
     replyToken: 'tok_q0',
@@ -512,7 +512,12 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     postback: { data: 'action=start_vark_quiz' }
   });
   assert.equal(q1.replies[0]?.type, 'flex');
-  assert.ok(q1.replies[0]?.text?.includes('1/3'));
+  const quizCarousel = q1.replies[0]?.flexMessage?.contents as {
+    type?: string;
+    contents?: unknown[];
+  };
+  assert.equal(quizCarousel?.type, 'carousel');
+  assert.equal(quizCarousel?.contents?.length, 3);
   assert.equal(q1.replies[0]?.quickReplies?.[0]?.actionData, 'action=skip_vark_quiz');
 
   // 3. Quiz 1 -> 2 -> 3 (answers: R, V, R => tallied 'R') -> Topic Picker Carousel
@@ -522,8 +527,8 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     source: { userId: rawLineUserId },
     postback: { data: 'action=quiz&q=1&ans=R' }
   });
-  assert.equal(q2.replies[0]?.type, 'flex');
-  assert.ok(q2.replies[0]?.text?.includes('2/3'));
+  assert.equal(q2.replies[0]?.type, 'text');
+  assert.ok(q2.replies[0]?.text?.includes('1/3'));
 
   const q3 = await sendSim({
     type: 'postback',
@@ -531,8 +536,8 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     source: { userId: rawLineUserId },
     postback: { data: 'action=quiz&q=2&ans=V' }
   });
-  assert.equal(q3.replies[0]?.type, 'flex');
-  assert.ok(q3.replies[0]?.text?.includes('3/3'));
+  assert.equal(q3.replies[0]?.type, 'text');
+  assert.ok(q3.replies[0]?.text?.includes('2/3'));
 
   const quizDone = await sendSim({
     type: 'postback',

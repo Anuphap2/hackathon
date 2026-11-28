@@ -199,76 +199,95 @@ export function quizQuestionText(step: 1 | 2 | 3): string {
   return 'ตอนทบทวนให้จำแม่น ชอบวิธีไหนที่สุด?';
 }
 
+function buildVarkQuizBubble(step: 1 | 2 | 3): Record<string, unknown> {
+  const question = quizQuestionText(step);
+  return {
+    type: 'bubble',
+    size: 'kilo',
+    header: {
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: '#3A00F8',
+      paddingAll: '14px',
+      contents: [
+        {
+          type: 'text',
+          text: `แบบทดสอบ VARK (${step}/3)`,
+          color: '#FFF839',
+          weight: 'bold',
+          size: 'xs'
+        },
+        {
+          type: 'text',
+          text: question,
+          color: '#FFFFFF',
+          weight: 'bold',
+          size: 'sm',
+          wrap: true,
+          margin: 'xs'
+        }
+      ]
+    },
+    body: {
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: '#FFFFFF',
+      paddingAll: '12px',
+      contents: [
+        {
+          type: 'box',
+          layout: 'vertical',
+          backgroundColor: '#F0EFFB',
+          cornerRadius: '10px',
+          paddingAll: '10px',
+          contents: [
+            {
+              type: 'text',
+              text:
+                step < 3
+                  ? 'แตะเลือกคำตอบ แล้วปัดขวาเพื่อตอบข้อถัดไป:'
+                  : 'แตะเลือกคำตอบข้อสุดท้าย เพื่อดูผลสไตล์ VARK:',
+              size: 'xs',
+              color: '#232536',
+              wrap: true
+            }
+          ]
+        }
+      ]
+    },
+    footer: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'xs',
+      backgroundColor: '#FFFFFF',
+      paddingAll: '12px',
+      paddingTop: '4px',
+      contents: [
+        postbackButton('ภาพ / แผนภาพ (V)', `action=quiz&q=${step}&ans=V`, 'secondary'),
+        postbackButton('ฟังเล่า / ตัวอย่าง (A)', `action=quiz&q=${step}&ans=A`, 'secondary'),
+        postbackButton('อ่านสรุป 3 บรรทัด (R)', `action=quiz&q=${step}&ans=R`, 'secondary'),
+        postbackButton('ลองทำ / จับคู่ (K)', `action=quiz&q=${step}&ans=K`, 'secondary')
+      ]
+    }
+  };
+}
+
 export function buildVarkQuizFlexMessage(step: 1 | 2 | 3): Record<string, unknown> {
   const question = quizQuestionText(step);
   return {
     type: 'flex',
     altText: `แบบทดสอบ VARK (${step}/3): ${question}`,
+    contents: buildVarkQuizBubble(step)
+  };
+}
+
+export function buildVarkQuizCarouselFlexMessage(): Record<string, unknown> {
+  return {
+    type: 'flex',
+    altText: 'แบบทดสอบ VARK (3 ข้อ) · ปัดซ้าย-ขวาเพื่อตอบให้ครบทั้ง 3 ข้อ',
     contents: {
-      type: 'bubble',
-      size: 'kilo',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#3A00F8',
-        paddingAll: '14px',
-        contents: [
-          {
-            type: 'text',
-            text: `แบบทดสอบ VARK (${step}/3)`,
-            color: '#FFF839',
-            weight: 'bold',
-            size: 'xs'
-          },
-          {
-            type: 'text',
-            text: question,
-            color: '#FFFFFF',
-            weight: 'bold',
-            size: 'sm',
-            wrap: true,
-            margin: 'xs'
-          }
-        ]
-      },
-      body: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '12px',
-        contents: [
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#F0EFFB',
-            cornerRadius: '10px',
-            paddingAll: '10px',
-            contents: [
-              {
-                type: 'text',
-                text: 'เลือกรูปแบบที่คุณชอบ (สลับเปลี่ยนได้ตลอดเวลา):',
-                size: 'xs',
-                color: '#232536',
-                wrap: true
-              }
-            ]
-          }
-        ]
-      },
-      footer: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'xs',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '12px',
-        paddingTop: '4px',
-        contents: [
-          postbackButton('ภาพ / แผนภาพ (V)', `action=quiz&q=${step}&ans=V`, 'secondary'),
-          postbackButton('ฟังเล่า / ตัวอย่าง (A)', `action=quiz&q=${step}&ans=A`, 'secondary'),
-          postbackButton('อ่านสรุป 3 บรรทัด (R)', `action=quiz&q=${step}&ans=R`, 'secondary'),
-          postbackButton('ลองทำ / จับคู่ (K)', `action=quiz&q=${step}&ans=K`, 'secondary')
-        ]
-      }
+      type: 'carousel',
+      contents: [buildVarkQuizBubble(1), buildVarkQuizBubble(2), buildVarkQuizBubble(3)]
     }
   };
 }

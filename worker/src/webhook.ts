@@ -21,6 +21,7 @@ import {
   buildPortfolioCarouselFlexMessage,
   buildTopicCarouselFlexMessage,
   buildVarkMenuFlexMessage,
+  buildVarkQuizCarouselFlexMessage,
   buildVarkQuizFlexMessage,
   buildWelcomeIntroFlexMessage,
   makeBotFlexMessage,
@@ -526,8 +527,8 @@ export async function handleLineWebhook(params: {
         });
         eventBundles.push(
           makeBotFlexMessage(
-            `แบบทดสอบ VARK (1/3): ${quizQuestionText(1)}`,
-            buildVarkQuizFlexMessage(1),
+            'แบบทดสอบ VARK (3 ข้อ) · ปัดซ้าย-ขวาเพื่อตอบให้ครบทั้ง 3 ข้อ',
+            buildVarkQuizCarouselFlexMessage(),
             skipQuizQuickReplies()
           )
         );
@@ -545,42 +546,36 @@ export async function handleLineWebhook(params: {
         }
         await sendTopicPicker(userHash, defaultMode, '', eventBundles);
       } else if (action === 'quiz') {
-        const q = search.get('q') || '';
+        const qNum = Number(search.get('q') || '1');
+        const qIndex = qNum === 2 ? 1 : qNum === 3 ? 2 : 0;
         const ansRaw = (search.get('ans') || '').toUpperCase();
         const ans: VarkMode = isVarkMode(ansRaw) ? ansRaw : 'V';
-        const prevAnswers: VarkMode[] = session?.quizAnswers ?? [];
+        const prevRaw = (session?.quizAnswers ?? []) as Array<VarkMode | null>;
+        const slots: Array<VarkMode | null> = [
+          prevRaw[0] ?? null,
+          prevRaw[1] ?? null,
+          prevRaw[2] ?? null
+        ];
+        slots[qIndex] = ans;
 
-        if (q === '1') {
+        const filledAnswers = slots.filter((v): v is VarkMode => Boolean(v));
+        const remainingNums = [1, 2, 3].filter((n) => !slots[n - 1]);
+
+        if (remainingNums.length > 0) {
           await params.storage.upsertChatSession({
             userHash,
-            state: 'quiz_2',
-            quizAnswers: [ans],
+            state: filledAnswers.length === 1 ? 'quiz_2' : 'quiz_3',
+            quizAnswers: slots as VarkMode[],
             activeMission: null
           });
           eventBundles.push(
-            makeBotFlexMessage(
-              `แบบทดสอบ VARK (2/3): ${quizQuestionText(2)}`,
-              buildVarkQuizFlexMessage(2),
-              skipQuizQuickReplies()
-            )
-          );
-        } else if (q === '2') {
-          await params.storage.upsertChatSession({
-            userHash,
-            state: 'quiz_3',
-            quizAnswers: [...prevAnswers.slice(0, 1), ans],
-            activeMission: null
-          });
-          eventBundles.push(
-            makeBotFlexMessage(
-              `แบบทดสอบ VARK (3/3): ${quizQuestionText(3)}`,
-              buildVarkQuizFlexMessage(3),
+            makeBotTextMessage(
+              `บันทึกคำตอบข้อ ${qIndex + 1}/3 แล้ว (${filledAnswers.length}/3) ✅\nปัดการ์ดด้านบนเพื่อตอบข้อที่เหลือ (ข้อ ${remainingNums.join(', ')}) ได้เลยครับ`,
               skipQuizQuickReplies()
             )
           );
         } else {
-          const allAnswers: VarkMode[] = [...prevAnswers.slice(0, 2), ans];
-          const varkMode = tallyVarkAnswers(allAnswers);
+          const varkMode = tallyVarkAnswers(filledAnswers);
           await params.storage.upsertUser({
             userHash,
             varkMode,
