@@ -75,7 +75,7 @@ Bold (600-700) only for display, headings, buttons, and one highlighted phrase p
 
 ## 6. Signature elements (use sparingly)
 
-1. **Indigo header block** at the top of every screen: back button (white outline icon button), display title in white, one line of subtitle in white at 85% opacity, the mascot standing at the bottom-right edge of the block and overlapping 24px into the content below. Header text keeps ~108px right padding so it never runs under the mascot.
+1. **Indigo header block** at the top of every screen: back button (white outline icon button), display title in white, one line of subtitle in white at 85% opacity, and 44px bottom padding. Right below it, a **mascot + speech bubble row**: bubble on the left (flex 1), mascot (~104px) on the right, bottoms aligned; the row is pulled up so the mascot's head overlaps the header by 32px while the bubble stays on the page background. The bubble tail sits at the bubble's vertical middle and points at the mascot's face/body. Never position the mascot absolutely inside the header (its tail then points at empty space).
 2. **Highlighter mark**: one key phrase per section gets a yellow mark behind the lower half of the text (`background: linear-gradient(transparent 55%, #FFF839 55%)`). This replaces coloured pills and badges for emphasis. On the indigo header the highlight is yellow text instead (`accent` on `brand`, 7.39:1); never put a yellow mark under white text.
 3. **Sparkle and bolt motifs**: 4-point sparkle and lightning bolt as inline SVG, yellow on indigo or ink on white. Only in the header and in the success state. Maximum 3 per screen.
 4. **Tilted level sticker**: the streak level ("Lv.2 ดาวไฟแรง") as a yellow pill rotated -3deg. Maximum 1 tilted element per screen.

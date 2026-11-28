@@ -115,7 +115,7 @@
       background-color: var(--brand);
       color: var(--white);
       border-radius: 0 0 var(--radius-header) var(--radius-header);
-      padding: 20px 20px 30px;
+      padding: 20px 20px 44px;
       position: relative;
       flex-shrink: 0;
     }
@@ -173,11 +173,11 @@
     .header-copy {
       position: relative;
       z-index: 2;
-      padding-right: 96px;
+      padding-right: 0;
     }
 
     .header-copy--wide {
-      padding-right: 108px; /* never run text under the mascot */
+      padding-right: 0;
     }
 
     .display-title {
@@ -219,13 +219,12 @@
     }
 
     /* Mascot anchored at bottom-right edge, overlapping ~24px into content */
+    /* Mascot stands at the right of the speech-bubble row; the row is pulled up so
+       the mascot's head pokes into the header and the bubble tail points at its body. */
     .header-mascot {
-      position: absolute;
-      right: 10px;
-      bottom: -30px;
-      width: 110px;
-      height: 110px;
-      z-index: 4;
+      width: 104px;
+      height: 104px;
+      flex-shrink: 0;
       pointer-events: none;
     }
 
@@ -337,10 +336,18 @@
 
     /* Speech bubble row positioned beside the overlapping mascot */
     .mascot-bubble-row {
-      padding-right: 112px;
-      min-height: 44px;
+      position: relative;
+      z-index: 3;
       display: flex;
-      align-items: flex-start;
+      align-items: flex-end;
+      gap: 8px;
+      margin-top: -48px; /* 16px body padding + 32px overlap into the header */
+    }
+
+    .mascot-bubble-row .speech-bubble {
+      flex: 1;
+      min-width: 0;
+      margin-bottom: 4px;
     }
 
     .speech-bubble {
@@ -361,7 +368,8 @@
       content: "";
       position: absolute;
       right: -7px;
-      top: 14px;
+      top: 50%;
+      margin-top: -6px;
       width: 11px;
       height: 11px;
       background-color: var(--white);
@@ -856,6 +864,11 @@
             <p class="header-subtitle">วันละ <span class="highlight-on-brand">3 นาที</span> เริ่มจากก้าวเล็กที่สุด</p>
           </div>
 
+        </header>
+
+        <div class="screen-body">
+          <div class="mascot-bubble-row">
+            <p class="speech-bubble">สวัสดี! เลือกหัวข้อด้านล่าง แล้วมาเริ่มก้าวแรกใน 3 นาทีกันเลย</p>
           <div class="header-mascot" aria-hidden="true">
             <svg class="star-svg anim-idle" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="น้องดาวเพื่อนคู่เรียน">
               <defs>
@@ -937,11 +950,6 @@
               </g>
             </svg>
           </div>
-        </header>
-
-        <div class="screen-body">
-          <div class="mascot-bubble-row">
-            <p class="speech-bubble">สวัสดี! เลือกหัวข้อด้านล่าง แล้วมาเริ่มก้าวแรกใน 3 นาทีกันเลย</p>
           </div>
 
           <section class="section" aria-labelledby="s1-topics-h">
@@ -1054,6 +1062,11 @@
             <p class="header-subtitle">อ่าน · 3 นาที</p>
           </div>
 
+        </header>
+
+        <div class="screen-body">
+          <div class="mascot-bubble-row">
+            <p class="speech-bubble">สุดยอด! ได้สรุปพร้อมก๊อปไปใช้จริงทันทีแล้ว</p>
           <div class="header-mascot" aria-hidden="true">
             <svg class="star-svg anim-idle" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="น้องดาวเพื่อนคู่เรียน">
               <defs>
@@ -1135,11 +1148,6 @@
               </g>
             </svg>
           </div>
-        </header>
-
-        <div class="screen-body">
-          <div class="mascot-bubble-row">
-            <p class="speech-bubble">สุดยอด! ได้สรุปพร้อมก๊อปไปใช้จริงทันทีแล้ว</p>
           </div>
 
           <article class="card">
@@ -1213,6 +1221,11 @@
             <p class="header-subtitle">เก็บไว้ในคลังของคุณเรียบร้อย</p>
           </div>
 
+        </header>
+
+        <div class="screen-body">
+          <div class="mascot-bubble-row">
+            <p class="speech-bubble">เยี่ยมมาก! ไปต่อขั้นถัดไปบน Roadmap กันเลย</p>
           <div class="header-mascot" aria-hidden="true">
             <svg class="star-svg anim-celebrate" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="น้องดาวเพื่อนคู่เรียน">
               <defs>
@@ -1292,11 +1305,6 @@
               </g>
             </svg>
           </div>
-        </header>
-
-        <div class="screen-body">
-          <div class="mascot-bubble-row">
-            <p class="speech-bubble">เยี่ยมมาก! ไปต่อขั้นถัดไปบน Roadmap กันเลย</p>
           </div>
 
           <article class="card record-card">
