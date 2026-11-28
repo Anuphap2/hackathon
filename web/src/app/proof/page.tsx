@@ -265,7 +265,7 @@ export default function ProofPage() {
             </form>
           </div>
         ) : (
-          /* Verified Micro-Artifact Card View */
+          /* Learning record card view */
           <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200">
             {/* Header Badge & Celebrating Character */}
             <div className="bg-[#06C755]/10 border border-[#06C755]/30 rounded-2xl p-4 shadow-xs space-y-3">
@@ -303,7 +303,7 @@ export default function ProofPage() {
                     ตรวจพบและเซ็นเซอร์ข้อมูลระบุตัวตน (PII): {artifact.redactedPiiTypes.join(', ')}
                   </span>
                   <span className="text-[11px] text-[#B45309] block mt-0.5">
-                    ข้อความของคุณได้รับการปกป้องตามมาตรา 33 พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)
+                    ระบบซ่อนข้อมูลส่วนตัวก่อนบันทึก เพื่อความเป็นส่วนตัวตาม PDPA
                   </span>
                 </div>
               </div>

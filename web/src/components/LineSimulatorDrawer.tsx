@@ -244,7 +244,7 @@ function renderFlexPreview(
   const altText =
     typeof flex.altText === 'string'
       ? flex.altText
-      : 'Verified Micro-Artifact';
+      : 'บันทึกการเรียนรู้';
 
   if (altText.includes('ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA)')) {
     return (
