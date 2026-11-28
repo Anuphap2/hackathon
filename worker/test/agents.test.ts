@@ -1387,6 +1387,22 @@ test('Security, PDPA Purge, Thai Safety & Daily Streak hardening', async () => {
   const bkkPost = new Date(afterMidnight.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
   assert.equal(bkkPre, '2026-11-27');
   assert.equal(bkkPost, '2026-11-28');
+
+  // 12. LIFF ID token verification falls back to LIFF_ID channel prefix when LINE_CHANNEL_ID is a separate Messaging API channel
+  const { verifyLiffIdToken, clearIdTokenCache } = await import('../src/auth.js');
+  clearIdTokenCache();
+  const liffVerifyRes = await verifyLiffIdToken(
+    'liff_token_from_login_channel',
+    { LINE_CHANNEL_ID: '1111111111', NEXT_PUBLIC_LIFF_ID: '2009999999-abcde' },
+    async (_input, init) => {
+      const params = new URLSearchParams(String(init?.body ?? ''));
+      if (params.get('client_id') === '2009999999') {
+        return new Response(JSON.stringify({ sub: 'U_liff_user_1' }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: 'invalid_request' }), { status: 400 });
+    }
+  );
+  assert.equal(liffVerifyRes.ok, true);
 });
 
 test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {

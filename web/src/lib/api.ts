@@ -146,6 +146,10 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     cache: 'no-store',
   });
 
+  if (res.status === 401 && typeof window !== 'undefined' && authHeader.Authorization) {
+    window.sessionStorage.removeItem('sparkstep_liff_id_token');
+  }
+
   const text = await res.text();
   let data: unknown = undefined;
   try {

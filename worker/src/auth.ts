@@ -29,41 +29,60 @@ export async function verifyLiffIdToken(
     return { ok: true, userHash: cached.userHash };
   }
 
-  const channelId = getEnvValue(env, 'LINE_CHANNEL_ID');
-  if (!channelId) {
-    return { ok: false, error: 'LINE_CHANNEL_ID is not configured for token verification' };
+  const liffId = getEnvValue(env, 'LIFF_ID') || getEnvValue(env, 'NEXT_PUBLIC_LIFF_ID');
+  const liffChannelId = liffId?.includes('-') ? liffId.split('-')[0]?.trim() : undefined;
+  const messagingChannelId = getEnvValue(env, 'LINE_CHANNEL_ID');
+  const candidateClientIds = Array.from(
+    new Set([liffChannelId, messagingChannelId].filter((v): v is string => Boolean(v)))
+  );
+
+  if (candidateClientIds.length === 0) {
+    return { ok: false, error: 'LINE_CHANNEL_ID or LIFF_ID is not configured for token verification' };
   }
 
   try {
-    const body = new URLSearchParams({
-      id_token: token,
-      client_id: channelId
-    }).toString();
+    let lastStatus = 400;
+    let lastDetail = '';
 
-    const res = await fetchImpl('https://api.line.me/oauth2/v2.1/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body
-    });
+    for (const clientId of candidateClientIds) {
+      const body = new URLSearchParams({
+        id_token: token,
+        client_id: clientId
+      }).toString();
 
-    if (!res.ok) {
-      return { ok: false, error: `LINE ID token verification failed (${res.status})` };
+      const res = await fetchImpl('https://api.line.me/oauth2/v2.1/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body
+      });
+
+      if (!res.ok) {
+        lastStatus = res.status;
+        lastDetail = await res.text().catch(() => '');
+        continue;
+      }
+
+      const data = (await res.json()) as { sub?: string; exp?: number };
+      if (!data.sub || typeof data.sub !== 'string') {
+        return { ok: false, error: 'Missing sub in LINE ID token response' };
+      }
+
+      const userHash = await normalizeWebhookUserHash(data.sub);
+      const expMs =
+        typeof data.exp === 'number' ? data.exp * 1000 : Date.now() + 5 * 60 * 1000;
+      VERIFIED_ID_TOKEN_CACHE.set(token, {
+        userHash,
+        expiresAt: Math.min(expMs, Date.now() + 10 * 60 * 1000)
+      });
+
+      return { ok: true, userHash };
     }
 
-    const data = (await res.json()) as { sub?: string; exp?: number };
-    if (!data.sub || typeof data.sub !== 'string') {
-      return { ok: false, error: 'Missing sub in LINE ID token response' };
-    }
-
-    const userHash = await normalizeWebhookUserHash(data.sub);
-    const expMs =
-      typeof data.exp === 'number' ? data.exp * 1000 : Date.now() + 5 * 60 * 1000;
-    VERIFIED_ID_TOKEN_CACHE.set(token, {
-      userHash,
-      expiresAt: Math.min(expMs, Date.now() + 10 * 60 * 1000)
-    });
-
-    return { ok: true, userHash };
+    console.error('[sparkstep-auth] LINE ID token verify failed:', lastStatus, lastDetail);
+    return {
+      ok: false,
+      error: `LINE ID token verification failed (${lastStatus})${lastDetail ? `: ${lastDetail}` : ''}`
+    };
   } catch (err) {
     return {
       ok: false,
