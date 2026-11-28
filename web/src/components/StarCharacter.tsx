@@ -1,0 +1,279 @@
+'use client';
+
+import React, { useId, useState } from 'react';
+
+export type StarMood = 'idle' | 'celebrate' | 'thinking';
+
+export interface StarCharacterProps {
+  mood?: StarMood;
+  speech?: string;
+  streakCount?: number;
+  size?: 'sm' | 'md' | 'lg';
+  className?: string;
+}
+
+function getGrowthBadge(streakCount?: number): string | null {
+  if (typeof streakCount !== 'number' || streakCount <= 0) return null;
+  if (streakCount >= 5) return `Lv.3 ดาวนักปราชญ์ · ${streakCount} วันติด`;
+  if (streakCount >= 2) return `Lv.2 ดาวไฟแรง · ${streakCount} วันติด`;
+  return `Lv.1 ดาวน้อย · ${streakCount} วันติด`;
+}
+
+export function StarCharacter({
+  mood = 'idle',
+  speech,
+  streakCount,
+  size = 'md',
+  className = '',
+}: StarCharacterProps) {
+  const uid = useId().replace(/:/g, '');
+  const [booping, setBooping] = useState(false);
+
+  const sizeClass =
+    size === 'sm' ? 'w-16 h-16' : size === 'lg' ? 'w-32 h-32' : 'w-24 h-24';
+
+  const animClass =
+    mood === 'celebrate'
+      ? 'anim-celebrate'
+      : mood === 'thinking'
+        ? 'anim-thinking'
+        : 'anim-idle';
+
+  const growthBadge = getGrowthBadge(streakCount);
+
+  const handleBoop = () => {
+    setBooping(true);
+    window.setTimeout(() => setBooping(false), 450);
+  };
+
+  return (
+    <div className={`flex items-center gap-3 ${className}`}>
+      <button
+        type="button"
+        onClick={handleBoop}
+        aria-label="แตะน้องดาวเพื่อนคู่เรียน"
+        className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06C755] cursor-pointer"
+      >
+        <svg
+          className={`star-svg ${sizeClass} ${animClass} ${booping ? 'boop-active' : ''}`}
+          viewBox="0 0 400 400"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-label="น้องดาวเพื่อนคู่เรียน SparkStep"
+        >
+          <defs>
+            <clipPath id={`clip-l-${uid}`}>
+              <circle cx="152" cy="186" r="34.5" />
+            </clipPath>
+            <clipPath id={`clip-r-${uid}`}>
+              <circle cx="248" cy="186" r="34.5" />
+            </clipPath>
+            <linearGradient id={`star-grad-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFF839" />
+              <stop offset="82%" stopColor="#FFF839" />
+              <stop offset="100%" stopColor="#F2E718" />
+            </linearGradient>
+            <linearGradient id={`overalls-grad-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#3A00F8" />
+              <stop offset="80%" stopColor="#3A00F8" />
+              <stop offset="100%" stopColor="#2D00C9" />
+            </linearGradient>
+          </defs>
+
+          <g id="fx-layer">
+            {mood === 'celebrate' && (
+              <g id="fx-celebrate">
+                <path
+                  className="fx-pop"
+                  d="M 78 96 L 84 80 L 90 96 L 106 102 L 90 108 L 84 124 L 78 108 L 62 102 Z"
+                  fill="#3A00F8"
+                />
+                <path
+                  className="fx-pop-delay"
+                  d="M 316 86 L 321 72 L 326 86 L 340 91 L 326 96 L 321 110 L 316 96 L 302 91 Z"
+                  fill="#FFF839"
+                  stroke="#18181B"
+                  strokeWidth="2.5"
+                  strokeLinejoin="round"
+                />
+                <circle className="fx-pop-delay" cx="62" cy="180" r="7" fill="#3A00F8" />
+                <circle className="fx-pop" cx="342" cy="175" r="8" fill="#3A00F8" />
+              </g>
+            )}
+            {mood === 'thinking' && (
+              <g id="fx-thinking" className="fx-float">
+                <circle cx="310" cy="108" r="22" fill="#3A00F8" />
+                <text
+                  x="310"
+                  y="117"
+                  textAnchor="middle"
+                  fill="#FFF839"
+                  fontWeight="900"
+                  fontSize="26"
+                >
+                  ?
+                </text>
+                <circle cx="286" cy="136" r="6" fill="#3A00F8" />
+              </g>
+            )}
+          </g>
+
+          <ellipse id="ground-shadow" cx="200" cy="350" rx="68" ry="11" fill="#3A00F8" opacity="0.14" />
+
+          <g id="character-root">
+            <g id="left-foot">
+              <path
+                d="M 150 315 L 150 330 C 142 332 140 345 154 347 L 176 347 C 186 347 187 334 182 328 L 182 315 Z"
+                fill="#FFF839"
+                stroke="#18181B"
+                strokeWidth="5.5"
+                strokeLinejoin="round"
+              />
+            </g>
+            <g id="right-foot">
+              <path
+                d="M 218 315 L 218 328 C 213 334 214 347 224 347 L 246 347 C 260 345 258 332 250 330 L 250 315 Z"
+                fill="#FFF839"
+                stroke="#18181B"
+                strokeWidth="5.5"
+                strokeLinejoin="round"
+              />
+            </g>
+
+            <g id="upper-body">
+              <g id="left-arm">
+                <path
+                  d="M 136 226 C 110 226 88 250 92 272 C 95 288 114 290 123 276 C 128 267 132 256 144 252 Z"
+                  fill="#FFF839"
+                  stroke="#18181B"
+                  strokeWidth="5.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+              <g id="right-arm">
+                <path
+                  d="M 264 226 C 290 226 312 250 308 272 C 305 288 286 290 277 276 C 272 267 268 256 256 252 Z"
+                  fill="#FFF839"
+                  stroke="#18181B"
+                  strokeWidth="5.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+
+              <rect x="160" y="236" width="80" height="36" rx="14" fill="#FFF839" />
+
+              <g id="overalls">
+                <rect x="155" y="242" width="19" height="30" rx="5" fill="#3A00F8" stroke="#18181B" strokeWidth="5" />
+                <rect x="226" y="242" width="19" height="30" rx="5" fill="#3A00F8" stroke="#18181B" strokeWidth="5" />
+                <path
+                  d="M 142 266 L 258 266 C 264 282 262 308 252 320 C 246 326 218 326 210 322 C 205 318 203 313 200 313 C 197 313 195 318 190 322 C 182 326 154 326 148 320 C 138 308 136 282 142 266 Z"
+                  fill={`url(#overalls-grad-${uid})`}
+                  stroke="#18181B"
+                  strokeWidth="5.5"
+                  strokeLinejoin="round"
+                />
+                <circle cx="164.5" cy="274" r="4.5" fill="#FFF839" stroke="#18181B" strokeWidth="3" />
+                <circle cx="235.5" cy="274" r="4.5" fill="#FFF839" stroke="#18181B" strokeWidth="3" />
+                <path
+                  d="M 181 284 L 219 284 C 219 301 212 308 200 308 C 188 308 181 301 181 284 Z"
+                  fill="#3100D6"
+                  stroke="#18181B"
+                  strokeWidth="4.5"
+                  strokeLinejoin="round"
+                />
+              </g>
+
+              <g id="star-head-group">
+                <path
+                  d="M 200 66 C 214 66 229 107 242 130 C 267 135 318 140 324 156 C 330 171 292 200 278 216 C 285 241 298 282 285 292 C 272 302 225 256 200 256 C 175 256 128 302 115 292 C 102 282 115 241 122 216 C 108 200 70 171 76 156 C 82 140 133 135 158 130 C 171 107 186 66 200 66 Z"
+                  fill={`url(#star-grad-${uid})`}
+                  stroke="#18181B"
+                  strokeWidth="6"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M 197 82 C 190 92 183 108 178 119"
+                  fill="none"
+                  stroke="#F9F9F9"
+                  strokeWidth="5.5"
+                  strokeLinecap="round"
+                  opacity="0.65"
+                />
+
+                <g id="face-group">
+                  <path d="M 186 184 Q 200 175 214 184" fill="none" stroke="#18181B" strokeWidth="5.5" strokeLinecap="round" />
+                  <circle cx="152" cy="186" r="35.5" fill="#F9F9F9" />
+                  <circle cx="248" cy="186" r="35.5" fill="#F9F9F9" />
+
+                  <g clipPath={`url(#clip-l-${uid})`}>
+                    {mood === 'celebrate' ? (
+                      <path d="M 134 192 Q 152 168 170 192" fill="none" stroke="#18181B" strokeWidth="7.5" strokeLinecap="round" />
+                    ) : (
+                      <g>
+                        <ellipse cx="158" cy="188" rx="17" ry="20" fill="#18181B" />
+                        <circle cx="152" cy="179" r="6" fill="#F9F9F9" />
+                        <circle cx="164" cy="195" r="2.8" fill="#F9F9F9" />
+                      </g>
+                    )}
+                  </g>
+
+                  <g clipPath={`url(#clip-r-${uid})`}>
+                    {mood === 'celebrate' ? (
+                      <path d="M 230 192 Q 248 168 266 192" fill="none" stroke="#18181B" strokeWidth="7.5" strokeLinecap="round" />
+                    ) : (
+                      <g>
+                        <ellipse cx="242" cy="188" rx="17" ry="20" fill="#18181B" />
+                        <circle cx="236" cy="179" r="6" fill="#F9F9F9" />
+                        <circle cx="248" cy="195" r="2.8" fill="#F9F9F9" />
+                      </g>
+                    )}
+                  </g>
+
+                  <circle cx="152" cy="186" r="35.5" fill="none" stroke="#18181B" strokeWidth="5.5" />
+                  <circle cx="248" cy="186" r="35.5" fill="none" stroke="#18181B" strokeWidth="5.5" />
+
+                  <ellipse cx="122" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
+                  <ellipse cx="278" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
+
+                  {mood === 'celebrate' ? (
+                    <g>
+                      <path
+                        d="M 186 202 Q 200 202 214 202 C 214 218 207 224 200 224 C 193 224 186 218 186 202 Z"
+                        fill="#18181B"
+                        stroke="#18181B"
+                        strokeWidth="3.5"
+                        strokeLinejoin="round"
+                      />
+                      <path d="M 192 216 Q 200 212 208 216 Q 200 223 192 216 Z" fill="#FF6B8B" />
+                    </g>
+                  ) : mood === 'thinking' ? (
+                    <circle cx="204" cy="208" r="5.5" fill="#18181B" />
+                  ) : (
+                    <ellipse cx="200" cy="206" rx="8.5" ry="6.5" fill="#FFB800" stroke="#18181B" strokeWidth="4" />
+                  )}
+                </g>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </button>
+
+      {(speech || growthBadge) && (
+        <div className="min-w-0 flex-1 space-y-1">
+          {growthBadge && (
+            <span className="inline-block rounded-full bg-[#3A00F8]/10 text-[#3A00F8] px-2.5 py-0.5 text-[10px] font-bold">
+              {growthBadge}
+            </span>
+          )}
+          {speech && (
+            <p className="text-xs text-[#18181B] leading-relaxed font-medium">
+              {speech}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

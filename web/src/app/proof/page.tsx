@@ -18,6 +18,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { StarCharacter } from '@/components/StarCharacter';
 import {
   loadActiveMission,
   saveActiveMission,
@@ -257,7 +258,7 @@ export default function ProofPage() {
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4" />
-                    <span>บันทึกและสร้าง Verified Micro-Artifact</span>
+                    <span>บันทึกสรุปการเรียน</span>
                   </>
                 )}
               </button>
@@ -266,24 +267,31 @@ export default function ProofPage() {
         ) : (
           /* Verified Micro-Artifact Card View */
           <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200">
-            {/* Header Badge */}
-            <div className="bg-[#06C755]/10 border border-[#06C755]/30 rounded-2xl p-4 shadow-xs flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#06C755] text-white flex items-center justify-center font-bold shadow-xs">
-                  <Award className="w-5 h-5" />
+            {/* Header Badge & Celebrating Character */}
+            <div className="bg-[#06C755]/10 border border-[#06C755]/30 rounded-2xl p-4 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-[#06C755] text-white flex items-center justify-center font-bold shadow-xs">
+                    <Award className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-[#05A847] block">
+                      บันทึกความสำเร็จเรียบร้อย!
+                    </span>
+                    <span className="text-[11px] text-[#71717A]">
+                      สรุปบทเรียนของคุณถูกเก็บไว้ในคลังแล้ว
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-xs font-bold text-[#05A847] block">
-                    Verified Micro-Artifact
-                  </span>
-                  <span className="text-[11px] text-[#71717A]">
-                    ผ่านการตรวจสอบโดย AI Auditor เรียบร้อยแล้ว
-                  </span>
-                </div>
+                <span className="text-[10px] font-mono bg-white px-2 py-1 rounded-md border border-[#E7E1D4] text-[#71717A]">
+                  ID: {artifact.id.slice(-6)}
+                </span>
               </div>
-              <span className="text-[10px] font-mono bg-white px-2 py-1 rounded-md border border-[#E7E1D4] text-[#71717A]">
-                ID: {artifact.id.slice(-6)}
-              </span>
+              <StarCharacter
+                mood="celebrate"
+                size="sm"
+                speech={artifact.auditorFeedback || 'เยี่ยมมาก! ไปต่อขั้นถัดไปบน Roadmap กันเลย'}
+              />
             </div>
 
             {/* PII Redacted Warning if present */}
@@ -351,7 +359,7 @@ export default function ProofPage() {
                 </p>
                 <div className="text-[10px] text-[#A1A1AA] flex items-center justify-between pt-1 border-t border-[#E7E1D4]">
                   <span>เก็บบันทึก 90 วันตามสิทธิ์ PDPA</span>
-                  <span>Verified 100%</span>
+                  <span>บันทึกเรียบร้อย</span>
                 </div>
               </div>
             </div>
@@ -377,20 +385,28 @@ export default function ProofPage() {
                 <span>ส่งการ์ดเข้าแชท LINE OA (0 Push Quota)</span>
               </button>
 
+              <Link
+                href={`/roadmap?topicTitle=${encodeURIComponent(artifact.topicTitle)}`}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] text-white py-3 px-4 text-xs font-bold hover:bg-zinc-800 transition-colors min-h-[44px]"
+              >
+                <span>ทำภารกิจถัดไปบน Roadmap</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+
               <div className="grid grid-cols-2 gap-2">
                 <Link
                   href="/portfolio"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7E1D4] bg-white text-[#18181B] py-2.5 px-3 text-xs font-semibold hover:border-[#18181B] transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7E1D4] bg-white text-[#18181B] py-2.5 px-3 text-xs font-semibold hover:border-[#18181B] transition-colors min-h-[44px]"
                 >
                   <Award className="w-4 h-4 text-[#F59E0B]" />
-                  <span>ดูคลัง Skill Proof</span>
+                  <span>ดูคลังการเรียน</span>
                 </Link>
 
                 <Link
                   href="/mission"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7E1D4] bg-white text-[#18181B] py-2.5 px-3 text-xs font-semibold hover:border-[#18181B] transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7E1D4] bg-white text-[#18181B] py-2.5 px-3 text-xs font-semibold hover:border-[#18181B] transition-colors min-h-[44px]"
                 >
-                  <span>ภารกิจต่อไป</span>
+                  <span>เลือกหัวข้ออื่น</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>

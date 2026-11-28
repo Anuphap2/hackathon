@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { StarCharacter } from '@/components/StarCharacter';
 import type { ProofArtifact, VarkMode } from '@/lib/api';
 import { deleteUser, getPortfolio } from '@/lib/api';
 import {
@@ -99,6 +100,29 @@ export default function PortfolioPage() {
       varkMode={stats.varkMode}
     >
       <div className="space-y-5">
+        {/* Star Character & Growth */}
+        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 shadow-xs">
+          <StarCharacter
+            mood={stats.streakCount > 0 ? 'celebrate' : 'idle'}
+            streakCount={stats.streakCount}
+            size="sm"
+            speech={
+              stats.totalProofs > 0
+                ? `คุณสะสมบันทึกการเรียนไปแล้ว ${stats.totalProofs} ชิ้น! ไปต่อขั้นถัดไปบน Roadmap กันไหม?`
+                : 'มาเริ่มภารกิจแรก 3 นาทีเพื่อปลดล็อกเลเวลของน้องดาวกัน!'
+            }
+          />
+          <div className="mt-3 pt-3 border-t border-[#E7E1D4]/70 flex justify-end">
+            <Link
+              href="/roadmap"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#05A847] hover:underline"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>ไปภารกิจถัดไปบน Roadmap</span>
+            </Link>
+          </div>
+        </section>
+
         {/* Summary Stats */}
         <section className="grid grid-cols-3 gap-2.5">
           <div className="rounded-2xl border border-[#E7E1D4] bg-white p-3.5 text-center">
@@ -136,7 +160,7 @@ export default function PortfolioPage() {
         {loading ? (
           <div className="rounded-2xl border border-[#E7E1D4] bg-white p-8 flex flex-col items-center justify-center gap-2 text-xs text-[#71717A]">
             <Loader2 className="w-5 h-5 animate-spin text-[#06C755]" />
-            <span>กำลังโหลด Verified Micro-Artifacts...</span>
+            <span>กำลังโหลดบันทึกการเรียน...</span>
           </div>
         ) : error ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
@@ -175,7 +199,7 @@ export default function PortfolioPage() {
                     <div className="flex items-center gap-1.5 mb-1">
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#06C755]/12 px-2 py-0.5 text-[10px] font-bold text-[#05A847]">
                         <CheckCircle2 className="w-3 h-3" />
-                        Verified
+                        สำเร็จแล้ว
                       </span>
                       <span className="rounded-full bg-[#FAF8F5] border border-[#E7E1D4] px-2 py-0.5 text-[10px] font-semibold text-[#52525B]">
                         {art.templateType} · {art.varkMode}

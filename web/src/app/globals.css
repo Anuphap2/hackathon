@@ -40,3 +40,121 @@ body {
   animation: soundwave-bar 0.85s ease-in-out infinite;
   transform-origin: bottom;
 }
+
+/* Star Character SVG Rigging & Animations (from character/star_character_vector_animation_studio.html) */
+.star-svg #character-root {
+  transform-origin: 200px 345px;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  cursor: pointer;
+}
+.star-svg #upper-body { transform-origin: 200px 270px; }
+.star-svg #star-head-group { transform-origin: 200px 235px; }
+.star-svg #left-arm { transform-origin: 132px 238px; }
+.star-svg #right-arm { transform-origin: 268px 238px; }
+.star-svg #left-foot { transform-origin: 162px 320px; }
+.star-svg #right-foot { transform-origin: 238px 320px; }
+.star-svg #ground-shadow { transform-origin: 200px 350px; }
+
+.star-svg.anim-idle #character-root { animation: idleBreathe 2.6s ease-in-out infinite; }
+.star-svg.anim-idle #star-head-group { animation: idleHeadTilt 4.2s ease-in-out infinite; }
+.star-svg.anim-idle #left-arm { animation: idleArmLeft 2.6s ease-in-out infinite; }
+.star-svg.anim-idle #right-arm { animation: idleArmRight 2.6s ease-in-out infinite; }
+.star-svg.anim-idle #ground-shadow { animation: idleShadow 2.6s ease-in-out infinite; }
+
+.star-svg.anim-celebrate #character-root { animation: celebrateJump 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+.star-svg.anim-celebrate #left-arm { animation: celebrateArmLeft 0.45s ease-in-out infinite alternate; }
+.star-svg.anim-celebrate #right-arm { animation: celebrateArmRight 0.45s ease-in-out infinite alternate; }
+.star-svg.anim-celebrate #star-head-group { animation: celebrateHead 0.9s ease-in-out infinite; }
+.star-svg.anim-celebrate #ground-shadow { animation: celebrateShadow 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+
+.star-svg.anim-thinking #character-root { animation: thinkSway 3s ease-in-out infinite; }
+.star-svg.anim-thinking #star-head-group { animation: thinkHead 3s ease-in-out infinite; }
+.star-svg.anim-thinking #right-arm { animation: thinkArm 3s ease-in-out infinite; }
+.star-svg.anim-thinking #left-arm { transform: rotate(-12deg); }
+
+.star-svg.boop-active #character-root { animation: boopElastic 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+.star-svg .fx-pop { transform-box: fill-box; transform-origin: center; animation: fxPopAnim 1.4s ease-in-out infinite; }
+.star-svg .fx-pop-delay { transform-box: fill-box; transform-origin: center; animation: fxPopAnim 1.4s ease-in-out 0.45s infinite; }
+.star-svg .fx-float { animation: fxFloatAnim 2.2s ease-in-out infinite; }
+
+@keyframes idleBreathe {
+  0%, 100% { transform: translateY(0px) scaleX(1) scaleY(1); }
+  50% { transform: translateY(-4px) scaleX(0.98) scaleY(1.025); }
+}
+@keyframes idleHeadTilt {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(2.5deg); }
+  70% { transform: rotate(-2deg); }
+}
+@keyframes idleArmLeft {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(7deg); }
+}
+@keyframes idleArmRight {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-7deg); }
+}
+@keyframes idleShadow {
+  0%, 100% { transform: scaleX(1); opacity: 1; }
+  50% { transform: scaleX(0.93); opacity: 0.75; }
+}
+@keyframes celebrateJump {
+  0% { transform: translateY(0) scaleX(1.12) scaleY(0.88); }
+  20% { transform: translateY(-10px) scaleX(0.92) scaleY(1.1); }
+  48% { transform: translateY(-38px) scaleX(0.96) scaleY(1.05); }
+  75% { transform: translateY(0px) scaleX(1.14) scaleY(0.86); }
+  90% { transform: translateY(-4px) scaleX(0.98) scaleY(1.02); }
+  100% { transform: translateY(0) scaleX(1.12) scaleY(0.88); }
+}
+@keyframes celebrateArmLeft {
+  0% { transform: rotate(105deg); }
+  100% { transform: rotate(142deg); }
+}
+@keyframes celebrateArmRight {
+  0% { transform: rotate(-105deg); }
+  100% { transform: rotate(-142deg); }
+}
+@keyframes celebrateHead {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes celebrateShadow {
+  0%, 100% { transform: scaleX(1.08); opacity: 1; }
+  48% { transform: scaleX(0.62); opacity: 0.4; }
+  75% { transform: scaleX(1.12); opacity: 1; }
+}
+@keyframes thinkSway {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(1.5deg); }
+}
+@keyframes thinkHead {
+  0%, 100% { transform: rotate(8deg); }
+  50% { transform: rotate(12deg); }
+}
+@keyframes thinkArm {
+  0%, 100% { transform: rotate(-72deg) translateY(-6px); }
+  50% { transform: rotate(-80deg) translateY(-9px); }
+}
+@keyframes boopElastic {
+  0% { transform: scale(1, 1); }
+  25% { transform: scale(1.16, 0.84); }
+  55% { transform: scale(0.92, 1.08); }
+  80% { transform: scale(1.04, 0.96); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes fxPopAnim {
+  0%, 100% { transform: scale(0.3) rotate(0deg); opacity: 0; }
+  45% { transform: scale(1.15) rotate(20deg); opacity: 1; }
+  80% { transform: scale(0.9) rotate(40deg); opacity: 0.9; }
+}
+@keyframes fxFloatAnim {
+  0%, 100% { transform: translateY(0px); opacity: 0.85; }
+  50% { transform: translateY(-8px); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-svg * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

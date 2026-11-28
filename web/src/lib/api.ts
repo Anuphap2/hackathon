@@ -12,6 +12,7 @@ export type {
   AudioScript,
   AudioSegment,
   GameChallenge,
+  LearningRoadmap,
   MatchPair,
   MissionTagPayload,
   MissionTags,
@@ -19,6 +20,8 @@ export type {
   PlayRoute,
   ProofArtifact,
   ReadSheet,
+  RoadmapResponse,
+  RoadmapStep,
   SimulatorChatMessage,
   SimulatorQuickReply,
   TemplateType,
@@ -349,4 +352,27 @@ export async function fetchTtsAudioBlob(text: string): Promise<Blob | null> {
   } catch {
     return null;
   }
+}
+
+export async function fetchRoadmap(params: {
+  topicId?: string;
+  topicTitle?: string;
+  userHash?: string;
+}): Promise<import('@sparkstep/shared').RoadmapResponse> {
+  const qs = new URLSearchParams();
+  if (params.topicId) qs.set('topicId', params.topicId);
+  if (params.topicTitle) qs.set('topicTitle', params.topicTitle);
+  if (params.userHash) qs.set('userHash', params.userHash);
+  return requestJson(`/api/roadmap?${qs.toString()}`);
+}
+
+export async function generateRoadmap(params: {
+  topicId?: string;
+  topicTitle?: string;
+  userHash?: string;
+}): Promise<import('@sparkstep/shared').RoadmapResponse> {
+  return requestJson('/api/roadmap/generate', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
 }

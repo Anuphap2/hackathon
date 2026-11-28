@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { routeCurriculum } from './agents/curriculumRouter.js';
 import { auditProofSubmissionAsync } from './agents/proofAuditor.js';
+import { buildLearningRoadmap } from './agents/roadmapBuilder.js';
 import { fillMissionTags } from './agents/tagFiller.js';
 import { createStorageAdapter, type StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
@@ -180,6 +181,39 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     });
 
     return c.json(mission);
+  });
+
+  app.get('/api/roadmap', async (c) => {
+    const topicId = c.req.query('topicId') || undefined;
+    const topicTitle = c.req.query('topicTitle') || undefined;
+    const userHash = c.req.query('userHash') || undefined;
+    const env = resolveEnv(c.env);
+    const response = await buildLearningRoadmap({
+      topicId,
+      topicTitle,
+      userHash,
+      storage: options.storage,
+      env,
+      fetchImpl: options.fetchImpl
+    });
+    return c.json(response);
+  });
+
+  app.post('/api/roadmap/generate', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const topicId = typeof body.topicId === 'string' ? body.topicId : undefined;
+    const topicTitle = typeof body.topicTitle === 'string' ? body.topicTitle : undefined;
+    const userHash = typeof body.userHash === 'string' ? body.userHash : undefined;
+    const env = resolveEnv(c.env);
+    const response = await buildLearningRoadmap({
+      topicId,
+      topicTitle,
+      userHash,
+      storage: options.storage,
+      env,
+      fetchImpl: options.fetchImpl
+    });
+    return c.json(response);
   });
 
   app.get('/api/mission/active', async (c) => {

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
@@ -8,6 +9,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Compass,
   Eye,
   Headphones,
   LayoutGrid,
@@ -20,6 +22,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { StarCharacter } from '@/components/StarCharacter';
 import type { MissionTagPayload, TemplateType, VarkMode } from '@/lib/api';
 import {
   PRESET_TOPICS,
@@ -79,6 +82,7 @@ export default function MissionPage() {
   const [switchingVark, setSwitchingVark] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [recentMission, setRecentMission] = useState<MissionTagPayload | null>(null);
+  const [streakCount, setStreakCount] = useState<number>(0);
 
   useEffect(() => {
     if (!generating) {
@@ -108,6 +112,7 @@ export default function MissionPage() {
         const user = await getUser(res.userHash);
         if (!cancelled && user?.varkMode) {
           setVarkMode(user.varkMode);
+          setStreakCount(user.streakCount ?? 0);
         }
       } catch {
         // Allow local testing even if onboarding wasn't run yet
@@ -182,6 +187,20 @@ export default function MissionPage() {
       onVarkChange={(mode) => setVarkMode(mode)}
     >
       <div className="space-y-5">
+        {/* Companion Character & Streak */}
+        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 shadow-xs">
+          <StarCharacter
+            mood={generating ? 'thinking' : 'idle'}
+            streakCount={streakCount}
+            size="sm"
+            speech={
+              streakCount > 0
+                ? `สุดยอด! คุณเรียนต่อเนื่องมา ${streakCount} วันแล้ว วันนี้มาต่อยอดอีก 3 นาทีกัน!`
+                : 'สวัสดี! เลือกหัวข้อที่สนใจด้านล่าง แล้วมาเริ่มก้าวแรกใน 3 นาทีกันเลย'
+            }
+          />
+        </section>
+
         {/* Active VARK Mode Switcher */}
         <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -401,15 +420,28 @@ export default function MissionPage() {
             </div>
           </div>
         ) : (
-          <button
-            type="button"
-            disabled={generating}
-            onClick={() => handleGenerate()}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] hover:bg-[#05A847] disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            <span>เริ่มภารกิจ 3 นาทีเลย</span>
-          </button>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              disabled={generating}
+              onClick={() => handleGenerate()}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] hover:bg-[#05A847] disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer min-h-[44px]"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>เริ่มภารกิจ 3 นาทีเลย</span>
+            </button>
+            <Link
+              href={
+                customTopic.trim()
+                  ? `/roadmap?topicTitle=${encodeURIComponent(customTopic.trim())}`
+                  : `/roadmap?topicId=${encodeURIComponent(selectedTopicId)}`
+              }
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E7E1D4] bg-white hover:border-[#06C755] text-[#18181B] font-bold text-xs px-4 py-3 transition-colors min-h-[44px]"
+            >
+              <Compass className="w-4 h-4 text-[#06C755]" />
+              <span>ดูแผนการเรียนหลายขั้น (Roadmap)</span>
+            </Link>
+          </div>
         )}
       </div>
     </AppShell>

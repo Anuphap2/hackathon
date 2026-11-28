@@ -67,6 +67,29 @@ export interface VerifiedSource {
   provider: 'google_search' | 'openalex' | 'university_oer' | 'curated' | 'wikipedia';
 }
 
+export type RoadmapStepStatus = 'done' | 'current' | 'locked';
+
+export interface RoadmapStep {
+  step: number;
+  title: string;
+  goal: string;
+  status: RoadmapStepStatus;
+  missionId?: string;
+}
+
+export interface LearningRoadmap {
+  topicId: string;
+  topicTitle: string;
+  currentStep: number;
+  steps: RoadmapStep[];
+}
+
+export interface RoadmapResponse {
+  ok: boolean;
+  roadmap: LearningRoadmap;
+  streakCount: number;
+}
+
 export interface MissionTags {
   '[[TOPIC_TITLE]]': string;
   '[[TOPIC_SUBTITLE]]': string;

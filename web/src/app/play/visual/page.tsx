@@ -23,6 +23,8 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
+import { MissionSourcesCard } from '@/components/MissionSourcesCard';
+import { StarCharacter } from '@/components/StarCharacter';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
 import {
   generateMission,
@@ -601,52 +603,10 @@ export default function VisualPlayPage() {
               </p>
             </div>
           </div>
-          <p className="text-[11px] text-[#92400E]/80 italic">
-            &ldquo;{cheerText}&rdquo;
-          </p>
+          <StarCharacter mood="celebrate" size="sm" speech={cheerText} />
         </div>
 
-        {/* Verified Grounded Source & Crew Trace */}
-        {(mission.sources?.length || mission.tags?.['[[SOURCE_URL]]']) && (
-          <div className="bg-white rounded-2xl p-3.5 border border-[#E7E1D4] shadow-xs space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-[#18181B] flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#06C755]" />
-                แหล่งอ้างอิงที่ตรวจสอบแล้ว (Verified Source)
-              </span>
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#06C755]/10 text-[#05A847]">
-                {mission.source === 'crew_grounded'
-                  ? 'AI Crew · ข้อมูลจริง'
-                  : mission.source === 'groq'
-                  ? 'Groq AI'
-                  : mission.source === 'gemini'
-                  ? 'Gemini AI'
-                  : 'Curated'}
-              </span>
-            </div>
-
-            {mission.tags?.['[[SOURCE_URL]]'] && (
-              <a
-                href={mission.tags['[[SOURCE_URL]]']}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs text-[#05A847] hover:underline font-medium break-all"
-              >
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {mission.tags['[[SOURCE_TITLE]]'] || mission.tags['[[SOURCE_URL]]']}
-                </span>
-              </a>
-            )}
-
-            {mission.crewTrace && mission.crewTrace.length > 0 && (
-              <div className="pt-1 text-[10px] text-[#71717A] border-t border-[#E7E1D4]/60">
-                <span className="font-medium text-[#18181B]">Agent Workflow: </span>
-                {mission.crewTrace.join(' → ')}
-              </div>
-            )}
-          </div>
-        )}
+        <MissionSourcesCard mission={mission} />
 
         {/* CTA to Proof */}
         <div className="pt-2">

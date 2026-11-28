@@ -1087,6 +1087,76 @@ test('TTS: POST /api/tts uses Edge TTS only and returns 200 audio/mpeg or 503 wh
   assert.equal(failJson.error, 'tts_unavailable');
 });
 
+test('Roadmap API: GET /api/roadmap returns RoadmapResponse contract and advances step when proofs exist', async () => {
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const userHash = 'u_roadmap_test';
+  await storage.upsertUser({
+    userHash,
+    varkMode: 'V',
+    consentCore: true
+  });
+
+  const app = createApp({ storage, env: {} });
+  const initialRes = await app.request(`/api/roadmap?topicId=ai-prompting&userHash=${userHash}`);
+  assert.equal(initialRes.status, 200);
+  const initialJson = (await initialRes.json()) as {
+    ok: boolean;
+    streakCount: number;
+    roadmap: {
+      topicId: string;
+      topicTitle: string;
+      currentStep: number;
+      steps: Array<{
+        step: number;
+        title: string;
+        goal: string;
+        status: 'done' | 'current' | 'locked';
+        missionId?: string;
+      }>;
+    };
+  };
+  assert.equal(initialJson.ok, true);
+  assert.equal(initialJson.streakCount, 0);
+  assert.equal(initialJson.roadmap.topicId, 'ai-prompting');
+  assert.equal(initialJson.roadmap.currentStep, 1);
+  assert.equal(initialJson.roadmap.steps.length, 4);
+  assert.equal(initialJson.roadmap.steps[0]?.step, 1);
+  assert.equal(initialJson.roadmap.steps[0]?.status, 'current');
+  assert.ok(initialJson.roadmap.steps[0]?.missionId);
+  assert.equal(initialJson.roadmap.steps[1]?.status, 'locked');
+  assert.equal(initialJson.roadmap.steps[1]?.missionId, undefined);
+  for (const s of initialJson.roadmap.steps) {
+    assert.ok(s.title.length <= 40);
+    assert.ok(s.goal.length <= 80);
+  }
+
+  await storage.saveProof({
+    id: 'proof_rm_1',
+    userHash,
+    missionId: 'm_ai-prompting_1',
+    topicTitle: 'AI Prompting 101',
+    templateType: 'visual',
+    varkMode: 'V',
+    sanitizedSummary: 'Role + Task + Format',
+    redactedPiiTypes: [],
+    auditorFeedback: 'Great!',
+    flexMessage: {},
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 86400000).toISOString()
+  });
+  await storage.incrementUserStreak(userHash);
+
+  const nextRes = await app.request(`/api/roadmap?topicId=ai-prompting&userHash=${userHash}`);
+  assert.equal(nextRes.status, 200);
+  const nextJson = (await nextRes.json()) as typeof initialJson;
+  assert.equal(nextJson.streakCount, 1);
+  assert.equal(nextJson.roadmap.currentStep, 2);
+  assert.equal(nextJson.roadmap.steps[0]?.status, 'done');
+  assert.equal(nextJson.roadmap.steps[1]?.status, 'current');
+  assert.ok(nextJson.roadmap.steps[1]?.missionId);
+  assert.equal(nextJson.roadmap.steps[2]?.status, 'locked');
+});
+
 test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {
   const { handleLineWebhook } = await import('../src/webhook.js');
   const storage = new LocalJsonStorageAdapter(':memory:');
