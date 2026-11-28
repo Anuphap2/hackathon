@@ -1064,6 +1064,30 @@ test('TTS: POST /api/tts uses Edge TTS only and returns 200 audio/mpeg or 503 wh
   assert.equal(getMp3Res.headers.get('Content-Length'), '4');
   assert.equal(getMp3Res.headers.get('X-TTS-Engine'), 'edge');
 
+  // Dual-speaker dialogue synthesis uses PremwadeeNeural + NiwatNeural
+  const seenVoices: string[] = [];
+  const dialogueApp = createApp({
+    storage,
+    env: {},
+    edgeTtsSynthesize: async (_text, voice) => {
+      seenVoices.push(voice);
+      return new Uint8Array([0xff, 0xf3]);
+    }
+  });
+  const dialogueRes = await dialogueApp.request('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      turns: [
+        { speaker: 'เพื่อนคู่เรียน', text: 'สวัสดีครับ' },
+        { speaker: 'ผู้เชี่ยวชาญ', text: 'ยินดีต้อนรับครับ' }
+      ]
+    })
+  });
+  assert.equal(dialogueRes.status, 200);
+  assert.equal(dialogueRes.headers.get('Content-Length'), '4');
+  assert.deepEqual(seenVoices, ['th-TH-PremwadeeNeural', 'th-TH-NiwatNeural']);
+
   const googleFallbackApp = createApp({
     storage,
     env: {},

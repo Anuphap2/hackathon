@@ -14,8 +14,8 @@ import {
 } from 'lucide-react';
 import type { AudioScript } from '@/lib/api';
 import {
+  buildDialogueTurns,
   buildGetTtsUrl,
-  buildSpokenScriptText,
   getCachedTtsAudioUrl,
   SILENT_WAV_DATA_URI,
 } from '@/lib/tts-client';
@@ -45,9 +45,9 @@ export function AudioStoryPlayer({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const spokenText = useMemo(
+  const dialogueTurns = useMemo(
     () =>
-      buildSpokenScriptText({
+      buildDialogueTurns({
         title,
         analogy,
         audioScript,
@@ -116,7 +116,7 @@ export function AudioStoryPlayer({
       };
     };
 
-    const directGetUrl = buildGetTtsUrl(spokenText);
+    const directGetUrl = buildGetTtsUrl(dialogueTurns);
     if (directGetUrl) {
       try {
         setStatus('loading');
@@ -146,7 +146,7 @@ export function AudioStoryPlayer({
       // Ignore unlock failure
     }
 
-    const dataUrl = await getCachedTtsAudioUrl(spokenText);
+    const dataUrl = await getCachedTtsAudioUrl(dialogueTurns);
     if (dataUrl) {
       try {
         bindHandlers();

@@ -351,16 +351,25 @@ export async function sendWebhookSim(
   });
 }
 
-export async function fetchTtsAudioBlob(text: string): Promise<Blob | null> {
-  const clean = text.trim();
-  if (!clean) return null;
+export async function fetchTtsAudioBlob(
+  input: string | Array<{ text: string; speaker?: string }>
+): Promise<Blob | null> {
+  const payload =
+    typeof input === 'string'
+      ? input.trim()
+        ? { text: input.trim().slice(0, 1800) }
+        : null
+      : input.length > 0
+        ? { turns: input }
+        : null;
+  if (!payload) return null;
   try {
     const res = await fetch('/api/tts', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ text: clean.slice(0, 1800) }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) {
       return null;
