@@ -1,0 +1,19 @@
+{
+  "name": "sparkstep-1st-ep",
+  "version": "0.1.0",
+  "private": true,
+  "description": "1st-ep (SparkStep) — LINE OA Reply-Only Micro-Learning & Skill Proof Prototype",
+  "workspaces": [
+    "packages/shared",
+    "worker",
+    "web"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:worker": "npm --workspace=worker run dev",
+    "dev:web": "npm --workspace=web run dev",
+    "typecheck": "npm --workspace=@sparkstep/shared run typecheck && npm --workspace=worker run typecheck && npm --workspace=web run typecheck --if-present",
+    "build": "npm --workspace=@sparkstep/shared run build && npm --workspace=worker run build && npm --workspace=web run build --if-present",
+    "test": "npm --workspace=worker run test"
+  }
+}

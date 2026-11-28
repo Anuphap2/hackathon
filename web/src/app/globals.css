@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+:root {
+  --bg-paper: #FAF8F5;
+  --surface-card: #FFFFFF;
+  --surface-warm: #F3EFE6;
+  --border-warm: #E7E1D4;
+  --ink-primary: #18181B;
+  --ink-muted: #52525B;
+  --line-emerald: #06C755;
+  --line-emerald-dark: #05A847;
+  --amber-accent: #F59E0B;
+}
+
+html,
+body {
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  font-family: var(--font-noto-thai), var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+}
+
+@keyframes gentle-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.animate-shake {
+  animation: gentle-shake 0.35s ease-in-out;
+}

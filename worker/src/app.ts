@@ -1,0 +1,334 @@
+import type { TemplateType, VarkMode } from '@sparkstep/shared';
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { routeCurriculum } from './agents/curriculumRouter.js';
+import { auditProofSubmission } from './agents/proofAuditor.js';
+import { fillMissionTags } from './agents/tagFiller.js';
+import { createStorageAdapter, type StorageAdapter } from './db.js';
+import type { WorkerEnv } from './env.js';
+import { getEnvValue, hasLineMessagingCreds } from './env.js';
+import {
+  handleLineWebhook,
+  verifyLineSignature,
+  type LineWebhookBody
+} from './webhook.js';
+
+export interface CreateAppOptions {
+  storage?: StorageAdapter;
+  env?: WorkerEnv;
+  fetchImpl?: typeof fetch;
+  forceFallback?: boolean;
+}
+
+function isValidVark(val: unknown): val is VarkMode {
+  return val === 'V' || val === 'A' || val === 'R' || val === 'K';
+}
+
+function isValidTemplate(val: unknown): val is TemplateType | 'auto' {
+  return val === 'auto' || val === 'matching' || val === 'visual' || val === 'read';
+}
+
+export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: WorkerEnv }> {
+  const app = new Hono<{ Bindings: WorkerEnv }>();
+
+  app.use(
+    '/api/*',
+    cors({
+      origin: '*',
+      allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+      allowHeaders: ['Content-Type', 'Authorization', 'x-simulator', 'x-line-signature']
+    })
+  );
+
+  const resolveEnv = (cEnv?: WorkerEnv): WorkerEnv => ({
+    ...options.env,
+    ...cEnv
+  });
+
+  const resolveStorage = (cEnv?: WorkerEnv): StorageAdapter => {
+    if (options.storage) return options.storage;
+    return createStorageAdapter(resolveEnv(cEnv));
+  };
+
+  app.get('/api/health', (c) => {
+    const env = resolveEnv(c.env);
+    const storage = resolveStorage(c.env);
+    const lineCredsReady = hasLineMessagingCreds(env);
+    return c.json({
+      ok: true,
+      service: 'sparkstep-worker',
+      mode: storage.mode,
+      d1Mode: storage.mode,
+      geminiConfigured: Boolean(getEnvValue(env, 'GEMINI_API_KEY')),
+      geminiEnabled: Boolean(getEnvValue(env, 'GEMINI_API_KEY')),
+      lineConfigured: lineCredsReady,
+      lineEnabled: lineCredsReady,
+      pushCalls: 0,
+      timestamp: new Date().toISOString()
+    });
+  });
+
+  app.get('/api/user', async (c) => {
+    const userHash = c.req.query('userHash')?.trim();
+    if (!userHash) {
+      return c.json({ ok: false, error: 'Missing userHash query parameter' }, 400);
+    }
+    const storage = resolveStorage(c.env);
+    const user = await storage.getUser(userHash);
+    if (!user) {
+      return c.json({ ok: false, error: 'User not found' }, 404);
+    }
+    return c.json({ ok: true, user });
+  });
+
+  app.post('/api/onboarding', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body.userHash !== 'string' || !body.userHash.trim()) {
+      return c.json({ ok: false, error: 'userHash is required' }, 400);
+    }
+    if (body.consentCore !== true) {
+      return c.json(
+        { ok: false, error: 'PDPA core service consent (consentCore) is required' },
+        400
+      );
+    }
+    if (!isValidVark(body.varkMode)) {
+      return c.json({ ok: false, error: 'varkMode must be V, A, R, or K' }, 400);
+    }
+
+    const storage = resolveStorage(c.env);
+    const user = await storage.upsertUser({
+      userHash: body.userHash.trim(),
+      displayName: typeof body.displayName === 'string' ? body.displayName : undefined,
+      varkMode: body.varkMode,
+      consentCore: true,
+      consentAi: Boolean(body.consentAi),
+      consentAnalytics: Boolean(body.consentAnalytics),
+      dailyMinutes:
+        typeof body.dailyMinutes === 'number' && body.dailyMinutes > 0
+          ? Math.min(60, Math.round(body.dailyMinutes))
+          : 5
+    });
+
+    return c.json({ ok: true, user });
+  });
+
+  app.post('/api/vark', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body.userHash !== 'string' || !body.userHash.trim()) {
+      return c.json({ ok: false, error: 'userHash is required' }, 400);
+    }
+    if (!isValidVark(body.varkMode)) {
+      return c.json({ ok: false, error: 'varkMode must be V, A, R, or K' }, 400);
+    }
+
+    const storage = resolveStorage(c.env);
+    const user = await storage.updateUserVark(body.userHash.trim(), body.varkMode);
+    return c.json({ ok: true, user });
+  });
+
+  app.post('/api/mission/generate', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) {
+      return c.json({ ok: false, error: 'Invalid JSON body' }, 400);
+    }
+
+    const storage = resolveStorage(c.env);
+    const env = resolveEnv(c.env);
+    const userHash = typeof body.userHash === 'string' ? body.userHash.trim() : '';
+    const existingUser = userHash ? await storage.getUser(userHash) : null;
+
+    const varkMode: VarkMode = isValidVark(body.varkMode)
+      ? body.varkMode
+      : existingUser?.varkMode ?? 'V';
+
+    const preferredTemplate = isValidTemplate(body.preferredTemplate)
+      ? body.preferredTemplate
+      : 'auto';
+
+    const route = routeCurriculum({
+      topicId: typeof body.topicId === 'string' ? body.topicId : undefined,
+      customTopic: typeof body.customTopic === 'string' ? body.customTopic : undefined,
+      varkMode,
+      preferredTemplate
+    });
+
+    if (!route.safetyPassed) {
+      return c.json(
+        {
+          ok: false,
+          safetyPassed: false,
+          error: route.safetyReason || 'Topic failed safety check'
+        },
+        400
+      );
+    }
+
+    const mission = await fillMissionTags(route, {
+      env,
+      storage,
+      fetchImpl: options.fetchImpl,
+      forceFallback: options.forceFallback
+    });
+
+    return c.json(mission);
+  });
+
+  app.get('/api/mission/active', async (c) => {
+    const userHash = c.req.query('userHash')?.trim();
+    if (!userHash) {
+      return c.json({ ok: false, error: 'Missing userHash query parameter' }, 400);
+    }
+    const storage = resolveStorage(c.env);
+    const session = await storage.getChatSession(userHash);
+    return c.json({ ok: true, mission: session?.activeMission ?? null });
+  });
+
+  app.post('/api/proof/submit', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body.userHash !== 'string' || !body.userHash.trim()) {
+      return c.json({ ok: false, error: 'userHash is required' }, 400);
+    }
+    if (typeof body.summaryText !== 'string' || !body.summaryText.trim()) {
+      return c.json({ ok: false, error: 'summaryText is required' }, 400);
+    }
+
+    const templateType: TemplateType =
+      body.templateType === 'matching' ||
+      body.templateType === 'visual' ||
+      body.templateType === 'read'
+        ? body.templateType
+        : 'read';
+
+    const varkMode: VarkMode = isValidVark(body.varkMode) ? body.varkMode : 'V';
+    const topicTitle =
+      typeof body.topicTitle === 'string' && body.topicTitle.trim()
+        ? body.topicTitle.trim()
+        : 'SparkStep Micro-Mission';
+    const missionId =
+      typeof body.missionId === 'string' && body.missionId.trim()
+        ? body.missionId.trim()
+        : `m_${Date.now().toString(36)}`;
+
+    const artifact = auditProofSubmission({
+      userHash: body.userHash.trim(),
+      missionId,
+      topicTitle,
+      templateType,
+      varkMode,
+      summaryText: body.summaryText
+    });
+
+    const storage = resolveStorage(c.env);
+    await storage.saveProof(artifact);
+    await storage.incrementUserStreak(body.userHash.trim());
+
+    return c.json(artifact);
+  });
+
+  app.get('/api/portfolio', async (c) => {
+    const userHash = c.req.query('userHash')?.trim();
+    if (!userHash) {
+      return c.json({ ok: false, error: 'Missing userHash query parameter' }, 400);
+    }
+
+    const storage = resolveStorage(c.env);
+    const [user, artifacts] = await Promise.all([
+      storage.getUser(userHash),
+      storage.listProofsByUser(userHash)
+    ]);
+
+    const byTemplate: Record<TemplateType, number> = {
+      matching: 0,
+      visual: 0,
+      read: 0
+    };
+    for (const item of artifacts) {
+      byTemplate[item.templateType] = (byTemplate[item.templateType] ?? 0) + 1;
+    }
+
+    return c.json({
+      ok: true,
+      user,
+      artifacts,
+      stats: {
+        totalProofs: artifacts.length,
+        totalArtifacts: artifacts.length,
+        streakCount: user?.streakCount ?? artifacts.length,
+        varkMode: user?.varkMode ?? 'V',
+        byTemplate
+      }
+    });
+  });
+
+  app.delete('/api/user', async (c) => {
+    let userHash = c.req.query('userHash')?.trim();
+    if (!userHash) {
+      const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+      if (body && typeof body.userHash === 'string') {
+        userHash = body.userHash.trim();
+      }
+    }
+    if (!userHash) {
+      return c.json({ ok: false, error: 'userHash is required' }, 400);
+    }
+
+    const storage = resolveStorage(c.env);
+    const result = await storage.deleteUserAndData(userHash);
+    return c.json({
+      ok: true,
+      deleted: true,
+      userHash,
+      ...result
+    });
+  });
+
+  app.get('/api/webhook', (c) => {
+    const env = resolveEnv(c.env);
+    return c.json({
+      ok: true,
+      service: 'sparkstep-webhook',
+      lineConfigured: hasLineMessagingCreds(env),
+      pushCalls: 0,
+      note: 'LINE Messaging API posts events here via POST'
+    });
+  });
+
+  app.post('/api/webhook', async (c) => {
+    const env = resolveEnv(c.env);
+    const storage = resolveStorage(c.env);
+    const rawBody = await c.req.text();
+    const simHeader = c.req.header('x-simulator');
+    const isSimulator =
+      simHeader === '1' || simHeader === 'true' || !hasLineMessagingCreds(env);
+
+    const channelSecret = getEnvValue(env, 'LINE_CHANNEL_SECRET');
+    if (!isSimulator && channelSecret) {
+      const sig = c.req.header('x-line-signature');
+      const valid = await verifyLineSignature(rawBody, sig, channelSecret);
+      if (!valid) {
+        return c.json({ ok: false, error: 'Invalid LINE signature' }, 401);
+      }
+    }
+
+    let parsed: LineWebhookBody;
+    try {
+      parsed = JSON.parse(rawBody || '{}') as LineWebhookBody;
+    } catch {
+      return c.json({ ok: false, error: 'Invalid webhook JSON' }, 400);
+    }
+
+    const result = await handleLineWebhook({
+      body: parsed,
+      storage,
+      env,
+      isSimulator,
+      fetchImpl: options.fetchImpl,
+      forceFallback: options.forceFallback
+    });
+
+    return c.json(result);
+  });
+
+  return app;
+}

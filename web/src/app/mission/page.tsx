@@ -1,0 +1,321 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  AlertTriangle,
+  BookOpen,
+  Clock,
+  Eye,
+  Headphones,
+  LayoutGrid,
+  Loader2,
+  Play,
+  Sliders,
+  Sparkles,
+  Wrench,
+} from 'lucide-react';
+import { AppShell } from '@/components/AppShell';
+import type { TemplateType, VarkMode } from '@/lib/api';
+import {
+  PRESET_TOPICS,
+  generateMission,
+  getUser,
+  updateVark,
+} from '@/lib/api';
+import { initLiff, saveActiveMission } from '@/lib/liff-client';
+
+const VARK_OPTIONS: {
+  mode: VarkMode;
+  label: string;
+  short: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { mode: 'V', label: 'Visual', short: 'ภาพ/กราฟ', icon: Eye },
+  { mode: 'A', label: 'Aural', short: 'ฟัง/เล่า', icon: Headphones },
+  { mode: 'R', label: 'Read', short: 'อ่าน/เขียน', icon: BookOpen },
+  { mode: 'K', label: 'Kinesthetic', short: 'ลงมือทำ', icon: Wrench },
+];
+
+const TEMPLATE_OPTIONS: {
+  value: 'auto' | TemplateType;
+  label: string;
+  desc: string;
+}[] = [
+  { value: 'auto', label: 'Auto (Agent 1)', desc: 'จัดเส้นทางตาม VARK อัตโนมัติ' },
+  { value: 'matching', label: 'Matching', desc: 'เกมจับคู่ 4 คู่' },
+  { value: 'visual', label: 'Visual Canvas', desc: 'ภาพปรับค่า & เปรียบเทียบ' },
+  { value: 'read', label: 'Cheat Sheet', desc: 'การ์ดสรุป 3 บรรทัด' },
+];
+
+export default function MissionPage() {
+  const router = useRouter();
+  const [userHash, setUserHash] = useState<string>('');
+  const [varkMode, setVarkMode] = useState<VarkMode>('V');
+  const [selectedTopicId, setSelectedTopicId] = useState<string>(
+    PRESET_TOPICS[0]?.id || 'ai-prompting'
+  );
+  const [customTopic, setCustomTopic] = useState<string>('');
+  const [templateChoice, setTemplateChoice] = useState<'auto' | TemplateType>('auto');
+  const [loadingUser, setLoadingUser] = useState<boolean>(true);
+  const [generating, setGenerating] = useState<boolean>(false);
+  const [switchingVark, setSwitchingVark] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    initLiff().then(async (res) => {
+      if (cancelled) return;
+      if (res.error || res.redirecting || !res.userHash) {
+        setLoadingUser(false);
+        return;
+      }
+      setUserHash(res.userHash);
+      try {
+        const user = await getUser(res.userHash);
+        if (!cancelled && user?.varkMode) {
+          setVarkMode(user.varkMode);
+        }
+      } catch {
+        // Allow local testing even if onboarding wasn't run yet
+      } finally {
+        if (!cancelled) setLoadingUser(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleVarkSwitch = async (nextMode: VarkMode) => {
+    setVarkMode(nextMode);
+    if (!userHash) return;
+    setSwitchingVark(true);
+    try {
+      await updateVark(userHash, nextMode);
+    } catch {
+      // Keep optimistic UI if user hasn't onboarded in D1 yet
+    } finally {
+      setSwitchingVark(false);
+    }
+  };
+
+  const handleGenerate = async (overrideTopicId?: string) => {
+    if (generating) return;
+    setError(null);
+    setGenerating(true);
+
+    const activeCustom = customTopic.trim();
+    const topicIdToSend = activeCustom
+      ? undefined
+      : overrideTopicId || selectedTopicId;
+
+    try {
+      const mission = await generateMission({
+        userHash: userHash || 'u_demo_guest',
+        topicId: topicIdToSend,
+        customTopic: activeCustom || undefined,
+        varkMode,
+        preferredTemplate:
+          templateChoice === 'auto' ? undefined : templateChoice,
+      });
+
+      if (!mission.safetyPassed) {
+        setError(
+          mission.safetyReason ||
+            'หัวข้อนี้ไม่ผ่านการตรวจสอบความปลอดภัย กรุณาลองเลือกหัวข้อการเรียนรู้อื่น'
+        );
+        return;
+      }
+
+      saveActiveMission(mission);
+      router.push(mission.route);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'ไม่สามารถสร้างภารกิจได้ กรุณาลองใหม่'
+      );
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  return (
+    <AppShell
+      title="ภารกิจ 3 นาทีวันนี้"
+      subtitle="เลือกหัวข้อที่อยากเริ่ม — AI 3 Agents จัดรูปแบบให้"
+      varkMode={varkMode}
+      onVarkChange={(mode) => setVarkMode(mode)}
+    >
+      <div className="space-y-5">
+        {/* Active VARK Mode Switcher */}
+        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#18181B]">
+              <Sparkles className="w-4 h-4 text-[#F59E0B]" />
+              <span>รูปแบบการเรียนของคุณ (สลับได้ตลอด)</span>
+            </div>
+            {(loadingUser || switchingVark) && (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#71717A]" />
+            )}
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5">
+            {VARK_OPTIONS.map((opt) => {
+              const Icon = opt.icon;
+              const active = varkMode === opt.mode;
+              return (
+                <button
+                  key={opt.mode}
+                  type="button"
+                  onClick={() => handleVarkSwitch(opt.mode)}
+                  className={`flex flex-col items-center justify-center rounded-xl border py-2 px-1 transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#06C755] bg-[#06C755]/10 text-[#05A847]'
+                      : 'border-[#E7E1D4] bg-[#FAF8F5] text-[#52525B] hover:border-[#18181B]/30'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 mb-1" />
+                  <span className="text-xs font-bold">{opt.mode}</span>
+                  <span className="text-[10px] truncate max-w-full">
+                    {opt.short}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Preset Topic Cards */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-0.5">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-[#52525B] flex items-center gap-1.5">
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>4 หัวข้อแนะนำพร้อมเล่นทันที</span>
+            </h2>
+            <span className="text-[11px] text-[#71717A] flex items-center gap-1">
+              <Clock className="w-3 h-3" />
+              <span>~3 นาที</span>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5">
+            {PRESET_TOPICS.map((topic) => {
+              const selected =
+                !customTopic.trim() && selectedTopicId === topic.id;
+              return (
+                <button
+                  key={topic.id}
+                  type="button"
+                  onClick={() => {
+                    setCustomTopic('');
+                    setSelectedTopicId(topic.id);
+                  }}
+                  className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
+                    selected
+                      ? 'border-[#06C755] bg-white ring-2 ring-[#06C755]/20 shadow-xs'
+                      : 'border-[#E7E1D4] bg-white/80 hover:border-[#18181B]/30'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="inline-flex items-center rounded-full bg-[#FAF8F5] border border-[#E7E1D4] px-2 py-0.5 text-[10px] font-semibold text-[#52525B]">
+                      {topic.category}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#05A847]">
+                      {topic.estimatedMin} นาที
+                    </span>
+                  </div>
+                  <p className="text-sm font-bold text-[#18181B] leading-snug">
+                    {topic.title}
+                  </p>
+                  <p className="text-xs text-[#52525B] mt-1 leading-relaxed">
+                    {topic.subtitle}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Custom Topic Input */}
+        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-2">
+          <label
+            htmlFor="custom-topic"
+            className="block text-xs font-bold text-[#18181B]"
+          >
+            หรือพิมพ์หัวข้อที่อยากเริ่มเรียนเอง
+          </label>
+          <input
+            id="custom-topic"
+            type="text"
+            value={customTopic}
+            onChange={(e) => setCustomTopic(e.target.value)}
+            placeholder="เช่น การเขียนอีเมลภาษาอังกฤษ, SQL JOIN พื้นฐาน..."
+            className="w-full rounded-xl border border-[#E7E1D4] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#18181B] placeholder:text-[#71717A] focus:outline-none focus:border-[#06C755]"
+          />
+        </section>
+
+        {/* Optional Template Override */}
+        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#18181B]">
+            <Sliders className="w-3.5 h-3.5 text-[#52525B]" />
+            <span>โหมด Template (ไม่บังคับ)</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {TEMPLATE_OPTIONS.map((tpl) => {
+              const active = templateChoice === tpl.value;
+              return (
+                <button
+                  key={tpl.value}
+                  type="button"
+                  onClick={() => setTemplateChoice(tpl.value)}
+                  className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#18181B] bg-[#18181B] text-white'
+                      : 'border-[#E7E1D4] bg-[#FAF8F5] text-[#18181B] hover:border-[#18181B]/30'
+                  }`}
+                >
+                  <p className="text-xs font-bold">{tpl.label}</p>
+                  <p
+                    className={`text-[10px] mt-0.5 ${
+                      active ? 'text-zinc-300' : 'text-[#71717A]'
+                    }`}
+                  >
+                    {tpl.desc}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {error && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 flex items-start gap-2.5 text-xs text-amber-900">
+            <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
+            <p className="leading-relaxed">{error}</p>
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={generating}
+          onClick={() => handleGenerate()}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] hover:bg-[#05A847] disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer"
+        >
+          {generating ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Agent 1 & 2 กำลังเตรียมภารกิจ 3 นาที...</span>
+            </>
+          ) : (
+            <>
+              <Play className="w-4 h-4 fill-current" />
+              <span>เริ่มภารกิจ 3 นาทีเลย</span>
+            </>
+          )}
+        </button>
+      </div>
+    </AppShell>
+  );
+}

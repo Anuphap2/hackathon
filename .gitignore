@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.vercel/
+dist/
+.wrangler/
+.env
+.env.*
+!.env.example
+.dev.vars
+worker/.dev.vars
+.local-d1.json
+worker/.local-d1.json
+tsconfig.tsbuildinfo
+*.tsbuildinfo

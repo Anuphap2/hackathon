@@ -1,0 +1,14 @@
+name = "sparkstep-worker"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+GEMINI_MODEL = "gemini-2.5-flash-lite"
+
+# Uncomment and configure after running:
+# npx wrangler d1 create sparkstep-db
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "sparkstep-db"
+# database_id = "YOUR_D1_DATABASE_ID"
