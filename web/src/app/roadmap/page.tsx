@@ -261,18 +261,12 @@ function RoadmapPageContent() {
               })}
             </section>
 
-            <div className="pt-2 flex items-center justify-between gap-3">
+            <div className="pt-2 text-center">
               <Link
                 href="/mission"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white hover:border-brand px-4 py-3 min-h-[44px] text-xs font-bold text-ink transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-brand transition-colors"
               >
                 <span>เปลี่ยนหัวข้อใหม่</span>
-              </Link>
-              <Link
-                href="/portfolio"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white hover:border-brand px-4 py-3 min-h-[44px] text-xs font-bold text-ink transition-colors"
-              >
-                <span>คลังสรุปการเรียน</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
             </div>
