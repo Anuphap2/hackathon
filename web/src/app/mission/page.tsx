@@ -189,28 +189,30 @@ export default function MissionPage() {
     >
       <div className="space-y-5">
         {/* Companion Character & Streak */}
-        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 shadow-xs">
+        <div className="px-1">
           <StarCharacter
-            mood={generating ? 'thinking' : 'idle'}
+            mood={generating ? 'thinking' : error ? 'encourage' : 'idle'}
             streakCount={streakCount}
-            size="sm"
+            size="md"
             speech={
-              streakCount > 0
+              error && !generating
+                ? 'ไม่เป็นไรนะ ระบบสะดุดนิดหน่อย ลองกดเริ่มอีกครั้งได้เลย'
+                : streakCount > 0
                 ? `สุดยอด! คุณเรียนต่อเนื่องมา ${streakCount} วันแล้ว วันนี้มาต่อยอดอีก 3 นาทีกัน!`
                 : 'สวัสดี! เลือกหัวข้อที่สนใจด้านล่าง แล้วมาเริ่มก้าวแรกใน 3 นาทีกันเลย'
             }
           />
-        </section>
+        </div>
 
         {/* Active VARK Mode Switcher */}
-        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-3">
+        <section className="rounded-2xl border border-line bg-white p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#18181B]">
-              <Sparkles className="w-4 h-4 text-[#F59E0B]" />
+            <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+              <Sparkles className="w-4 h-4 text-brand" />
               <span>รูปแบบการเรียนของคุณ (สลับได้ตลอด)</span>
             </div>
             {(loadingUser || switchingVark) && (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#71717A]" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-muted" />
             )}
           </div>
 
@@ -225,8 +227,8 @@ export default function MissionPage() {
                   onClick={() => handleVarkSwitch(opt.mode)}
                   className={`flex flex-col items-center justify-center rounded-xl border py-2 px-1 transition-colors cursor-pointer ${
                     active
-                      ? 'border-[#06C755] bg-[#06C755]/10 text-[#05A847]'
-                      : 'border-[#E7E1D4] bg-[#FAF8F5] text-[#52525B] hover:border-[#18181B]/30'
+                      ? 'border-brand bg-brand/10 text-brand-strong'
+                      : 'border-line bg-surface text-muted-strong hover:border-ink/30'
                   }`}
                 >
                   <Icon className="w-4 h-4 mb-1" />
@@ -243,11 +245,11 @@ export default function MissionPage() {
         {/* Preset Topic Cards */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between px-0.5">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-[#52525B] flex items-center gap-1.5">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-muted-strong flex items-center gap-1.5">
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>4 หัวข้อแนะนำพร้อมเล่นทันที</span>
             </h2>
-            <span className="text-[11px] text-[#71717A] flex items-center gap-1">
+            <span className="text-[11px] text-muted flex items-center gap-1">
               <Clock className="w-3 h-3" />
               <span>~3 นาที</span>
             </span>
@@ -267,22 +269,22 @@ export default function MissionPage() {
                   }}
                   className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
                     selected
-                      ? 'border-[#06C755] bg-white ring-2 ring-[#06C755]/20 shadow-xs'
-                      : 'border-[#E7E1D4] bg-white/80 hover:border-[#18181B]/30'
+                      ? 'border-brand bg-white ring-2 ring-brand/20 shadow-xs'
+                      : 'border-line bg-white/80 hover:border-ink/30'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="inline-flex items-center rounded-full bg-[#FAF8F5] border border-[#E7E1D4] px-2 py-0.5 text-[10px] font-semibold text-[#52525B]">
+                    <span className="inline-flex items-center rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-semibold text-muted-strong">
                       {topic.category}
                     </span>
-                    <span className="text-[11px] font-semibold text-[#05A847]">
+                    <span className="text-[11px] font-semibold text-brand-strong">
                       {topic.estimatedMin} นาที
                     </span>
                   </div>
-                  <p className="text-sm font-bold text-[#18181B] leading-snug">
+                  <p className="text-sm font-bold text-ink leading-snug">
                     {topic.title}
                   </p>
-                  <p className="text-xs text-[#52525B] mt-1 leading-relaxed">
+                  <p className="text-xs text-muted-strong mt-1 leading-relaxed">
                     {topic.subtitle}
                   </p>
                 </button>
@@ -292,10 +294,10 @@ export default function MissionPage() {
         </section>
 
         {/* Custom Topic Input */}
-        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-2">
+        <section className="rounded-2xl border border-line bg-white p-4 space-y-2">
           <label
             htmlFor="custom-topic"
-            className="block text-xs font-bold text-[#18181B]"
+            className="block text-xs font-bold text-ink"
           >
             หรือพิมพ์หัวข้อที่อยากเริ่มเรียนเอง
           </label>
@@ -305,25 +307,25 @@ export default function MissionPage() {
             value={customTopic}
             onChange={(e) => setCustomTopic(e.target.value)}
             placeholder="เช่น การเขียนอีเมลภาษาอังกฤษ, SQL JOIN พื้นฐาน..."
-            className="w-full rounded-xl border border-[#E7E1D4] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#18181B] placeholder:text-[#71717A] focus:outline-none focus:border-[#06C755]"
+            className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs text-ink placeholder:text-muted focus:outline-none focus:border-brand"
           />
         </section>
 
         {/* Optional Template Override (Collapsed by default) */}
-        <section className="rounded-2xl border border-[#E7E1D4] bg-white overflow-hidden">
+        <section className="rounded-2xl border border-line bg-white overflow-hidden">
           <button
             type="button"
             onClick={() => setShowTemplatePicker((prev) => !prev)}
             aria-expanded={showTemplatePicker}
-            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-ink hover:bg-surface transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
-              <Sliders className="w-3.5 h-3.5 text-[#52525B]" />
+              <Sliders className="w-3.5 h-3.5 text-muted-strong" />
               <span>ปรับรูปแบบบทเรียนเอง (ไม่บังคับ)</span>
             </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#71717A]">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted">
               {templateChoice !== 'auto' && (
-                <span className="text-[#05A847] font-semibold">
+                <span className="text-brand-strong font-semibold">
                   {TEMPLATE_OPTIONS.find((t) => t.value === templateChoice)?.label}
                 </span>
               )}
@@ -335,7 +337,7 @@ export default function MissionPage() {
             </span>
           </button>
           {showTemplatePicker && (
-            <div className="px-4 pb-4 pt-1 border-t border-[#E7E1D4]/70">
+            <div className="px-4 pb-4 pt-1 border-t border-line/70">
               <div className="grid grid-cols-2 gap-2 pt-2">
                 {TEMPLATE_OPTIONS.map((tpl) => {
                   const active = templateChoice === tpl.value;
@@ -346,14 +348,14 @@ export default function MissionPage() {
                       onClick={() => setTemplateChoice(tpl.value)}
                       className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
                         active
-                          ? 'border-[#18181B] bg-[#18181B] text-white'
-                          : 'border-[#E7E1D4] bg-[#FAF8F5] text-[#18181B] hover:border-[#18181B]/30'
+                          ? 'border-brand bg-brand text-white'
+                          : 'border-line bg-surface text-ink hover:border-ink/30'
                       }`}
                     >
                       <p className="text-xs font-bold">{tpl.label}</p>
                       <p
                         className={`text-[10px] mt-0.5 ${
-                          active ? 'text-zinc-300' : 'text-[#71717A]'
+                          active ? 'text-zinc-300' : 'text-muted'
                         }`}
                       >
                         {tpl.desc}
@@ -367,45 +369,45 @@ export default function MissionPage() {
         </section>
 
         {error && (
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 flex items-start gap-2.5 text-xs text-amber-900">
-            <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
+          <div className="rounded-2xl border border-accent-line bg-accent-tint p-3.5 flex items-start gap-2.5 text-xs text-ink">
+            <AlertTriangle className="w-4 h-4 text-brand shrink-0 mt-0.5" />
             <p className="leading-relaxed">{error}</p>
           </div>
         )}
 
         {recentMission && (
-          <section className="rounded-2xl border border-[#D8E8DD] bg-white p-3.5 space-y-2">
+          <section className="rounded-2xl border border-brand-line bg-white p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#06C755]/12 px-2.5 py-0.5 text-[10px] font-bold text-[#05A847]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/12 px-2.5 py-0.5 text-[10px] font-bold text-brand-strong">
                 <SearchCheck className="w-3 h-3" />
                 <span>บทเรียนล่าสุด</span>
               </span>
               <button
                 type="button"
                 onClick={() => router.push(recentMission.route)}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#05A847] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-strong hover:underline cursor-pointer"
               >
                 <span>เล่นภารกิจล่าสุดต่อ</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
             </div>
-            <p className="text-xs font-bold text-[#18181B] truncate">
+            <p className="text-xs font-bold text-ink truncate">
               {recentMission.tags['[[TOPIC_TITLE]]']}
             </p>
           </section>
         )}
 
-        <div className="rounded-2xl border border-[#E7E1D4] bg-[#FAF8F5] px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-[#52525B] leading-relaxed">
-          <SearchCheck className="w-4 h-4 text-[#06C755] shrink-0 mt-0.5" />
+        <div className="rounded-2xl border border-line bg-surface px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-muted-strong leading-relaxed">
+          <SearchCheck className="w-4 h-4 text-brand shrink-0 mt-0.5" />
           <span>
-            <strong className="text-[#18181B]">เนื้อหาจากแหล่งความรู้ที่เชื่อถือได้:</strong>{' '}
+            <strong className="text-ink">เนื้อหาจากแหล่งความรู้ที่เชื่อถือได้:</strong>{' '}
             น้องดาวจะค้นหาข้อมูลน่าเชื่อถือมาสรุปเป็นบทเรียน 3 นาที พร้อมลิงก์ให้คุณกดอ่านต่อได้ทุกบทเรียน
           </span>
         </div>
 
         {generating ? (
-          <div className="rounded-2xl border border-[#06C755]/35 bg-white p-4 shadow-xs space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#05A847]">
+          <div className="rounded-2xl border border-brand/35 bg-white p-4 shadow-xs space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-brand-strong">
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               <span>น้องดาวกำลังจัดบทเรียน 3 นาทีให้คุณ...</span>
             </div>
@@ -418,18 +420,18 @@ export default function MissionPage() {
                     key={stepText}
                     className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs transition-colors ${
                       active
-                        ? 'bg-[#06C755]/10 text-[#18181B] font-semibold'
+                        ? 'bg-brand/10 text-ink font-semibold'
                         : done
-                          ? 'bg-[#FAF8F5] text-[#05A847]'
-                          : 'bg-[#FAF8F5]/60 text-[#A1A1AA]'
+                          ? 'bg-surface text-brand-strong'
+                          : 'bg-surface/60 text-subtle'
                     }`}
                   >
                     {done ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#06C755] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
                     ) : active ? (
-                      <Loader2 className="w-4 h-4 text-[#06C755] animate-spin shrink-0" />
+                      <Loader2 className="w-4 h-4 text-brand animate-spin shrink-0" />
                     ) : (
-                      <ShieldCheck className="w-4 h-4 text-[#D4D4D8] shrink-0" />
+                      <ShieldCheck className="w-4 h-4 text-subtle-line shrink-0" />
                     )}
                     <span>{stepText}</span>
                   </div>
@@ -443,7 +445,7 @@ export default function MissionPage() {
               type="button"
               disabled={generating}
               onClick={() => handleGenerate()}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] hover:bg-[#05A847] disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer min-h-[44px]"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-brand hover:bg-brand-strong disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer min-h-[44px]"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>เริ่มภารกิจ 3 นาทีเลย</span>
@@ -454,9 +456,9 @@ export default function MissionPage() {
                   ? `/roadmap?topicTitle=${encodeURIComponent(customTopic.trim())}`
                   : `/roadmap?topicId=${encodeURIComponent(selectedTopicId)}`
               }
-              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E7E1D4] bg-white hover:border-[#06C755] text-[#18181B] font-bold text-xs px-4 py-3 transition-colors min-h-[44px]"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-line bg-white hover:border-brand text-ink font-bold text-xs px-4 py-3 transition-colors min-h-[44px]"
             >
-              <Compass className="w-4 h-4 text-[#06C755]" />
+              <Compass className="w-4 h-4 text-brand" />
               <span>ดูแผนการเรียนทีละขั้น</span>
             </Link>
           </div>

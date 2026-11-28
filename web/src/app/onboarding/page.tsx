@@ -176,33 +176,33 @@ export default function OnboardingPage() {
         varkMode={createdProfile.varkMode}
         showBottomNav={false}
       >
-        <div className="rounded-3xl border border-[#D8E8DD] bg-white p-6 shadow-xs space-y-5">
+        <div className="rounded-3xl border border-brand-line bg-white p-6 shadow-xs space-y-5">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-brand/15 text-brand flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-[#18181B]">
+              <h1 className="text-lg font-bold text-ink">
                 พร้อมเริ่มภารกิจแรกแล้ว, {createdProfile.displayName}!
               </h1>
-              <p className="text-xs text-[#52525B]">
+              <p className="text-xs text-muted-strong">
                 บันทึกการตั้งค่าความเป็นส่วนตัวของคุณเรียบร้อยแล้ว
               </p>
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#FAF8F5] border border-[#E7E1D4] p-4 space-y-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#92400E]">
-              <MetaIcon className="w-4 h-4 text-[#F59E0B]" />
+          <div className="rounded-2xl bg-surface border border-line p-4 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-accent-ink">
+              <MetaIcon className="w-4 h-4 text-brand" />
               <span>สไตล์ที่เหมาะกับคุณ: {VARK_META[createdProfile.varkMode].title}</span>
             </div>
-            <p className="text-xs text-[#52525B] leading-relaxed">
+            <p className="text-xs text-muted-strong leading-relaxed">
               {VARK_META[createdProfile.varkMode].desc} — คุณเปลี่ยนสไตล์การเรียนได้ตลอดเวลาที่หน้าภารกิจหรือในเมนู LINE
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#E7E1D4] p-4 space-y-1.5 text-xs text-[#52525B]">
-            <p className="font-semibold text-[#18181B]">สรุปการตั้งค่าความเป็นส่วนตัว:</p>
+          <div className="rounded-2xl border border-line p-4 space-y-1.5 text-xs text-muted-strong">
+            <p className="font-semibold text-ink">สรุปการตั้งค่าความเป็นส่วนตัว:</p>
             <p>• ระบบหลัก & คลังสรุปการเรียน (เก็บสูงสุด 90 วัน): เปิดใช้งาน</p>
             <p>
               • ช่วยจัดบทเรียน 3 นาทีตามหัวข้อที่คุณพิมพ์:{' '}
@@ -217,7 +217,7 @@ export default function OnboardingPage() {
           <button
             type="button"
             onClick={() => router.push('/mission')}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] hover:bg-[#05A847] text-white font-bold text-sm px-4 py-3.5 transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-brand hover:bg-brand-strong text-white font-bold text-sm px-4 py-3.5 transition-colors cursor-pointer"
           >
             <span>ไปเลือกภารกิจ 3 นาทีแรก</span>
             <ArrowRight className="w-4 h-4" />
@@ -236,10 +236,10 @@ export default function OnboardingPage() {
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Display Name */}
-        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-2.5">
+        <section className="rounded-2xl border border-line bg-white p-4 space-y-2.5">
           <label
             htmlFor="display-name"
-            className="block text-xs font-bold text-[#18181B]"
+            className="block text-xs font-bold text-ink"
           >
             ชื่อเล่นให้เพื่อนคู่เรียนเรียกคุณ
           </label>
@@ -250,87 +250,87 @@ export default function OnboardingPage() {
             onChange={(e) => setDisplayName(e.target.value)}
             maxLength={40}
             placeholder="เช่น ต้นกล้า, มินท์"
-            className="w-full rounded-xl border border-[#E7E1D4] bg-[#FAF8F5] px-3.5 py-2.5 text-sm text-[#18181B] focus:outline-none focus:border-[#06C755]"
+            className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-brand"
           />
         </section>
 
         {/* PDPA Article 19 Separate Consents */}
-        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-3">
+        <section className="rounded-2xl border border-line bg-white p-4 space-y-3">
           <div className="flex items-start gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#06C755] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-brand-tint text-brand flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[#18181B]">
+              <h2 className="text-sm font-bold text-ink">
                 ความเป็นส่วนตัวและความปลอดภัยของข้อมูล
               </h2>
-              <p className="text-xs text-[#52525B] mt-0.5 leading-relaxed">
+              <p className="text-xs text-muted-strong mt-0.5 leading-relaxed">
                 คุณเลือกอนุญาตแต่ละข้อได้อย่างอิสระ
               </p>
             </div>
           </div>
 
           <div className="space-y-2.5 pt-1">
-            <label className="flex items-start gap-3 rounded-xl border border-[#E7E1D4] bg-[#FAF8F5] p-3 cursor-pointer">
+            <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={consentCore}
                 onChange={(e) => setConsentCore(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#06C755] rounded cursor-pointer"
+                className="mt-0.5 h-4 w-4 accent-brand rounded cursor-pointer"
               />
               <div className="text-xs leading-relaxed">
-                <span className="font-bold text-[#18181B]">
+                <span className="font-bold text-ink">
                   1. บันทึกสไตล์และคลังสรุปการเรียน (จำเป็น)
                 </span>
-                <p className="text-[#52525B] mt-0.5">
+                <p className="text-muted-strong mt-0.5">
                   เก็บข้อมูลแบบไม่ระบุตัวตนจริง และซ่อนเบอร์โทร/อีเมลให้อัตโนมัติเพื่อความปลอดภัย
                 </p>
               </div>
             </label>
 
-            <label className="flex items-start gap-3 rounded-xl border border-[#E7E1D4] bg-white p-3 cursor-pointer">
+            <label className="flex items-start gap-3 rounded-xl border border-line bg-white p-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={consentAi}
                 onChange={(e) => setConsentAi(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#06C755] rounded cursor-pointer"
+                className="mt-0.5 h-4 w-4 accent-brand rounded cursor-pointer"
               />
               <div className="text-xs leading-relaxed">
-                <span className="font-bold text-[#18181B]">
+                <span className="font-bold text-ink">
                   2. ช่วยจัดบทเรียน 3 นาทีตามหัวข้อที่คุณพิมพ์ (เลือกได้)
                 </span>
-                <p className="text-[#52525B] mt-0.5">
+                <p className="text-muted-strong mt-0.5">
                   ส่งเฉพาะชื่อหัวข้อที่คุณอยากเรียนเพื่อจัดทำบทเรียนให้ โดยไม่นำข้อมูลไปฝึก AI
                 </p>
               </div>
             </label>
 
-            <label className="flex items-start gap-3 rounded-xl border border-[#E7E1D4] bg-white p-3 cursor-pointer">
+            <label className="flex items-start gap-3 rounded-xl border border-line bg-white p-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={consentAnalytics}
                 onChange={(e) => setConsentAnalytics(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#06C755] rounded cursor-pointer"
+                className="mt-0.5 h-4 w-4 accent-brand rounded cursor-pointer"
               />
               <div className="text-xs leading-relaxed">
-                <span className="font-bold text-[#18181B]">
+                <span className="font-bold text-ink">
                   3. สถิติภาพรวมแบบไม่ระบุตัวตน (เลือกได้)
                 </span>
-                <p className="text-[#52525B] mt-0.5">
+                <p className="text-muted-strong mt-0.5">
                   ช่วยดูว่าบทเรียนไหนเรียนจบง่าย เพื่อนำไปพัฒนาเนื้อหาให้ดีขึ้น
                 </p>
               </div>
             </label>
           </div>
 
-          <div className="rounded-xl bg-[#FEF3C7]/60 border border-[#F59E0B]/30 p-3 space-y-2 text-[11px] text-[#78350F] leading-relaxed">
+          <div className="rounded-xl bg-accent-tint/60 border border-accent-line p-3 space-y-2 text-[11px] text-accent-ink-strong leading-relaxed">
             <div className="flex items-start gap-2">
-              <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#D97706]" />
+              <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-accent-icon" />
               <span>
                 เก็บข้อมูลแบบไม่ระบุตัวตนจริง สูงสุด 90 วัน ไม่นำข้อมูลไปฝึก AI และคุณลบข้อมูลทั้งหมดได้ทุกเมื่อ
               </span>
             </div>
-            <details className="pl-5 text-[11px] text-[#78350F]/90">
+            <details className="pl-5 text-[11px] text-accent-ink-strong/90">
               <summary className="cursor-pointer font-semibold select-none">
                 รายละเอียดเพิ่มเติมด้านความปลอดภัย (PDPA)
               </summary>
@@ -344,18 +344,18 @@ export default function OnboardingPage() {
         </section>
 
         {/* 3-Question VARK Quiz */}
-        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-4">
+        <section className="rounded-2xl border border-line bg-white p-4 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-[#18181B]">
+              <h2 className="text-sm font-bold text-ink">
                 เลือกสไตล์การเรียนที่ชอบ (3 ข้อ · 15 วินาที)
               </h2>
-              <p className="text-[11px] text-[#52525B] mt-0.5">
+              <p className="text-[11px] text-muted-strong mt-0.5">
                 เปลี่ยนสไตล์ได้ตลอดเวลา ไม่ต้องกังวล
               </p>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/15 px-2.5 py-1 text-[11px] font-bold text-[#92400E] shrink-0">
-              <PreviewIcon className="w-3.5 h-3.5 text-[#F59E0B]" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-ink shrink-0">
+              <PreviewIcon className="w-3.5 h-3.5 text-brand" />
               <span>{VARK_META[previewMode].title}</span>
             </span>
           </div>
@@ -363,7 +363,7 @@ export default function OnboardingPage() {
           <div className="space-y-4">
             {VARK_QUESTIONS.map((q) => (
               <div key={q.id} className="space-y-2">
-                <p className="text-xs font-bold text-[#18181B]">{q.prompt}</p>
+                <p className="text-xs font-bold text-ink">{q.prompt}</p>
                 <div className="grid grid-cols-1 gap-1.5">
                   {q.options.map((opt) => {
                     const selected = answers[q.id] === opt.mode;
@@ -376,16 +376,16 @@ export default function OnboardingPage() {
                         }
                         className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs transition-colors cursor-pointer ${
                           selected
-                            ? 'border-[#06C755] bg-[#06C755]/10 text-[#18181B] font-semibold'
-                            : 'border-[#E7E1D4] bg-[#FAF8F5] text-[#52525B] hover:border-[#18181B]/30'
+                            ? 'border-brand bg-brand/10 text-ink font-semibold'
+                            : 'border-line bg-surface text-muted-strong hover:border-ink/30'
                         }`}
                       >
                         <span>{opt.label}</span>
                         <span
                           className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${
                             selected
-                              ? 'bg-[#06C755] text-white'
-                              : 'bg-white text-[#71717A] border border-[#E7E1D4]'
+                              ? 'bg-brand text-white'
+                              : 'bg-white text-muted border border-line'
                           }`}
                         >
                           {opt.hint}
@@ -408,7 +408,7 @@ export default function OnboardingPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] hover:bg-[#05A847] disabled:opacity-50 text-white font-bold text-sm px-4 py-3.5 transition-colors shadow-xs cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-brand hover:bg-brand-strong disabled:opacity-50 text-white font-bold text-sm px-4 py-3.5 transition-colors shadow-xs cursor-pointer"
         >
           <Sparkles className="w-4 h-4" />
           <span>

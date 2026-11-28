@@ -374,7 +374,7 @@ export async function handleLineWebhook(params: {
     });
     eventBundles.push(
       makeBotFlexMessage(
-        'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)',
+        'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep',
         buildPdpaFlexMessage(params.env, params.requestUrl)
       )
     );
@@ -392,7 +392,7 @@ export async function handleLineWebhook(params: {
     });
     eventBundles.push(
       makeBotFlexMessage(
-        '1st-ep (SparkStep) · บทเรียนสั้น 3 นาที ในรูปแบบที่เข้าใจง่ายสำหรับคุณ',
+        '1st-ep · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ในรูปแบบที่เข้าใจง่ายสำหรับคุณ',
         buildWelcomeIntroFlexMessage(params.env, params.requestUrl),
         skipQuizQuickReplies()
       )

@@ -367,7 +367,7 @@ export function buildWelcomeIntroFlexMessage(
   const imageUrl = getPublicAssetUrl('/images/learning-guide.png?v=5', env, requestUrl);
   return {
     type: 'flex',
-    altText: '1st-ep (SparkStep) · บทเรียนสั้น 3 นาที ในรูปแบบที่เข้าใจง่ายสำหรับคุณ',
+    altText: '1st-ep · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ในรูปแบบที่เข้าใจง่ายสำหรับคุณ',
     contents: {
       type: 'bubble',
       size: 'giga',
@@ -407,7 +407,7 @@ export function buildPdpaFlexMessage(
   const imageUrl = getPublicAssetUrl('/images/pdpa-consent.png?v=5', env, requestUrl);
   return {
     type: 'flex',
-    altText: 'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)',
+    altText: 'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep',
     contents: {
       type: 'bubble',
       size: 'giga',

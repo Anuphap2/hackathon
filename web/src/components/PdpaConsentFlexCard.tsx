@@ -16,7 +16,7 @@ export function PdpaConsentFlexCard({
     <div className="w-full rounded-[22px] overflow-hidden shadow-md bg-white border border-[#E5E7F5]">
       <img
         src="/images/pdpa-consent.png"
-        alt="ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)"
+        alt="ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep"
         className="w-full h-auto block select-none"
       />
       <div className="px-3.5 pb-3.5 pt-2.5 bg-white space-y-2 border-t border-[#F0EFFB]">

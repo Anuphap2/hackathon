@@ -402,7 +402,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     const topicTitle =
       typeof body.topicTitle === 'string' && body.topicTitle.trim()
         ? body.topicTitle.trim()
-        : 'SparkStep Micro-Mission';
+        : '1st-ep Micro-Mission';
     const missionId =
       typeof body.missionId === 'string' && body.missionId.trim()
         ? body.missionId.trim()

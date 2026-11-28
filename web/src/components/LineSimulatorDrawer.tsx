@@ -301,7 +301,7 @@ function renderFlexPreview(
   const altText =
     typeof flex.altText === 'string'
       ? flex.altText
-      : 'Verified Micro-Artifact';
+      : 'บันทึกการเรียนรู้';
 
   if (altText.includes('ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA)')) {
     return (
@@ -318,7 +318,7 @@ function renderFlexPreview(
     );
   }
 
-  if (altText.includes('1st-ep (SparkStep)')) {
+  if (altText.includes('เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที')) {
     return (
       <div className="mt-1.5">
         <WelcomeIntroFlexCard
@@ -385,11 +385,11 @@ export function LineSimulatorDrawer({
           id: 'welcome_bot',
           sender: 'bot',
           type: 'text',
-          text: 'สวัสดี! นี่คือเพื่อนคู่เรียน 1st-ep (SparkStep) บน LINE OA Simulator\nระบบใช้ Reply-Only 100% (Push = 0 = ฿0) กด Rich Menu ด้านล่างเพื่อลองสลับ VARK หรือจัดการข้อมูล PDPA ได้ทันที',
+          text: 'สวัสดี! นี่คือเพื่อนคู่เรียน 1st-ep บน LINE OA Simulator\nระบบใช้ Reply-Only 100% (Push = 0 = ฿0) กด Rich Menu ด้านล่างเพื่อลองสลับ VARK หรือจัดการข้อมูล PDPA ได้ทันที',
           timestamp: now,
         };
         const pdpaAlt =
-          'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)';
+          'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep';
         const pdpaFlex: SimulatorChatMessage = {
           id: 'welcome_pdpa_flex',
           sender: 'bot',
@@ -542,7 +542,7 @@ export function LineSimulatorDrawer({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <p className="text-sm font-bold truncate">SparkStep OA</p>
+                <p className="text-sm font-bold truncate">1st-ep OA</p>
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#06C755]/20 border border-[#06C755]/50 px-2 py-0.5 text-[10px] font-semibold text-[#5DF294]">
                   <CheckCircle2 className="w-2.5 h-2.5" />
                   {isMock ? 'Mock Mode' : 'Live LIFF'}
@@ -596,7 +596,7 @@ export function LineSimulatorDrawer({
               'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA)'
             );
             const isWelcomeIntro =
-              !isPdpaConsent && flexAlt.includes('1st-ep (SparkStep)');
+              !isPdpaConsent && flexAlt.includes('เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที');
 
             if (isPdpaConsent) {
               return (
@@ -771,7 +771,7 @@ export function LineSimulatorDrawer({
             type="text"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
-            placeholder="พิมพ์คุยกับ SparkStep (Reply-Only)..."
+            placeholder="พิมพ์คุยกับ 1st-ep (Reply-Only)..."
             className="flex-1 rounded-full bg-[#F4F6F8] px-3.5 py-2 text-xs text-[#18181B] placeholder:text-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#06C755]/40"
           />
           <button
