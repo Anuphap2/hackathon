@@ -26,10 +26,13 @@ import {
   type UserProfile,
 } from '@/lib/api';
 import {
+  getStoredUserHash,
   initLiff,
   loadActiveMission,
   saveActiveMission,
 } from '@/lib/liff-client';
+
+const ROADMAP_TOPIC_KEY = 'sparkstep_roadmap_topic';
 
 interface MapPoint {
   x: number;
@@ -108,38 +111,110 @@ function RoadmapPageContent() {
 
   const loadRoadmapData = useCallback(async () => {
     const active = loadActiveMission();
-    const topicIdParam =
-      searchParams.get('topicId') || active?.topicId || 'personal-finance-503020';
-    const topicTitleParam = searchParams.get('topicTitle') || undefined;
+    let storedTopic: { topicId?: string; topicTitle?: string } | null = null;
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem(ROADMAP_TOPIC_KEY);
+        if (raw) storedTopic = JSON.parse(raw) as { topicId?: string; topicTitle?: string };
+      } catch {
+        storedTopic = null;
+      }
+    }
+
+    const queryTopicId = searchParams.get('topicId') || undefined;
+    const queryTopicTitle = searchParams.get('topicTitle') || undefined;
+
+    let topicIdParam = queryTopicId;
+    let topicTitleParam = queryTopicTitle;
+
+    if (!topicIdParam && !topicTitleParam) {
+      if (active?.topicId && !active.topicId.startsWith('custom-')) {
+        topicIdParam = active.topicId;
+      } else if (storedTopic?.topicId && !storedTopic.topicId.startsWith('custom-')) {
+        topicIdParam = storedTopic.topicId;
+      } else if (storedTopic?.topicTitle) {
+        topicTitleParam = storedTopic.topicTitle;
+      } else if (active?.tags?.['[[TOPIC_TITLE]]']) {
+        const rawTitle = active.tags['[[TOPIC_TITLE]]'];
+        topicTitleParam = rawTitle.includes(' — ')
+          ? rawTitle.split(' — ').slice(1).join(' — ').trim()
+          : rawTitle;
+      } else {
+        topicIdParam = 'personal-finance-503020';
+      }
+    }
 
     setLoading(true);
     setLoadError(null);
     try {
-      const liffRes = await initLiff();
-      const hash = liffRes.userHash || '';
+      const liffRes = await initLiff().catch(() => ({
+        userHash: '',
+        displayName: '',
+        isMock: true,
+        redirecting: false,
+      }));
+
+      // Keep loading screen while browser redirects to LINE Login
+      if ('redirecting' in liffRes && liffRes.redirecting) {
+        return;
+      }
+
+      const demoFallbackHash = getStoredUserHash();
+      const safeDemoHash = demoFallbackHash.startsWith('u_demo_')
+        ? demoFallbackHash
+        : 'u_demo_guest';
+      const hash = liffRes.userHash || safeDemoHash;
       setUserHash(hash);
 
-      const [profileRes, roadmapRes] = await Promise.all([
-        hash ? getUser(hash).catch(() => null) : Promise.resolve(null),
-        fetchRoadmap({
+      let profileRes: UserProfile | null = null;
+      let roadmapRes;
+
+      try {
+        const [prof, rm] = await Promise.all([
+          getUser(hash).catch(() => null),
+          fetchRoadmap({
+            topicId: topicTitleParam ? undefined : topicIdParam,
+            topicTitle: topicTitleParam,
+            userHash: hash,
+          }),
+        ]);
+        profileRes = prof;
+        roadmapRes = rm;
+      } catch {
+        // Fallback cleanly to demo userHash if LIFF token is unavailable/expired in external browser
+        setUserHash(safeDemoHash);
+        roadmapRes = await fetchRoadmap({
           topicId: topicTitleParam ? undefined : topicIdParam,
           topicTitle: topicTitleParam,
-          userHash: hash || undefined,
-        }),
-      ]);
+          userHash: safeDemoHash,
+        });
+      }
 
       if (profileRes) {
         setUser(profileRes);
       }
       setRoadmap(roadmapRes.roadmap);
       setStreakCount(roadmapRes.streakCount ?? profileRes?.streakCount ?? 0);
+      if (typeof window !== 'undefined' && roadmapRes.roadmap) {
+        try {
+          window.localStorage.setItem(
+            ROADMAP_TOPIC_KEY,
+            JSON.stringify({
+              topicId: roadmapRes.roadmap.topicId,
+              topicTitle: roadmapRes.roadmap.topicTitle,
+            })
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      setLoading(false);
     } catch (err) {
       setLoadError(
         err instanceof Error
           ? err.message
           : 'ไม่สามารถโหลดแผนการเรียนรู้ได้ กรุณาลองใหม่อีกครั้ง'
       );
-    } finally {
       setLoading(false);
     }
   }, [searchParams]);
