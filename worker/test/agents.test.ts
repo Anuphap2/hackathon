@@ -1477,3 +1477,98 @@ test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/st
   assert.ok(calls[0]?.body.includes('"loadingSeconds":20'));
   assert.equal(calls[1]?.url, 'https://api.line.me/v2/bot/message/reply');
 });
+
+test('Flex Cards: all non-image cards share one unified pattern while image cards stay untouched', async () => {
+  const {
+    FLEX_CARD_THEME,
+    buildMissionFlexMessage,
+    buildPdpaFlexMessage,
+    buildPdpaMenuFlexMessage,
+    buildPortfolioCarouselFlexMessage,
+    buildTopicCarouselFlexMessage,
+    buildVarkMenuFlexMessage,
+    buildVarkQuizCarouselFlexMessage,
+    buildWelcomeIntroFlexMessage
+  } = await import('../src/flexMessages.js');
+  const { buildVerifiedArtifactFlex } = await import('../src/agents/proofAuditor.js');
+
+  // 1. Image cards stay untouched (hero image + size: giga)
+  for (const imgFlex of [buildWelcomeIntroFlexMessage(), buildPdpaFlexMessage()]) {
+    const bubble = imgFlex.contents as {
+      type?: string;
+      size?: string;
+      hero?: { type?: string; url?: string };
+      header?: unknown;
+    };
+    assert.equal(bubble.type, 'bubble');
+    assert.equal(bubble.size, 'giga');
+    assert.equal(bubble.hero?.type, 'image');
+    assert.equal(bubble.header, undefined);
+  }
+
+  // 2. All non-image Flex cards follow the single StandardFlexBubble anatomy
+  const route = routeCurriculum({ topicId: 'ai-prompting', varkMode: 'V' });
+  const mission = await fillMissionTags(route, { env: {}, forceFallback: true });
+  const proofArtifact = auditProofSubmission({
+    userHash: 'u_pattern_check',
+    missionId: mission.missionId,
+    topicTitle: 'AI Prompting 101',
+    templateType: 'visual',
+    varkMode: 'V',
+    summaryText: 'ระบุ Role + Task + Format ชัดเจนตั้งแต่รอบแรก'
+  });
+
+  const quizCarousel = buildVarkQuizCarouselFlexMessage().contents as { contents: Record<string, unknown>[] };
+  const topicCarousel = buildTopicCarouselFlexMessage('V').contents as { contents: Record<string, unknown>[] };
+  const portfolioCarousel = buildPortfolioCarouselFlexMessage([proofArtifact], {
+    LIFF_ID: '2009999999-sparkstep'
+  }).contents as { contents: Record<string, unknown>[] };
+
+  const nonImageBubbles: Array<{ name: string; bubble: Record<string, unknown> }> = [
+    { name: 'vark_quiz', bubble: quizCarousel.contents[0] },
+    { name: 'topic_picker', bubble: topicCarousel.contents[0] },
+    { name: 'mission', bubble: buildMissionFlexMessage(mission, { LIFF_ID: '2009999999-sparkstep' }).contents as Record<string, unknown> },
+    { name: 'portfolio_summary', bubble: portfolioCarousel.contents[portfolioCarousel.contents.length - 1] },
+    { name: 'vark_menu', bubble: buildVarkMenuFlexMessage('V').contents as Record<string, unknown> },
+    { name: 'pdpa_menu', bubble: buildPdpaMenuFlexMessage({ LIFF_ID: '2009999999-sparkstep' }).contents as Record<string, unknown> },
+    {
+      name: 'verified_artifact',
+      bubble: buildVerifiedArtifactFlex({
+        topicTitle: 'AI Prompting 101',
+        templateType: 'visual',
+        varkMode: 'V',
+        sanitizedSummary: 'ระบุ Role + Task + Format',
+        auditorFeedback: 'ชัดเจนมาก',
+        createdAt: '2026-11-29T00:00:00.000Z'
+      }).contents as Record<string, unknown>
+    }
+  ];
+
+  for (const { name, bubble } of nonImageBubbles) {
+    assert.equal(bubble.type, 'bubble', `${name}: type`);
+    assert.equal(bubble.size, 'kilo', `${name}: size`);
+    assert.equal(bubble.hero, undefined, `${name}: should not have hero image`);
+
+    const header = bubble.header as {
+      backgroundColor?: string;
+      paddingAll?: string;
+      contents?: Array<{ color?: string; size?: string; weight?: string }>;
+    };
+    assert.equal(header.backgroundColor, FLEX_CARD_THEME.primary, `${name}: header bg`);
+    assert.equal(header.paddingAll, '14px', `${name}: header padding`);
+    assert.equal(header.contents?.[0]?.color, FLEX_CARD_THEME.accent, `${name}: eyebrow color`);
+    assert.equal(header.contents?.[0]?.size, 'xs', `${name}: eyebrow size`);
+    assert.equal(header.contents?.[1]?.color, FLEX_CARD_THEME.headerText, `${name}: title color`);
+    assert.equal(header.contents?.[1]?.size, 'md', `${name}: title size`);
+
+    const body = bubble.body as { backgroundColor?: string; paddingAll?: string; spacing?: string };
+    assert.equal(body.backgroundColor, FLEX_CARD_THEME.surface, `${name}: body bg`);
+    assert.equal(body.paddingAll, '14px', `${name}: body padding`);
+    assert.equal(body.spacing, 'sm', `${name}: body spacing`);
+
+    const footer = bubble.footer as { backgroundColor?: string; paddingAll?: string; paddingTop?: string };
+    assert.equal(footer.backgroundColor, FLEX_CARD_THEME.surface, `${name}: footer bg`);
+    assert.equal(footer.paddingAll, '12px', `${name}: footer padding`);
+    assert.equal(footer.paddingTop, '4px', `${name}: footer paddingTop`);
+  }
+});
