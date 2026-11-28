@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Star Character — Duolingo-Style Vector Animation</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Nunito & Prompt for playful Duolingo-like UI & crisp Thai -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --brand-blue: #3A00F8;
+            --brand-yellow: #FFF839;
+            --brand-white: #F9F9F9;
+            --ink-dark: #18181B;
+        }
+
+        body {
+            font-family: 'Prompt', 'Nunito', sans-serif;
+            background-color: #F4F5FB;
+            color: var(--ink-dark);
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Duolingo-style 3D chunky tactile buttons */
+        .duo-btn {
+            transition: transform 0.1s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.1s ease, background-color 0.15s ease;
+            border: 2px solid #E2E5F1;
+            box-shadow: 0 4px 0 #D4D8EB;
+        }
+        .duo-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 0 #D4D8EB;
+        }
+        .duo-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #D4D8EB;
+        }
+        .duo-btn.active {
+            background-color: var(--brand-blue);
+            color: var(--brand-white);
+            border-color: #2800B5;
+            box-shadow: 0 4px 0 #220099;
+        }
+        .duo-btn.active:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #220099;
+        }
+
+        .duo-btn-yellow {
+            background-color: var(--brand-yellow);
+            color: var(--ink-dark);
+            border: 2px solid #E6DD00;
+            box-shadow: 0 4px 0 #D1C800;
+        }
+        .duo-btn-yellow:hover {
+            filter: brightness(1.03);
+            transform: translateY(-1px);
+            box-shadow: 0 5px 0 #D1C800;
+        }
+        .duo-btn-yellow:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #D1C800;
+        }
+
+        /* Stage Background Pattern */
+        .stage-grid {
+            background-color: #F9F9F9;
+            background-image: radial-gradient(#3A00F818 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+        }
+
+        /* =========================================================
+           SVG VECTOR RIGGING & TRANSFORM ORIGINS
+           ========================================================= */
+        #character-root {
+            transform-origin: 200px 345px;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+        #upper-body {
+            transform-origin: 200px 270px;
+        }
+        #star-head-group {
+            transform-origin: 200px 235px;
+        }
+        #left-arm {
+            transform-origin: 132px 238px;
+        }
+        #right-arm {
+            transform-origin: 268px 238px;
+        }
+        #left-foot {
+            transform-origin: 162px 320px;
+        }
+        #right-foot {
+            transform-origin: 238px 320px;
+        }
+        #ground-shadow {
+            transform-origin: 200px 350px;
+        }
+        #face-group {
+            transform-origin: 200px 188px;
+        }
+
+        /* Flat Mode (Modern Duolingo vector without heavy black outlines) */
+        svg.flat-mode .outline-stroke {
+            stroke-opacity: 0.12;
+        }
+        svg.flat-mode .glasses-frame {
+            stroke: #18181B;
+            stroke-opacity: 0.85;
+        }
+
+        /* =========================================================
+           STATE 1: IDLE (Breathing, gentle sway, alert)
+           ========================================================= */
+        .anim-idle #character-root {
+            animation: idleBreathe 2.6s ease-in-out infinite;
+        }
+        .anim-idle #star-head-group {
+            animation: idleHeadTilt 4.2s ease-in-out infinite;
+        }
+        .anim-idle #left-arm {
+            animation: idleArmLeft 2.6s ease-in-out infinite;
+        }
+        .anim-idle #right-arm {
+            animation: idleArmRight 2.6s ease-in-out infinite;
+        }
+        .anim-idle #ground-shadow {
+            animation: idleShadow 2.6s ease-in-out infinite;
+        }
+
+        @keyframes idleBreathe {
+            0%, 100% { transform: translateY(0px) scaleX(1) scaleY(1); }
+            50% { transform: translateY(-4px) scaleX(0.98) scaleY(1.025); }
+        }
+        @keyframes idleHeadTilt {
+            0%, 100% { transform: rotate(0deg); }
+            30% { transform: rotate(2.5deg); }
+            70% { transform: rotate(-2deg); }
+        }
+        @keyframes idleArmLeft {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(7deg); }
+        }
+        @keyframes idleArmRight {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-7deg); }
+        }
+        @keyframes idleShadow {
+            0%, 100% { transform: scaleX(1); opacity: 1; }
+            50% { transform: scaleX(0.93); opacity: 0.75; }
+        }
+
+        /* =========================================================
+           STATE 2: CELEBRATE / HAPPY (Duolingo Streak Jump!)
+           ========================================================= */
+        .anim-celebrate #character-root {
+            animation: celebrateJump 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
+        }
+        .anim-celebrate #left-arm {
+            animation: celebrateArmLeft 0.45s ease-in-out infinite alternate;
+        }
+        .anim-celebrate #right-arm {
+            animation: celebrateArmRight 0.45s ease-in-out infinite alternate;
+        }
+        .anim-celebrate #star-head-group {
+            animation: celebrateHead 0.9s ease-in-out infinite;
+        }
+        .anim-celebrate #ground-shadow {
+            animation: celebrateShadow 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
+        }
+
+        @keyframes celebrateJump {
+            0%   { transform: translateY(0) scaleX(1.12) scaleY(0.88); }
+            20%  { transform: translateY(-10px) scaleX(0.92) scaleY(1.1); }
+            48%  { transform: translateY(-44px) scaleX(0.96) scaleY(1.05); }
+            75%  { transform: translateY(0px) scaleX(1.14) scaleY(0.86); }
+            90%  { transform: translateY(-4px) scaleX(0.98) scaleY(1.02); }
+            100% { transform: translateY(0) scaleX(1.12) scaleY(0.88); }
+        }
+        @keyframes celebrateArmLeft {
+            0%   { transform: rotate(105deg); }
+            100% { transform: rotate(142deg); }
+        }
+        @keyframes celebrateArmRight {
+            0%   { transform: rotate(-105deg); }
+            100% { transform: rotate(-142deg); }
+        }
+        @keyframes celebrateHead {
+            0%, 100% { transform: rotate(-4deg); }
+            50% { transform: rotate(4deg); }
+        }
+        @keyframes celebrateShadow {
+            0%, 100% { transform: scaleX(1.08); opacity: 1; }
+            48% { transform: scaleX(0.62); opacity: 0.4; }
+            75% { transform: scaleX(1.12); opacity: 1; }
+        }
+
+        /* =========================================================
+           STATE 4: THINKING (Curious tilt, hand up, looking up)
+           ========================================================= */
+        .anim-thinking #character-root {
+            animation: thinkSway 3s ease-in-out infinite;
+        }
+        .anim-thinking #star-head-group {
+            animation: thinkHead 3s ease-in-out infinite;
+        }
+        .anim-thinking #right-arm {
+            animation: thinkArm 3s ease-in-out infinite;
+        }
+        .anim-thinking #left-arm {
+            transform: rotate(-12deg);
+        }
+
+        @keyframes thinkSway {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-3px) rotate(1.5deg); }
+        }
+        @keyframes thinkHead {
+            0%, 100% { transform: rotate(8deg); }
+            50% { transform: rotate(12deg); }
+        }
+        @keyframes thinkArm {
+            0%, 100% { transform: rotate(-72deg) translateY(-6px); }
+            50% { transform: rotate(-80deg) translateY(-9px); }
+        }
+
+        /* =========================================================
+           STATE 5: WALK / DANCE (Bouncy Duolingo trot)
+           ========================================================= */
+        .anim-walk #character-root {
+            animation: walkBob 0.5s ease-in-out infinite;
+        }
+        .anim-walk #upper-body {
+            animation: walkRock 1s ease-in-out infinite;
+        }
+        .anim-walk #left-foot {
+            animation: walkFootL 0.5s ease-in-out infinite;
+        }
+        .anim-walk #right-foot {
+            animation: walkFootR 0.5s ease-in-out infinite;
+        }
+        .anim-walk #left-arm {
+            animation: walkArmL 0.5s ease-in-out infinite;
+        }
+        .anim-walk #right-arm {
+            animation: walkArmR 0.5s ease-in-out infinite;
+        }
+        .anim-walk #ground-shadow {
+            animation: walkShadow 0.5s ease-in-out infinite;
+        }
+
+        @keyframes walkBob {
+            0%, 100% { transform: translateY(0px) scaleY(0.95) scaleX(1.04); }
+            50% { transform: translateY(-14px) scaleY(1.04) scaleX(0.97); }
+        }
+        @keyframes walkRock {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(5deg); }
+        }
+        @keyframes walkFootL {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-14px) rotate(14deg); }
+        }
+        @keyframes walkFootR {
+            0%, 100% { transform: translateY(-14px) rotate(-14deg); }
+            50% { transform: translateY(0px) rotate(0deg); }
+        }
+        @keyframes walkArmL {
+            0%, 100% { transform: rotate(35deg); }
+            50% { transform: rotate(-20deg); }
+        }
+        @keyframes walkArmR {
+            0%, 100% { transform: rotate(20deg); }
+            50% { transform: rotate(-35deg); }
+        }
+        @keyframes walkShadow {
+            0%, 100% { transform: scaleX(1.04); opacity: 0.95; }
+            50% { transform: scaleX(0.84); opacity: 0.6; }
+        }
+
+        /* =========================================================
+           BOOP / SQUISH INTERACTION
+           ========================================================= */
+        .boop-squish {
+            animation: boopElastic 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+        }
+        @keyframes boopElastic {
+            0%   { transform: scale(1, 1); }
+            25%  { transform: scale(1.18, 0.82); }
+            55%  { transform: scale(0.92, 1.1); }
+            80%  { transform: scale(1.04, 0.96); }
+            100% { transform: scale(1, 1); }
+        }
+
+        /* =========================================================
+           FX ANIMATIONS (Sparkles, Question Marks, Sweat Drop)
+           ========================================================= */
+        .fx-pop {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: fxPopAnim 0.9s ease-in-out infinite;
+        }
+        .fx-pop-delay {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: fxPopAnim 0.9s ease-in-out 0.3s infinite;
+        }
+        @keyframes fxPopAnim {
+            0%, 100% { transform: scale(0.3) rotate(0deg); opacity: 0; }
+            45% { transform: scale(1.15) rotate(20deg); opacity: 1; }
+            80% { transform: scale(0.9) rotate(40deg); opacity: 0.9; }
+        }
+
+        .fx-float {
+            animation: fxFloatAnim 2s ease-in-out infinite;
+        }
+        @keyframes fxFloatAnim {
+            0%, 100% { transform: translateY(0px); opacity: 0.85; }
+            50% { transform: translateY(-10px); opacity: 1; }
+        }
+
+        /* Natural Eyelid Blink */
+        .eyelid-blink {
+            transition: transform 0.08s ease-in-out;
+            transform-origin: top center;
+        }
+
+        /* Toast notification */
+        #toast {
+            transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- Main App Container -->
+    <div class="w-full max-w-4xl bg-white rounded-3xl shadow-xl border-2 border-[#E6E8F4] overflow-hidden">
+
+        <!-- Header Bar -->
+        <header class="px-5 py-4 sm:px-7 sm:py-5 border-b-2 border-[#ECEEF7] flex flex-wrap items-center justify-between gap-3 bg-[#F9F9F9]">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-[#3A00F8] flex items-center justify-center shadow-sm">
+                    <!-- Mini Star Icon -->
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="#FFF839">
+                        <path d="M12 2.5l2.9 5.88 6.49.94-4.7 4.58 1.11 6.46L12 17.31l-5.8 3.05 1.11-6.46-4.7-4.58 6.49-.94L12 2.5z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-[#18181B] leading-tight">Star Vector Animator</h1>
+                    <p class="text-xs sm:text-sm text-gray-500">แอนิเมชันสไตล์ Duolingo • ขยับเมาส์หรือแตะที่น้องดาวได้!</p>
+                </div>
+            </div>
+
+            <!-- Color Swatches Badge -->
+            <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-2xl border border-[#E2E5F1]">
+                <span class="text-xs font-semibold text-gray-500 mr-1">Palette:</span>
+                <span class="w-5 h-5 rounded-full border border-black/15" style="background:#3A00F8" title="#3A00F8"></span>
+                <span class="w-5 h-5 rounded-full border border-black/15" style="background:#FFF839" title="#FFF839"></span>
+                <span class="w-5 h-5 rounded-full border border-black/15" style="background:#F9F9F9" title="#F9F9F9"></span>
+            </div>
+        </header>
+
+        <!-- Main Workspace: Stage + Controls -->
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+
+            <!-- Left/Top: Interactive Vector Stage -->
+            <div class="lg:col-span-7 stage-grid relative flex flex-col items-center justify-center p-4 sm:p-6 min-h-[360px] sm:min-h-[430px] border-b-2 lg:border-b-0 lg:border-r-2 border-[#ECEEF7]">
+
+                <!-- Speech Bubble (Duolingo style!) -->
+                <div id="speech-bubble" class="absolute top-4 left-1/2 -translate-x-1/2 bg-white border-2 border-[#E2E5F1] px-4 py-2 rounded-2xl shadow-sm text-sm font-semibold text-[#18181B] whitespace-nowrap transition-all duration-300 z-10">
+                    <span id="speech-text">สวัสดี! ลองกดเปลี่ยนท่าทางดูสิ ✨</span>
+                    <div class="w-3 h-3 bg-white border-r-2 border-b-2 border-[#E2E5F1] rotate-45 absolute -bottom-[7px] left-1/2 -translate-x-1/2"></div>
+                </div>
+
+                <!-- Pure Rigged Vector SVG Character -->
+                <svg id="star-svg" class="w-full max-w-[350px] h-auto anim-idle mt-6" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animated Star Character">
+                    <defs>
+                        <!-- Clip paths for left & right glasses lenses so eyes/eyelids stay cleanly inside -->
+                        <clipPath id="clip-left-lens">
+                            <circle cx="152" cy="186" r="34.5"/>
+                        </clipPath>
+                        <clipPath id="clip-right-lens">
+                            <circle cx="248" cy="186" r="34.5"/>
+                        </clipPath>
+                        <!-- Subtle highlight gradient for the star body -->
+                        <linearGradient id="star-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#FFF839"/>
+                            <stop offset="82%" stop-color="#FFF839"/>
+                            <stop offset="100%" stop-color="#F2E718"/>
+                        </linearGradient>
+                        <!-- Subtle depth gradient for the blue overalls -->
+                        <linearGradient id="overalls-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#3A00F8"/>
+                            <stop offset="80%" stop-color="#3A00F8"/>
+                            <stop offset="100%" stop-color="#2D00C9"/>
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Dynamic Effects Layer (Behind/Around Character) -->
+                    <g id="fx-layer">
+                        <!-- Celebrate Sparkles (Hidden unless celebrate) -->
+                        <g id="fx-celebrate" style="display: none;">
+                            <path class="fx-pop" d="M 78 96 L 84 80 L 90 96 L 106 102 L 90 108 L 84 124 L 78 108 L 62 102 Z" fill="#3A00F8"/>
+                            <path class="fx-pop-delay" d="M 316 86 L 321 72 L 326 86 L 340 91 L 326 96 L 321 110 L 316 96 L 302 91 Z" fill="#FFF839" stroke="#18181B" stroke-width="2.5" stroke-linejoin="round"/>
+                            <circle class="fx-pop-delay" cx="62" cy="180" r="7" fill="#3A00F8"/>
+                            <circle class="fx-pop" cx="342" cy="175" r="8" fill="#3A00F8"/>
+                            <rect class="fx-pop" x="115" y="54" width="10" height="10" rx="3" fill="#FFF839" stroke="#3A00F8" stroke-width="2.5" transform="rotate(25 120 59)"/>
+                            <rect class="fx-pop-delay" x="280" y="52" width="10" height="10" rx="3" fill="#3A00F8" transform="rotate(-20 285 57)"/>
+                        </g>
+
+                        <!-- Thinking Question Mark (Hidden unless thinking) -->
+                        <g id="fx-thinking" style="display: none;" class="fx-float">
+                            <circle cx="310" cy="108" r="22" fill="#3A00F8"/>
+                            <text x="310" y="117" text-anchor="middle" fill="#FFF839" font-family="Nunito, sans-serif" font-weight="900" font-size="26">?</text>
+                            <circle cx="286" cy="136" r="6" fill="#3A00F8"/>
+                            <circle cx="274" cy="148" r="3.5" fill="#3A00F8"/>
+                        </g>
+                    </g>
+
+                    <!-- Ground Shadow -->
+                    <ellipse id="ground-shadow" cx="200" cy="350" rx="68" ry="11" fill="#3A00F8" opacity="0.14"/>
+
+                    <!-- ===================================================
+                         CHARACTER ROOT (All rigged body parts)
+                         =================================================== -->
+                    <g id="character-root">
+
+                        <!-- Left & Right Feet (Yellow rounded stubs) -->
+                        <g id="left-foot">
+                            <path class="outline-stroke" d="M 150 315 L 150 330 C 142 332 140 345 154 347 L 176 347 C 186 347 187 334 182 328 L 182 315 Z"
+                                  fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round"/>
+                        </g>
+                        <g id="right-foot">
+                            <path class="outline-stroke" d="M 218 315 L 218 328 C 213 334 214 347 224 347 L 246 347 C 260 345 258 332 250 330 L 250 315 Z"
+                                  fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round"/>
+                        </g>
+
+                        <!-- Upper Body Wrapper (Rocks gently during walk) -->
+                        <g id="upper-body">
+
+                            <!-- Left Arm (Pivots from shoulder beneath star point) -->
+                            <g id="left-arm">
+                                <path class="outline-stroke" d="M 136 226 C 110 226 88 250 92 272 C 95 288 114 290 123 276 C 128 267 132 256 144 252 Z"
+                                      fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </g>
+
+                            <!-- Right Arm (Pivots from shoulder beneath star point) -->
+                            <g id="right-arm">
+                                <path class="outline-stroke" d="M 264 226 C 290 226 312 250 308 272 C 305 288 286 290 277 276 C 272 267 268 256 256 252 Z"
+                                      fill="#FFF839" stroke="#18181B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </g>
+
+                            <!-- Yellow Belly Peek (Under star arch, above overalls) -->
+                            <rect x="160" y="236" width="80" height="36" rx="14" fill="#FFF839"/>
+
+                            <!-- Blue Overalls (#3A00F8) -->
+                            <g id="overalls">
+                                <!-- Overalls Straps -->
+                                <rect class="outline-stroke" x="155" y="242" width="19" height="30" rx="5" fill="#3A00F8" stroke="#18181B" stroke-width="5"/>
+                                <rect class="outline-stroke" x="226" y="242" width="19" height="30" rx="5" fill="#3A00F8" stroke="#18181B" stroke-width="5"/>
+
+                                <!-- Overalls Main Shorts / Bib -->
+                                <path class="outline-stroke" d="M 142 266
+                                         L 258 266
+                                         C 264 282 262 308 252 320
+                                         C 246 326 218 326 210 322
+                                         C 205 318 203 313 200 313
+                                         C 197 313 195 318 190 322
+                                         C 182 326 154 326 148 320
+                                         C 138 308 136 282 142 266 Z"
+                                      fill="url(#overalls-grad)" stroke="#18181B" stroke-width="5.5" stroke-linejoin="round"/>
+
+                                <!-- Strap Buttons -->
+                                <circle cx="164.5" cy="274" r="4.5" fill="#FFF839" stroke="#18181B" stroke-width="3"/>
+                                <circle cx="235.5" cy="274" r="4.5" fill="#FFF839" stroke="#18181B" stroke-width="3"/>
+
+                                <!-- Front Rounded Pocket -->
+                                <path class="outline-stroke" d="M 181 284 L 219 284 C 219 301 212 308 200 308 C 188 308 181 301 181 284 Z"
+                                      fill="#3100D6" stroke="#18181B" stroke-width="4.5" stroke-linejoin="round"/>
+                            </g>
+
+                            <!-- Star Head & Face Group -->
+                            <g id="star-head-group">
+                                <!-- Chubby 5-Pointed Rounded Star (#FFF839) -->
+                                <path class="outline-stroke" id="star-shape" d="
+                                    M 200 66
+                                    C 214 66 229 107 242 130
+                                    C 267 135 318 140 324 156
+                                    C 330 171 292 200 278 216
+                                    C 285 241 298 282 285 292
+                                    C 272 302 225 256 200 256
+                                    C 175 256 128 302 115 292
+                                    C 102 282 115 241 122 216
+                                    C 108 200 70 171 76 156
+                                    C 82 140 133 135 158 130
+                                    C 171 107 186 66 200 66 Z"
+                                    fill="url(#star-grad)" stroke="#18181B" stroke-width="6" stroke-linejoin="round"/>
+
+                                <!-- Soft Glossy Star Highlight (Top Tip) -->
+                                <path d="M 197 82 C 190 92 183 108 178 119" fill="none" stroke="#F9F9F9" stroke-width="5.5" stroke-linecap="round" opacity="0.65"/>
+
+                                <!-- Face Group (Glasses, Eyes, Mouth) -->
+                                <g id="face-group">
+                                    <!-- Glasses Bridge -->
+                                    <path class="glasses-frame" d="M 186 184 Q 200 175 214 184" fill="none" stroke="#18181B" stroke-width="5.5" stroke-linecap="round"/>
+
+                                    <!-- Left Lens Background (#F9F9F9) -->
+                                    <circle cx="152" cy="186" r="35.5" fill="#F9F9F9"/>
+                                    <!-- Right Lens Background (#F9F9F9) -->
+                                    <circle cx="248" cy="186" r="35.5" fill="#F9F9F9"/>
+
+                                    <!-- LEFT EYE CONTENTS (Clipped to Lens) -->
+                                    <g clip-path="url(#clip-left-lens)">
+                                        <!-- Normal / Tracking Pupil -->
+                                        <g id="left-eye-normal">
+                                            <g id="left-pupil">
+                                                <ellipse cx="158" cy="188" rx="17" ry="20" fill="#18181B"/>
+                                                <!-- Main Sparkle Highlight -->
+                                                <circle cx="152" cy="179" r="6" fill="#F9F9F9"/>
+                                                <!-- Small Secondary Catchlight -->
+                                                <circle cx="164" cy="195" r="2.8" fill="#F9F9F9"/>
+                                            </g>
+                                        </g>
+                                        <!-- Happy Arc Eye (^ ^) for Celebrate -->
+                                        <path id="left-eye-happy" style="display:none;" d="M 134 192 Q 152 168 170 192" fill="none" stroke="#18181B" stroke-width="7.5" stroke-linecap="round"/>
+                                        <!-- Blinking Eyelid -->
+                                        <rect id="left-eyelid" class="eyelid-blink" x="112" y="148" width="80" height="76" fill="#FFF839" stroke="#18181B" stroke-width="5" style="transform: scaleY(0);"/>
+                                    </g>
+
+                                    <!-- RIGHT EYE CONTENTS (Clipped to Lens) -->
+                                    <g clip-path="url(#clip-right-lens)">
+                                        <!-- Normal / Tracking Pupil -->
+                                        <g id="right-eye-normal">
+                                            <g id="right-pupil">
+                                                <ellipse cx="242" cy="188" rx="17" ry="20" fill="#18181B"/>
+                                                <circle cx="236" cy="179" r="6" fill="#F9F9F9"/>
+                                                <circle cx="248" cy="195" r="2.8" fill="#F9F9F9"/>
+                                            </g>
+                                        </g>
+                                        <!-- Happy Arc Eye (^ ^) for Celebrate -->
+                                        <path id="right-eye-happy" style="display:none;" d="M 230 192 Q 248 168 266 192" fill="none" stroke="#18181B" stroke-width="7.5" stroke-linecap="round"/>
+                                        <!-- Blinking Eyelid -->
+                                        <rect id="right-eyelid" class="eyelid-blink" x="208" y="148" width="80" height="76" fill="#FFF839" stroke="#18181B" stroke-width="5" style="transform: scaleY(0);"/>
+                                    </g>
+
+                                    <!-- Glasses Outer Rim Strokes (Drawn on top for crispness) -->
+                                    <circle class="glasses-frame" cx="152" cy="186" r="35.5" fill="none" stroke="#18181B" stroke-width="5.5"/>
+                                    <circle class="glasses-frame" cx="248" cy="186" r="35.5" fill="none" stroke="#18181B" stroke-width="5.5"/>
+
+                                    <!-- Subtle Glass Reflection Sheen -->
+                                    <path d="M 129 170 A 26 26 0 0 1 144 159" fill="none" stroke="#3A00F8" stroke-width="3.5" stroke-linecap="round" opacity="0.16"/>
+                                    <path d="M 225 170 A 26 26 0 0 1 240 159" fill="none" stroke="#3A00F8" stroke-width="3.5" stroke-linecap="round" opacity="0.16"/>
+
+                                    <!-- Cute Rosy / Warm Cheeks (Shown subtly in Happy/Wave) -->
+                                    <g id="cheeks" opacity="0.55">
+                                        <ellipse cx="122" cy="224" rx="10" ry="5.5" fill="#FF9E66"/>
+                                        <ellipse cx="278" cy="224" rx="10" ry="5.5" fill="#FF9E66"/>
+                                    </g>
+
+                                    <!-- Mouth / Nose Variants -->
+                                    <!-- 1. Classic Small Oval (Matches reference character!) -->
+                                    <ellipse id="mouth-normal" cx="200" cy="206" rx="8.5" ry="6.5" fill="#FFB800" stroke="#18181B" stroke-width="4"/>
+
+                                    <!-- 2. Big Happy Smile (Celebrate / Wave) -->
+                                    <g id="mouth-happy" style="display:none;">
+                                        <path d="M 186 202 Q 200 202 214 202 C 214 218 207 224 200 224 C 193 224 186 218 186 202 Z" fill="#18181B" stroke="#18181B" stroke-width="3.5" stroke-linejoin="round"/>
+                                        <path d="M 192 216 Q 200 212 208 216 Q 200 223 192 216 Z" fill="#FF6B8B"/>
+                                    </g>
+
+                                    <!-- 3. Thinking Small 'o' -->
+                                    <circle id="mouth-thinking" style="display:none;" cx="204" cy="208" r="5.5" fill="#18181B"/>
+                                </g>
+                            </g>
+
+                        </g>
+                    </g>
+                </svg>
+
+                <!-- Hint Pill -->
+                <div class="mt-2 text-xs text-gray-400 font-medium flex items-center gap-1.5">
+                    <span>👆 แตะที่น้องดาวเพื่อบีบเด้งดึ๋ง (Squish)</span>
+                </div>
+            </div>
+
+            <!-- Right/Bottom: Animation Controls Panel -->
+            <div class="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-6 bg-white">
+                <div>
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3">ท่าทางแอนิเมชัน (Animations)</h2>
+
+                    <!-- Action Buttons Grid -->
+                    <div class="grid grid-cols-2 gap-3" id="anim-buttons">
+                        <button data-anim="idle" class="duo-btn active rounded-2xl px-3 py-3 text-left flex items-center gap-2.5 font-bold text-sm">
+                            <span class="text-xl">🌟</span>
+                            <div>
+                                <div>ปกติ (Idle)</div>
+                                <div class="text-[11px] font-normal opacity-80">หายใจ + มองตาม</div>
+                            </div>
+                        </button>
+
+                        <button data-anim="celebrate" class="duo-btn rounded-2xl px-3 py-3 text-left flex items-center gap-2.5 font-bold text-sm bg-white text-[#18181B]">
+                            <span class="text-xl">🎉</span>
+                            <div>
+                                <div>ดีใจ (Celebrate)</div>
+                                <div class="text-[11px] font-normal opacity-70">กระโดดตอบถูก!</div>
+                            </div>
+                        </button>
+
+                        <button data-anim="walk" class="duo-btn rounded-2xl px-3 py-3 text-left flex items-center gap-2.5 font-bold text-sm bg-white text-[#18181B]">
+                            <span class="text-xl">🏃</span>
+                            <div>
+                                <div>เดินดุ๊กดิ๊ก (Walk)</div>
+                                <div class="text-[11px] font-normal opacity-70">เด้งดึ๋งสลับขา</div>
+                            </div>
+                        </button>
+
+                        <button data-anim="thinking" class="duo-btn rounded-2xl px-3 py-3 text-left flex items-center gap-2.5 font-bold text-sm bg-white text-[#18181B]">
+                            <span class="text-xl">🤔</span>
+                            <div>
+                                <div>กำลังคิด (Think)</div>
+                                <div class="text-[11px] font-normal opacity-70">เอียงคอสงสัย</div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Vector Style Toggle -->
+                    <div class="mt-6">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3">สไตล์เส้น Vector</h2>
+                        <div class="grid grid-cols-2 gap-2 p-1 bg-[#F4F5FB] rounded-2xl border border-[#E2E5F1]">
+                            <button id="style-outline" class="py-2 px-3 rounded-xl text-xs font-bold bg-white text-[#3A00F8] shadow-sm transition-all">
+                                มีเส้นตัดขอบ (Outline)
+                            </button>
+                            <button id="style-flat" class="py-2 px-3 rounded-xl text-xs font-bold text-gray-500 hover:text-[#18181B] transition-all">
+                                คลีนแฟลต (Flat Duo)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Export / Utility Actions -->
+                <div class="pt-4 border-t-2 border-[#F0F1F8] flex flex-col gap-2.5">
+                    <button id="btn-download-svg" class="duo-btn-yellow w-full rounded-2xl py-3 px-4 font-bold text-sm flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/>
+                        </svg>
+                        ดาวน์โหลดไฟล์ Vector (.SVG)
+                    </button>
+                    <p class="text-[11px] text-center text-gray-400">
+                        ไฟล์ SVG แยกเลเยอร์แขน ขา ตา หัว พร้อมนำไป Rig ต่อใน Rive / Lottie / After Effects
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification (No alert() used!) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-6 opacity-0 pointer-events-none bg-[#18181B] text-[#F9F9F9] px-5 py-2.5 rounded-2xl text-sm font-semibold shadow-lg z-50">
+        บันทึกไฟล์ SVG เรียบร้อยแล้ว!
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // DOM Elements
+            const svgEl = document.getElementById('star-svg');
+            const charRoot = document.getElementById('character-root');
+            const buttons = document.querySelectorAll('#anim-buttons button');
+            const speechText = document.getElementById('speech-text');
+            const toastEl = document.getElementById('toast');
+
+            // Face & FX Elements
+            const leftEyeNormal = document.getElementById('left-eye-normal');
+            const rightEyeNormal = document.getElementById('right-eye-normal');
+            const leftEyeHappy = document.getElementById('left-eye-happy');
+            const rightEyeHappy = document.getElementById('right-eye-happy');
+
+            const leftPupil = document.getElementById('left-pupil');
+            const rightPupil = document.getElementById('right-pupil');
+            const leftEyelid = document.getElementById('left-eyelid');
+            const rightEyelid = document.getElementById('right-eyelid');
+
+            const mouthNormal = document.getElementById('mouth-normal');
+            const mouthHappy = document.getElementById('mouth-happy');
+            const mouthThinking = document.getElementById('mouth-thinking');
+
+            const fxCelebrate = document.getElementById('fx-celebrate');
+            const fxThinking = document.getElementById('fx-thinking');
+
+            const btnStyleOutline = document.getElementById('style-outline');
+            const btnStyleFlat = document.getElementById('style-flat');
+            const btnDownloadSvg = document.getElementById('btn-download-svg');
+
+            let currentAnim = 'idle';
+            let isEyeTrackingActive = true;
+
+            // Speech bubble messages per animation state
+            const stateMessages = {
+                idle: 'สวัสดี! ลองกดเปลี่ยนท่าทางดูสิ ✨',
+                celebrate: 'เย้!! ตอบถูกเก่งสุดๆ ไปเลย! 🎉',
+                walk: 'เดินดุ๊กดิ๊กไปเรียนกันเถอะ! 🏃',
+                thinking: 'เอ๊ะ... ข้อนี้ตอบอะไรดีน้า? 🤔'
+            };
+
+            /**
+             * Switch character animation state, facial expression, and FX layer
+             */
+            function setAnimationState(state) {
+                currentAnim = state;
+
+                // Update SVG animation class
+                svgEl.classList.remove('anim-idle', 'anim-celebrate', 'anim-walk', 'anim-thinking');
+                svgEl.classList.add('anim-' + state);
+
+                // Update active button styling
+                buttons.forEach(btn => {
+                    const isActive = btn.dataset.anim === state;
+                    btn.classList.toggle('active', isActive);
+                    if (!isActive) {
+                        btn.classList.add('bg-white', 'text-[#18181B]');
+                    } else {
+                        btn.classList.remove('bg-white', 'text-[#18181B]');
+                    }
+                });
+
+                // Update speech bubble text
+                speechText.textContent = stateMessages[state] || '';
+
+                // Reset all facial expressions & FX
+                leftEyeNormal.style.display = 'none';
+                rightEyeNormal.style.display = 'none';
+                leftEyeHappy.style.display = 'none';
+                rightEyeHappy.style.display = 'none';
+
+                mouthNormal.style.display = 'none';
+                mouthHappy.style.display = 'none';
+                mouthThinking.style.display = 'none';
+
+                fxCelebrate.style.display = 'none';
+                fxThinking.style.display = 'none';
+
+                // Reset pupil offset
+                setPupilOffset(0, 0);
+
+                // Apply state-specific expression & FX
+                switch (state) {
+                    case 'celebrate':
+                        leftEyeHappy.style.display = 'block';
+                        rightEyeHappy.style.display = 'block';
+                        mouthHappy.style.display = 'block';
+                        fxCelebrate.style.display = 'block';
+                        isEyeTrackingActive = false;
+                        break;
+
+                    case 'thinking':
+                        leftEyeNormal.style.display = 'block';
+                        rightEyeNormal.style.display = 'block';
+                        mouthThinking.style.display = 'block';
+                        fxThinking.style.display = 'block';
+                        // Eyes look up-right curiously
+                        setPupilOffset(7, -8);
+                        isEyeTrackingActive = false;
+                        break;
+
+                    case 'walk':
+                        leftEyeNormal.style.display = 'block';
+                        rightEyeNormal.style.display = 'block';
+                        mouthHappy.style.display = 'block';
+                        isEyeTrackingActive = true;
+                        break;
+
+                    case 'idle':
+                    default:
+                        leftEyeNormal.style.display = 'block';
+                        rightEyeNormal.style.display = 'block';
+                        mouthNormal.style.display = 'block';
+                        isEyeTrackingActive = true;
+                        break;
+                }
+            }
+
+            /**
+             * Smoothly move both pupils within the glasses lenses
+             */
+            function setPupilOffset(dx, dy) {
+                leftPupil.style.transform = `translate(${dx}px, ${dy}px)`;
+                rightPupil.style.transform = `translate(${dx}px, ${dy}px)`;
+            }
+
+            /**
+             * Interactive Eye Tracking (Mouse & Touch)
+             */
+            function handlePointerMove(clientX, clientY) {
+                if (!isEyeTrackingActive) return;
+
+                const rect = svgEl.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height * 0.46;
+
+                const deltaX = clientX - centerX;
+                const deltaY = clientY - centerY;
+                const angle = Math.atan2(deltaY, deltaX);
+                const maxRadius = 8.5;
+                const distance = Math.min(maxRadius, Math.hypot(deltaX, deltaY) / 22);
+
+                const moveX = Math.cos(angle) * distance;
+                const moveY = Math.sin(angle) * distance;
+
+                setPupilOffset(moveX.toFixed(1), moveY.toFixed(1));
+            }
+
+            window.addEventListener('mousemove', (e) => {
+                handlePointerMove(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('touchmove', (e) => {
+                if (e.touches && e.touches.length > 0) {
+                    handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+
+            /**
+             * Automatic Natural Blinking Loop
+             */
+            function triggerBlink() {
+                if (currentAnim === 'idle' || currentAnim === 'walk' || currentAnim === 'thinking') {
+                    leftEyelid.style.transform = 'scaleY(1)';
+                    rightEyelid.style.transform = 'scaleY(1)';
+                    setTimeout(() => {
+                        leftEyelid.style.transform = 'scaleY(0)';
+                        rightEyelid.style.transform = 'scaleY(0)';
+                    }, 125);
+                }
+                const nextBlinkDelay = 2400 + Math.random() * 3200;
+                setTimeout(triggerBlink, nextBlinkDelay);
+            }
+            setTimeout(triggerBlink, 2000);
+
+            /**
+             * Tap / Click on Character for Elastic Squish ("Boop")
+             */
+            charRoot.addEventListener('click', () => {
+                charRoot.classList.remove('boop-squish');
+                // Force reflow to restart animation
+                void charRoot.offsetWidth;
+                charRoot.classList.add('boop-squish');
+
+                // Quick happy blink reaction
+                leftEyelid.style.transform = 'scaleY(1)';
+                rightEyelid.style.transform = 'scaleY(1)';
+                setTimeout(() => {
+                    leftEyelid.style.transform = 'scaleY(0)';
+                    rightEyelid.style.transform = 'scaleY(0)';
+                }, 140);
+
+                setTimeout(() => {
+                    charRoot.classList.remove('boop-squish');
+                }, 500);
+            });
+
+            /**
+             * Wire up Animation State Buttons
+             */
+            buttons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setAnimationState(btn.dataset.anim);
+                });
+            });
+
+            /**
+             * Style Toggle: Classic Outline vs Clean Flat Duolingo
+             */
+            btnStyleOutline.addEventListener('click', () => {
+                svgEl.classList.remove('flat-mode');
+                btnStyleOutline.className = 'py-2 px-3 rounded-xl text-xs font-bold bg-white text-[#3A00F8] shadow-sm transition-all';
+                btnStyleFlat.className = 'py-2 px-3 rounded-xl text-xs font-bold text-gray-500 hover:text-[#18181B] transition-all';
+            });
+
+            btnStyleFlat.addEventListener('click', () => {
+                svgEl.classList.add('flat-mode');
+                btnStyleFlat.className = 'py-2 px-3 rounded-xl text-xs font-bold bg-white text-[#3A00F8] shadow-sm transition-all';
+                btnStyleOutline.className = 'py-2 px-3 rounded-xl text-xs font-bold text-gray-500 hover:text-[#18181B] transition-all';
+            });
+
+            /**
+             * Show Non-Blocking Toast Message
+             */
+            let toastTimer = null;
+            function showToast(message) {
+                toastEl.textContent = message;
+                toastEl.classList.remove('opacity-0', 'translate-y-6');
+                toastEl.classList.add('opacity-100', 'translate-y-0');
+
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toastEl.classList.add('opacity-0', 'translate-y-6');
+                    toastEl.classList.remove('opacity-100', 'translate-y-0');
+                }, 2600);
+            }
+
+            /**
+             * Export Clean Rigged Vector (.SVG)
+             */
+            btnDownloadSvg.addEventListener('click', () => {
+                try {
+                    const clone = svgEl.cloneNode(true);
+                    clone.removeAttribute('class');
+                    clone.setAttribute('width', '800');
+                    clone.setAttribute('height', '800');
+
+                    const serializer = new XMLSerializer();
+                    const svgString = '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(clone);
+                    const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `star-character-${currentAnim}.svg`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+
+                    showToast('ดาวน์โหลดไฟล์ Vector (.SVG) เรียบร้อยแล้ว! ✨');
+                } catch (err) {
+                    showToast('ไม่สามารถดาวน์โหลดไฟล์ได้ในขณะนี้');
+                }
+            });
+
+            // Initialize default state
+            setAnimationState('idle');
+        })();
+    </script>
+</body>
+</html>
