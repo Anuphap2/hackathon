@@ -151,7 +151,7 @@ export function AppShell({
                 <p className="text-[11px] text-muted truncate">{subtitle}</p>
               ) : (
                 <p className="text-[11px] text-muted truncate">
-                  เพื่อนคู่เรียน 3 นาทีใน LINE
+                  3 นาทีจุดประกายความอยากรู้ใน LINE
                 </p>
               )}
             </div>
@@ -257,7 +257,7 @@ export function AppShell({
             }`}
           >
             <Compass className="w-4 h-4" />
-            <span>ภารกิจวันนี้</span>
+            <span>สำรวจ 3 นาที</span>
           </Link>
 
           <Link
@@ -269,7 +269,7 @@ export function AppShell({
             }`}
           >
             <Award className="w-4 h-4" />
-            <span>คลังสรุปการเรียน</span>
+            <span>คลังความอยากรู้</span>
           </Link>
         </nav>
       )}

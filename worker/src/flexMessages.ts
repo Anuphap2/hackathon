@@ -1,4 +1,5 @@
 import {
+  EPISODE_FORMAT_META,
   PRESET_TOPICS,
   type MissionTagPayload,
   type ProofArtifact,
@@ -484,27 +485,30 @@ export function buildVarkQuizCarouselFlexMessage(): Record<string, unknown> {
 }
 
 export function buildTopicCarouselFlexMessage(varkMode: VarkMode): Record<string, unknown> {
-  const bubbles = PRESET_TOPICS.map((topic) =>
-    buildStandardFlexBubble({
-      eyebrow: `${topic.category} · ~${topic.estimatedMin} นาที`,
+  const bubbles = PRESET_TOPICS.map((topic) => {
+    const formatMeta = topic.episodeFormat ? EPISODE_FORMAT_META[topic.episodeFormat] : null;
+    return buildStandardFlexBubble({
+      eyebrow: formatMeta
+        ? `${formatMeta.label} · ~${topic.estimatedMin} นาที`
+        : `${topic.category} · ~${topic.estimatedMin} นาที`,
       title: topic.title,
-      subtitle: topic.subtitle,
+      subtitle: topic.hookQuestion || topic.subtitle,
       callout: {
-        lines: [`จัดบทเรียนสำหรับ${VARK_LABELS[varkMode]}`]
+        lines: [`3 นาทีจุดประกาย (${VARK_LABELS[varkMode]})`]
       },
       actions: [
         postbackButton(
-          'เริ่มบทเรียนนี้',
+          'เริ่ม Episode นี้',
           `action=pick_topic&topicId=${topic.id}`,
           'primary',
           FLEX_CARD_THEME.primary
         )
       ]
-    })
-  );
+    });
+  });
 
   return buildStandardFlexCarousel(
-    `เลือกบทเรียน 3 นาที (${VARK_LABELS[varkMode]}) หรือพิมพ์หัวข้อที่อยากเรียน`,
+    `เลือก Episode 3 นาที (${VARK_LABELS[varkMode]}) หรือพิมพ์เรื่องที่อยากรู้`,
     bubbles
   );
 }

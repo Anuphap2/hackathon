@@ -24,8 +24,14 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StarCharacter } from '@/components/StarCharacter';
-import type { MissionTagPayload, TemplateType, VarkMode } from '@/lib/api';
+import type {
+  EpisodeFormat,
+  MissionTagPayload,
+  TemplateType,
+  VarkMode,
+} from '@/lib/api';
 import {
+  EPISODE_FORMAT_META,
   PRESET_TOPICS,
   generateMission,
   getUser,
@@ -76,6 +82,7 @@ export default function MissionPage() {
   );
   const [customTopic, setCustomTopic] = useState<string>('');
   const [templateChoice, setTemplateChoice] = useState<'auto' | TemplateType>('auto');
+  const [formatChoice, setFormatChoice] = useState<'auto' | EpisodeFormat>('auto');
   const [showTemplatePicker, setShowTemplatePicker] = useState<boolean>(false);
   const [loadingUser, setLoadingUser] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
@@ -157,6 +164,8 @@ export default function MissionPage() {
         varkMode,
         preferredTemplate:
           templateChoice === 'auto' ? undefined : templateChoice,
+        preferredFormat:
+          formatChoice === 'auto' ? undefined : formatChoice,
       });
 
       if (!mission.safetyPassed) {
@@ -182,13 +191,13 @@ export default function MissionPage() {
 
   return (
     <AppShell
-      title="ภารกิจ 3 นาทีวันนี้"
-      subtitle="เลือกหัวข้อที่อยากเริ่ม — น้องดาวช่วยจัดบทเรียน 3 นาทีให้"
+      title="1st-ep · 3 Minutes to Spark Curiosity"
+      subtitle="เลือก 1 ตอนเพื่อจุดประกายความอยากรู้ใน 3 นาที"
       varkMode={varkMode}
       onVarkChange={(mode) => setVarkMode(mode)}
     >
       <div className="space-y-5">
-        {/* Companion Character & Streak */}
+        {/* Companion Character & Curiosity Greeting */}
         <div className="px-1">
           <StarCharacter
             mood={generating ? 'thinking' : error ? 'encourage' : 'idle'}
@@ -197,9 +206,7 @@ export default function MissionPage() {
             speech={
               error && !generating
                 ? 'ไม่เป็นไรนะ ระบบสะดุดนิดหน่อย ลองกดเริ่มอีกครั้งได้เลย'
-                : streakCount > 0
-                ? `สุดยอด! คุณเรียนต่อเนื่องมา ${streakCount} วันแล้ว วันนี้มาต่อยอดอีก 3 นาทีกัน!`
-                : 'สวัสดี! เลือกหัวข้อที่สนใจด้านล่าง แล้วมาเริ่มก้าวแรกใน 3 นาทีกันเลย'
+                : 'สวัสดี! เลือก 1 ตอนที่สะกิดใจด้านล่าง — ไม่ต้องเรียนจบคอร์ส แค่ 3 นาทีให้ได้คำถามใหม่ที่อยากไปค้นต่อ!'
             }
           />
         </div>
@@ -242,16 +249,16 @@ export default function MissionPage() {
           </div>
         </section>
 
-        {/* Preset Topic Cards */}
+        {/* Preset Curiosity Episode Cards */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between px-0.5">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-muted-strong flex items-center gap-1.5">
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>4 หัวข้อแนะนำพร้อมเล่นทันที</span>
+            <h2 className="text-xs font-bold text-ink flex items-center gap-1.5">
+              <LayoutGrid className="w-3.5 h-3.5 text-brand" />
+              <span>เลือก Episode ชวนสงสัย (180 วินาที)</span>
             </h2>
             <span className="text-[11px] text-muted flex items-center gap-1">
               <Clock className="w-3 h-3" />
-              <span>~3 นาที</span>
+              <span>Hook → Explore → Challenge → Spark</span>
             </span>
           </div>
 
@@ -259,6 +266,9 @@ export default function MissionPage() {
             {PRESET_TOPICS.map((topic) => {
               const selected =
                 !customTopic.trim() && selectedTopicId === topic.id;
+              const formatMeta = topic.episodeFormat
+                ? EPISODE_FORMAT_META[topic.episodeFormat]
+                : null;
               return (
                 <button
                   key={topic.id}
@@ -273,19 +283,26 @@ export default function MissionPage() {
                       : 'border-line bg-white/80 hover:border-ink/30'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="inline-flex items-center rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-semibold text-muted-strong">
-                      {topic.category}
-                    </span>
-                    <span className="text-[11px] font-semibold text-brand-strong">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {formatMeta && (
+                        <span className="inline-flex items-center rounded-full bg-brand/10 border border-brand-line px-2 py-0.5 text-[10px] font-bold text-brand-strong">
+                          {formatMeta.label}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-semibold text-muted-strong">
+                        {topic.category}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-brand-strong shrink-0">
                       {topic.estimatedMin} นาที
                     </span>
                   </div>
                   <p className="text-sm font-bold text-ink leading-snug">
-                    {topic.title}
+                    {topic.hookQuestion || topic.title}
                   </p>
                   <p className="text-xs text-muted-strong mt-1 leading-relaxed">
-                    {topic.subtitle}
+                    {topic.title}
                   </p>
                 </button>
               );
@@ -299,19 +316,19 @@ export default function MissionPage() {
             htmlFor="custom-topic"
             className="block text-xs font-bold text-ink"
           >
-            หรือพิมพ์หัวข้อที่อยากเริ่มเรียนเอง
+            หรือพิมพ์เรื่องที่คุณกำลังสงสัยอยากรู้ใน 3 นาที
           </label>
           <input
             id="custom-topic"
             type="text"
             value={customTopic}
             onChange={(e) => setCustomTopic(e.target.value)}
-            placeholder="เช่น การเขียนอีเมลภาษาอังกฤษ, SQL JOIN พื้นฐาน..."
+            placeholder="เช่น ทำไมท้องฟ้าสีฟ้า, SQL JOIN ต่างกันยังไง..."
             className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs text-ink placeholder:text-muted focus:outline-none focus:border-brand"
           />
         </section>
 
-        {/* Optional Template Override (Collapsed by default) */}
+        {/* Optional Experience & Template Override (Collapsed by default) */}
         <section className="rounded-2xl border border-line bg-white overflow-hidden">
           <button
             type="button"
@@ -321,12 +338,19 @@ export default function MissionPage() {
           >
             <span className="flex items-center gap-1.5">
               <Sliders className="w-3.5 h-3.5 text-muted-strong" />
-              <span>ปรับรูปแบบบทเรียนเอง (ไม่บังคับ)</span>
+              <span>ปรับสไตล์ Episode และรูปแบบเอง (ไม่บังคับ)</span>
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted">
-              {templateChoice !== 'auto' && (
+              {(templateChoice !== 'auto' || formatChoice !== 'auto') && (
                 <span className="text-brand-strong font-semibold">
-                  {TEMPLATE_OPTIONS.find((t) => t.value === templateChoice)?.label}
+                  {[
+                    formatChoice !== 'auto' ? EPISODE_FORMAT_META[formatChoice].label : null,
+                    templateChoice !== 'auto'
+                      ? TEMPLATE_OPTIONS.find((t) => t.value === templateChoice)?.label
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
               )}
               <ChevronDown
@@ -337,32 +361,73 @@ export default function MissionPage() {
             </span>
           </button>
           {showTemplatePicker && (
-            <div className="px-4 pb-4 pt-1 border-t border-line/70">
-              <div className="grid grid-cols-2 gap-2 pt-2">
-                {TEMPLATE_OPTIONS.map((tpl) => {
-                  const active = templateChoice === tpl.value;
-                  return (
-                    <button
-                      key={tpl.value}
-                      type="button"
-                      onClick={() => setTemplateChoice(tpl.value)}
-                      className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
-                        active
-                          ? 'border-brand bg-brand text-white'
-                          : 'border-line bg-surface text-ink hover:border-ink/30'
-                      }`}
-                    >
-                      <p className="text-xs font-bold">{tpl.label}</p>
-                      <p
-                        className={`text-[10px] mt-0.5 ${
-                          active ? 'text-zinc-300' : 'text-muted'
+            <div className="px-4 pb-4 pt-2 border-t border-line/70 space-y-3">
+              <div>
+                <p className="text-[11px] font-bold text-muted-strong mb-1.5">
+                  สไตล์การเล่า (Episode Format)
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setFormatChoice('auto')}
+                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                      formatChoice === 'auto'
+                        ? 'border-brand bg-brand text-white'
+                        : 'border-line bg-surface text-ink hover:border-ink/30'
+                    }`}
+                  >
+                    เลือกให้อัตโนมัติ
+                  </button>
+                  {(Object.keys(EPISODE_FORMAT_META) as EpisodeFormat[]).map((fmt) => {
+                    const active = formatChoice === fmt;
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => setFormatChoice(fmt)}
+                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-brand bg-brand text-white'
+                            : 'border-line bg-surface text-ink hover:border-ink/30'
                         }`}
                       >
-                        {tpl.desc}
-                      </p>
-                    </button>
-                  );
-                })}
+                        {EPISODE_FORMAT_META[fmt].label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-bold text-muted-strong mb-1.5">
+                  รูปแบบการเล่น (Interactive Engine)
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {TEMPLATE_OPTIONS.map((tpl) => {
+                    const active = templateChoice === tpl.value;
+                    return (
+                      <button
+                        key={tpl.value}
+                        type="button"
+                        onClick={() => setTemplateChoice(tpl.value)}
+                        className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'border-brand bg-brand text-white'
+                            : 'border-line bg-surface text-ink hover:border-ink/30'
+                        }`}
+                      >
+                        <p className="text-xs font-bold">{tpl.label}</p>
+                        <p
+                          className={`text-[10px] mt-0.5 ${
+                            active ? 'text-zinc-300' : 'text-muted'
+                          }`}
+                        >
+                          {tpl.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
@@ -448,7 +513,7 @@ export default function MissionPage() {
               className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-brand hover:bg-brand-strong disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer min-h-[44px]"
             >
               <Play className="w-4 h-4 fill-current" />
-              <span>เริ่มภารกิจ 3 นาทีเลย</span>
+              <span>เริ่ม Episode 3 นาทีเลย</span>
             </button>
             <Link
               href={

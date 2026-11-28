@@ -1,6 +1,7 @@
 import {
   PRESET_TOPICS,
   TEMPLATE_TO_ROUTE,
+  type EpisodeFormat,
   type MissionTopic,
   type PlayRoute,
   type TemplateType,
@@ -12,6 +13,7 @@ export interface CurriculumRouteInput {
   customTopic?: string;
   varkMode: VarkMode;
   preferredTemplate?: TemplateType | 'auto';
+  preferredFormat?: EpisodeFormat | 'auto';
 }
 
 export interface CurriculumRouteResult {
@@ -22,6 +24,7 @@ export interface CurriculumRouteResult {
   topicSubtitle: string;
   matchedPreset?: MissionTopic;
   templateType: TemplateType;
+  episodeFormat: EpisodeFormat;
   route: PlayRoute;
   varkMode: VarkMode;
 }
@@ -127,9 +130,33 @@ function findMatchingPreset(topicId?: string, customTopic?: string): MissionTopi
   return undefined;
 }
 
+function selectEpisodeFormat(
+  rawTopic: string,
+  preset?: MissionTopic,
+  preferredFormat?: EpisodeFormat | 'auto'
+): EpisodeFormat {
+  if (preferredFormat && preferredFormat !== 'auto') {
+    return preferredFormat;
+  }
+  if (preset?.episodeFormat) {
+    return preset.episodeFormat;
+  }
+  const lower = rawTopic.toLowerCase();
+  if (/(what\s*if|ถ้า|สมมติ|จะเกิดอะไร)/i.test(lower)) {
+    return 'what-if';
+  }
+  if (/(bug|solve|debug|error|git|sql|code|fix|แก้|ทำไม|พัง|conflict)/i.test(lower)) {
+    return 'solve-it';
+  }
+  if (/(trick|illusion|mind|brain|ui|ux|design|bias|สมอง|หลอก|จิตวิทยา)/i.test(lower)) {
+    return 'mind-trick';
+  }
+  return 'build-idea';
+}
+
 /**
  * Agent 1: Curriculum Router
- * Performs safety validation and maps topic + VARK mode to one of the 3 fixed interactive templates.
+ * Performs safety validation and maps topic + VARK mode to interactive template and Episode Format.
  */
 export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteResult {
   const rawTopic = input.customTopic?.trim() || input.topicId?.trim() || PRESET_TOPICS[0].id;
@@ -143,6 +170,7 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
       topicTitle: 'Blocked Topic',
       topicSubtitle: safety.reason ?? 'Unsafe topic',
       templateType: 'read',
+      episodeFormat: 'what-if',
       route: '/play/read',
       varkMode: input.varkMode
     };
@@ -153,7 +181,7 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
   const topicTitle = preset ? preset.title : rawTopic;
   const topicSubtitle = preset
     ? preset.subtitle
-    : `ภารกิจย่อย 3 นาทีสำหรับทักษะ "${rawTopic}" ปรับตามสไตล์ ${input.varkMode}`;
+    : `จุดประกายความอยากรู้เรื่อง "${rawTopic}" ใน 3 นาที (${input.varkMode})`;
 
   let templateType: TemplateType;
   if (input.preferredTemplate && input.preferredTemplate !== 'auto') {
@@ -177,6 +205,8 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
     }
   }
 
+  const episodeFormat = selectEpisodeFormat(rawTopic, preset, input.preferredFormat);
+
   return {
     safetyPassed: true,
     topicId,
@@ -184,6 +214,7 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
     topicSubtitle,
     matchedPreset: preset,
     templateType,
+    episodeFormat,
     route: TEMPLATE_TO_ROUTE[templateType],
     varkMode: input.varkMode
   };

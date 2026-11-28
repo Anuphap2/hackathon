@@ -1,15 +1,21 @@
-import type {
-  AnimationStep,
-  AudioScript,
-  AudioSegment,
-  GameChallenge,
-  MatchPair,
-  MissionTagPayload,
-  MissionTags,
-  ReadSheet,
-  TemplateType,
-  VerifiedSource,
-  VisualPreset
+import {
+  EPISODE_FORMAT_META,
+  type AnimationStep,
+  type AudioScript,
+  type AudioSegment,
+  type EpisodeFormat,
+  type ExperienceBeat,
+  type ExperienceBeatPhase,
+  type GameChallenge,
+  type MatchPair,
+  type MissionTagPayload,
+  type MissionTags,
+  type NextCuriosityBlock,
+  type NextCuriosityPath,
+  type ReadSheet,
+  type TemplateType,
+  type VerifiedSource,
+  type VisualPreset
 } from '@sparkstep/shared';
 import type { StorageAdapter } from '../db.js';
 import type { WorkerEnv } from '../env.js';
@@ -161,6 +167,63 @@ function validateAudioScript(val: unknown): AudioScript | undefined {
   };
 }
 
+function validateEpisodeFormat(val: unknown): EpisodeFormat | undefined {
+  if (val === 'what-if' || val === 'solve-it' || val === 'mind-trick' || val === 'build-idea') {
+    return val;
+  }
+  return undefined;
+}
+
+function validateExperienceBeats(val: unknown): ExperienceBeat[] | undefined {
+  if (!Array.isArray(val) || val.length < 2) return undefined;
+  const validPhases: ExperienceBeatPhase[] = ['hook', 'explore', 'challenge', 'spark'];
+  const defaultWindows = ['0:00–0:20', '0:20–1:40', '1:40–2:30', '2:30–3:00'];
+  const valid: ExperienceBeat[] = [];
+  for (let i = 0; i < Math.min(4, val.length); i += 1) {
+    const item = val[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object') continue;
+    if (!isNonEmptyString(item.title) || !isNonEmptyString(item.prompt)) continue;
+    const phase = validPhases.includes(item.phase as ExperienceBeatPhase)
+      ? (item.phase as ExperienceBeatPhase)
+      : validPhases[i] ?? 'spark';
+    valid.push({
+      phase,
+      timeWindow: isNonEmptyString(item.timeWindow) ? item.timeWindow.trim() : defaultWindows[i] ?? '0:00–3:00',
+      title: item.title.trim(),
+      prompt: item.prompt.trim()
+    });
+  }
+  return valid.length === 4 ? valid : undefined;
+}
+
+function validateNextCuriosity(val: unknown): NextCuriosityBlock | undefined {
+  if (!val || typeof val !== 'object') return undefined;
+  const obj = val as Record<string, unknown>;
+  if (!isNonEmptyString(obj.discoverySummary) || !isNonEmptyString(obj.teasingQuestion)) {
+    return undefined;
+  }
+  const paths: NextCuriosityPath[] = [];
+  if (Array.isArray(obj.paths)) {
+    for (const rawPath of obj.paths.slice(0, 3)) {
+      if (!rawPath || typeof rawPath !== 'object') continue;
+      const p = rawPath as Record<string, unknown>;
+      if (!isNonEmptyString(p.title) || !isNonEmptyString(p.question)) continue;
+      paths.push({
+        title: p.title.trim(),
+        question: p.question.trim(),
+        searchQuery: isNonEmptyString(p.searchQuery) ? p.searchQuery.trim() : p.title.trim(),
+        ...(isNonEmptyString(p.url) && p.url.startsWith('https://') ? { url: p.url.trim() } : {})
+      });
+    }
+  }
+  if (paths.length === 0) return undefined;
+  return {
+    discoverySummary: obj.discoverySummary.trim(),
+    teasingQuestion: obj.teasingQuestion.trim(),
+    paths
+  };
+}
+
 function validateSynthesizedTags(
   raw: unknown,
   templateType: TemplateType
@@ -189,6 +252,22 @@ function validateSynthesizedTags(
     '[[QUIZ_PROMPT]]': obj['[[QUIZ_PROMPT]]'].trim(),
     '[[CHARACTER_CHEER]]': obj['[[CHARACTER_CHEER]]'].trim()
   };
+
+  const episodeFormat = validateEpisodeFormat(obj['[[EPISODE_FORMAT]]']);
+  if (episodeFormat) {
+    result['[[EPISODE_FORMAT]]'] = episodeFormat;
+  }
+  if (isNonEmptyString(obj['[[HOOK_QUESTION]]'])) {
+    result['[[HOOK_QUESTION]]'] = obj['[[HOOK_QUESTION]]'].trim();
+  }
+  const experienceBeats = validateExperienceBeats(obj['[[EXPERIENCE_BEATS]]']);
+  if (experienceBeats) {
+    result['[[EXPERIENCE_BEATS]]'] = experienceBeats;
+  }
+  const nextCuriosity = validateNextCuriosity(obj['[[NEXT_CURIOSITY]]']);
+  if (nextCuriosity) {
+    result['[[NEXT_CURIOSITY]]'] = nextCuriosity;
+  }
 
   if (isNonEmptyString(obj['[[ELI12_ANALOGY]]'])) {
     result['[[ELI12_ANALOGY]]'] = obj['[[ELI12_ANALOGY]]'].trim();
@@ -266,17 +345,25 @@ function buildSynthesizerPrompt(
           .join('\n')}\n`
       : '';
 
-  return `You are 1st-ep Agent 2 (Pedagogical Content Synthesizer).
+  const formatMeta = EPISODE_FORMAT_META[route.episodeFormat];
+
+  return `You are 1st-ep Agent 2 (Experience Director & Curiosity Synthesizer).
+1st-ep is a 3-Minute Curiosity Starter — NOT a dry textbook or grindy quiz app. Your goal is to spark an "Aha!" moment in 180 seconds and leave the user eager to keep exploring on their own.
 Write in warm, sharp, beginner-friendly spoken Thai — NEVER dry textbook sentences or stiff translated English!
 
-Pedagogical Quality Rules:
-1. "[[ELI12_ANALOGY]]": Must be a vivid, concrete everyday Thai analogy (at least 40 chars — e.g. ordering coffee, cooking, riding BTS) that makes the core idea click in 10 seconds.
-2. "[[AUDIO_SCRIPT]]": Natural 2-person podcast banter between เพื่อนคู่เรียน (curious friend) and ผู้เชี่ยวชาญ (friendly mentor). Use spoken Thai particles naturally, NO stiff bullet-point reading.
-3. Scenarios / Examples: Must be practical, real-life situations with plausible distractors (never obviously joke/wrong options).
-4. Ground every factual claim in the Verified Grounded Facts below when provided; never invent fake statistics or URLs.
+Pedagogical & Experience Director Rules:
+1. Episode Format is "${route.episodeFormat}" (${formatMeta.label} — ${formatMeta.tagline}).
+2. "[[HOOK_QUESTION]]": A thumb-stopping, unexpected 1-sentence question in Thai (0:00-0:20 Hook).
+3. "[[EXPERIENCE_BEATS]]": Exactly 4 beats pacing the 3-minute arc (hook 0:00–0:20, explore 0:20–1:40, challenge 1:40–2:30, spark 2:30–3:00).
+4. "[[ELI12_ANALOGY]]": Must be a vivid, concrete everyday Thai analogy (at least 40 chars — e.g. ordering coffee, cooking, riding BTS) that makes the core idea click in 10 seconds.
+5. "[[AUDIO_SCRIPT]]": Natural 2-person podcast banter between เพื่อนคู่เรียน (curious friend) and ผู้เชี่ยวชาญ (friendly mentor). Use spoken Thai particles naturally, NO stiff bullet-point reading.
+6. Scenarios / Examples: Must be practical, real-life situations with plausible distractors (never obviously joke/wrong options).
+7. "[[NEXT_CURIOSITY]]": After finishing, summarize the 1 key insight discovered, ask 1 teasing follow-up question ("แต่รู้ไหมว่า..."), and suggest 3 concrete self-study curiosity paths with searchQuery.
+8. Ground every factual claim in the Verified Grounded Facts below when provided; never invent fake statistics or URLs.
 
 Topic: "${route.topicTitle}"
 Subtitle context: "${route.topicSubtitle}"
+Episode Format: ${route.episodeFormat} (${formatMeta.label})
 VARK learning preference: ${route.varkMode}
 Template: ${route.templateType}
 ${factsBlock}
@@ -285,6 +372,14 @@ Return ONLY valid JSON matching this exact key structure (keep keys wrapped in [
   "[[TOPIC_TITLE]]": "concise engaging Thai+English title",
   "[[TOPIC_SUBTITLE]]": "1-sentence practical takeaway",
   "[[ESTIMATED_MIN]]": 3,
+  "[[EPISODE_FORMAT]]": "${route.episodeFormat}",
+  "[[HOOK_QUESTION]]": "1 unexpected hook question that stops scrolling in Thai",
+  "[[EXPERIENCE_BEATS]]": [
+    {"phase":"hook","timeWindow":"0:00–0:20","title":"...","prompt":"..."},
+    {"phase":"explore","timeWindow":"0:20–1:40","title":"...","prompt":"..."},
+    {"phase":"challenge","timeWindow":"1:40–2:30","title":"...","prompt":"..."},
+    {"phase":"spark","timeWindow":"2:30–3:00","title":"...","prompt":"..."}
+  ],
   "[[ELI12_ANALOGY]]": "fun everyday analogy in Thai explaining the core idea in 10 seconds",
   "[[AUDIO_SCRIPT]]": {
     "intro": "friendly 1-sentence Thai podcast intro",
@@ -294,11 +389,20 @@ Return ONLY valid JSON matching this exact key structure (keep keys wrapped in [
       {"speaker":"เพื่อนคู่เรียน","text":"aha follow-up question","keyWord":"2-4 word keyword"},
       {"speaker":"ผู้เชี่ยวชาญ","text":"concrete actionable takeaway","keyWord":"2-4 word keyword"}
     ],
-    "outro": "warm 1-sentence invitation to submit 1-line summary"
+    "outro": "warm 1-sentence invitation to share what sparked their curiosity"
   },
   ${templateSchemaHint}
-  "[[QUIZ_PROMPT]]": "1-line Thai reflection prompt for the user",
-  "[[CHARACTER_CHEER]]": "short supportive Thai cheer from learning buddy"
+  "[[QUIZ_PROMPT]]": "1-line Thai reflection or curiosity prompt for the user",
+  "[[CHARACTER_CHEER]]": "short supportive Thai cheer from learning buddy",
+  "[[NEXT_CURIOSITY]]": {
+    "discoverySummary": "what the learner just discovered in 1 sentence",
+    "teasingQuestion": "unanswered curiosity question starting with แต่รู้ไหมว่า...",
+    "paths": [
+      {"title":"short Thai curiosity path 1","question":"why/how question","searchQuery":"concise search query"},
+      {"title":"short Thai curiosity path 2","question":"why/how question","searchQuery":"concise search query"},
+      {"title":"short Thai curiosity path 3","question":"why/how question","searchQuery":"concise search query"}
+    ]
+  }
 }`;
 }
 
@@ -558,9 +662,22 @@ ${JSON.stringify(params.draft)}`;
 function backfillRichOptionalTags(
   synthesized: MissionTags,
   fallback: MissionTags,
-  templateType: TemplateType
+  templateType: TemplateType,
+  episodeFormat: EpisodeFormat
 ): MissionTags {
   const merged: MissionTags = { ...synthesized };
+  if (!merged['[[EPISODE_FORMAT]]']) {
+    merged['[[EPISODE_FORMAT]]'] = fallback['[[EPISODE_FORMAT]]'] ?? episodeFormat;
+  }
+  if (!merged['[[HOOK_QUESTION]]'] && fallback['[[HOOK_QUESTION]]']) {
+    merged['[[HOOK_QUESTION]]'] = fallback['[[HOOK_QUESTION]]'];
+  }
+  if (!merged['[[EXPERIENCE_BEATS]]'] && fallback['[[EXPERIENCE_BEATS]]']) {
+    merged['[[EXPERIENCE_BEATS]]'] = fallback['[[EXPERIENCE_BEATS]]'];
+  }
+  if (!merged['[[NEXT_CURIOSITY]]'] && fallback['[[NEXT_CURIOSITY]]']) {
+    merged['[[NEXT_CURIOSITY]]'] = fallback['[[NEXT_CURIOSITY]]'];
+  }
   if (!merged['[[ELI12_ANALOGY]]'] && fallback['[[ELI12_ANALOGY]]']) {
     merged['[[ELI12_ANALOGY]]'] = fallback['[[ELI12_ANALOGY]]'];
   }
@@ -577,15 +694,15 @@ function backfillRichOptionalTags(
 }
 
 /**
- * Agent 2: Grounded Tag Synthesizer
- * Crew Pipeline: Safety Sentinel -> Real-Source Researcher -> Groq/Gemini Synthesizer -> Fallback Cache.
+ * Agent 2: Grounded Tag Synthesizer & Experience Director
+ * Crew Pipeline: Safety Sentinel -> Real-Source Researcher -> Groq/Gemini Synthesizer -> Experience Director -> Next Curiosity.
  */
 export async function fillMissionTags(
   route: CurriculumRouteResult,
   options: TagFillerOptions = {}
 ): Promise<MissionTagPayload> {
   const missionId = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-  const cacheKey = `${route.topicId}:${route.templateType}:${route.varkMode}`;
+  const cacheKey = `${route.topicId}:${route.templateType}:${route.varkMode}:${route.episodeFormat}`;
 
   if (options.storage && !options.forceFallback) {
     const cached = await options.storage.getCachedMission(cacheKey);
@@ -623,7 +740,8 @@ export async function fillMissionTags(
     topicTitle: route.topicTitle,
     topicSubtitle: route.topicSubtitle,
     templateType: route.templateType,
-    varkMode: route.varkMode
+    varkMode: route.varkMode,
+    episodeFormat: route.episodeFormat
   });
 
   let tags: MissionTags | null = null;
@@ -640,7 +758,7 @@ export async function fillMissionTags(
       fetchImpl
     );
     if (groqTags) {
-      tags = backfillRichOptionalTags(groqTags, fallbackTags, route.templateType);
+      tags = backfillRichOptionalTags(groqTags, fallbackTags, route.templateType, route.episodeFormat);
       usedProvider = 'groq';
       synthesizerLabel = `groq:${groqModel}`;
     }
@@ -656,7 +774,7 @@ export async function fillMissionTags(
       fetchImpl
     );
     if (geminiTags) {
-      tags = backfillRichOptionalTags(geminiTags, fallbackTags, route.templateType);
+      tags = backfillRichOptionalTags(geminiTags, fallbackTags, route.templateType, route.episodeFormat);
       usedProvider = 'gemini';
       synthesizerLabel = `gemini:${geminiModel}`;
     }
@@ -685,7 +803,7 @@ export async function fillMissionTags(
         fetchImpl
       });
       if (refined) {
-        tags = backfillRichOptionalTags(refined, fallbackTags, route.templateType);
+        tags = backfillRichOptionalTags(refined, fallbackTags, route.templateType, route.episodeFormat);
         critique = evaluateTagsQuality(tags, route.templateType);
         refinedByCritic = true;
       }
@@ -698,6 +816,9 @@ export async function fillMissionTags(
     tags['[[SOURCE_URL]]'] = primarySource.url;
   }
 
+  const finalEpisodeFormat = tags['[[EPISODE_FORMAT]]'] ?? route.episodeFormat;
+  const finalNextCuriosity = tags['[[NEXT_CURIOSITY]]'];
+
   const finalSource: MissionTagPayload['source'] =
     dossier.sources.length > 0 && usedProvider !== 'fallback_cache'
       ? 'crew_grounded'
@@ -707,7 +828,9 @@ export async function fillMissionTags(
     'Agent 0: Safety Sentinel (Pass)',
     `Agent 1: Researcher (${dossier.traceLabel})`,
     `Agent 2: Synthesizer (${synthesizerLabel})`,
-    `Agent 2.5: Quality Critic (${critique.score}/100${refinedByCritic ? ', refined' : ''})`
+    `Agent 2.2: Experience Director (${finalEpisodeFormat}, 180s 4-beat arc)`,
+    `Agent 2.5: Quality Critic (${critique.score}/100${refinedByCritic ? ', refined' : ''})`,
+    `Agent 2.8: Next Curiosity (${finalNextCuriosity?.paths.length ?? 0} paths)`
   ];
 
   const payload: MissionTagPayload = {
@@ -716,6 +839,8 @@ export async function fillMissionTags(
     templateType: route.templateType,
     route: route.route,
     varkMode: route.varkMode,
+    episodeFormat: finalEpisodeFormat,
+    ...(finalNextCuriosity ? { nextCuriosity: finalNextCuriosity } : {}),
     source: finalSource,
     safetyPassed: true,
     ...(dossier.sources.length > 0 ? { sources: dossier.sources } : {}),

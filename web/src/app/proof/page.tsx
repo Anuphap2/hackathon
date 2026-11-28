@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Award,
   ShieldCheck,
@@ -17,6 +18,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { NextCuriosityCard } from '@/components/NextCuriosityCard';
 import { StarCharacter } from '@/components/StarCharacter';
 import {
   loadActiveMission,
@@ -31,6 +33,7 @@ import {
   getActiveMission,
   generateMission,
   type MissionTagPayload,
+  type NextCuriosityPath,
   type ProofArtifact,
   type TemplateType,
   type VarkMode,
@@ -51,6 +54,7 @@ const TEMPLATE_LABELS: Record<TemplateType, string> = {
 };
 
 export default function ProofPage() {
+  const router = useRouter();
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
   const [userHash, setUserHash] = useState<string>('');
   const [summaryText, setSummaryText] = useState<string>('');
@@ -59,6 +63,7 @@ export default function ProofPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sendingLine, setSendingLine] = useState<boolean>(false);
   const [sentSuccessToast, setSentSuccessToast] = useState<string | null>(null);
+  const [exploringTitle, setExploringTitle] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,25 +171,50 @@ export default function ProofPage() {
     }
   };
 
-  const topicTitle = mission?.tags?.['[[TOPIC_TITLE]]'] || 'สรุปความเข้าใจ 1 บรรทัด';
+  const handleExploreNextPath = async (path: NextCuriosityPath) => {
+    if (exploringTitle) return;
+    setExploringTitle(path.title);
+    setErrorMsg(null);
+    try {
+      const activeUserHash = userHash || getStoredUserHash();
+      const nextMission = await generateMission({
+        userHash: activeUserHash,
+        customTopic: `${path.title}: ${path.question}`.slice(0, 160),
+      });
+      if (!nextMission.safetyPassed) {
+        setErrorMsg(nextMission.safetyReason || 'ไม่สามารถเปิด Episode ใหม่ได้');
+        return;
+      }
+      saveActiveMission(nextMission);
+      router.push(nextMission.route);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'ไม่สามารถเปิด Episode ถัดไปได้'
+      );
+    } finally {
+      setExploringTitle(null);
+    }
+  };
+
+  const topicTitle = mission?.tags?.['[[TOPIC_TITLE]]'] || '04 Spark · สรุปสิ่งที่เพิ่งค้นพบ';
   const topicSubtitle = mission?.tags?.['[[TOPIC_SUBTITLE]]'] || '';
   const quizPrompt =
     mission?.tags?.['[[QUIZ_PROMPT]]'] ||
-    'เขียนสรุปใจความสำคัญ 1 บรรทัด หรือสิ่งที่คุณจะนำไปลงมือทำจริง';
+    'เขียนสรุปสิ่งที่เพิ่ง "อ๋อ!" หรือคำถามที่คุณอยากไปค้นต่อ 1 บรรทัด';
 
   return (
-    <AppShell title="สรุป 1 บรรทัดของคุณ" backHref="/mission">
+    <AppShell title="04 Spark · สิ่งที่ค้นพบ & ไปต่อ" backHref="/mission">
       <div className="space-y-4">
         {/* Mission Context Bar */}
         <div className="bg-white rounded-2xl p-4 border border-line shadow-xs">
           <div className="flex items-center justify-between text-xs text-muted mb-1.5">
             <span className="font-semibold text-ink flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-brand" />
-              ตรวจสรุป 1 บรรทัดของคุณ
+              <Sparkles className="w-4 h-4 text-brand" />
+              04 Spark (2:30–3:00)
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
               <Clock className="w-3 h-3 text-brand" />
-              1 นาที
+              30 วินาทีสุดท้าย
             </span>
           </div>
           <h1 className="text-sm font-bold text-ink leading-snug">{topicTitle}</h1>
@@ -221,7 +251,7 @@ export default function ProofPage() {
               <div>
                 <div className="flex items-center justify-between text-xs mb-1.5">
                   <label htmlFor="summary" className="font-bold text-ink">
-                    สรุป 1 บรรทัดของคุณ
+                    สิ่งที่คุณเพิ่งค้นพบ หรือคำถามที่อยากรู้ต่อ (1 บรรทัด)
                   </label>
                   <span
                     className={`text-[11px] font-medium ${
@@ -272,17 +302,17 @@ export default function ProofPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || !summaryText.trim()}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
               >
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>กำลังตรวจสรุป 1 บรรทัดของคุณ...</span>
+                    <span>กำลังบันทึก Spark & เตรียม Next Curiosity...</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4" />
-                    <span>บันทึกสรุปการเรียน</span>
+                    <span>ปิดตอน & ดู Next Curiosity ของคุณ</span>
                   </>
                 )}
               </button>
@@ -356,7 +386,7 @@ export default function ProofPage() {
             <div className="bg-white rounded-2xl p-4.5 border border-line shadow-xs space-y-3.5">
               <div>
                 <span className="text-[11px] font-bold tracking-wider text-muted block mb-1">
-                  สรุป 1 บรรทัดที่บันทึกไว้
+                  Spark ที่คุณบันทึกไว้
                 </span>
                 <p className="text-xs font-semibold text-ink bg-surface p-3 rounded-xl border border-line leading-relaxed">
                   &ldquo;{artifact.sanitizedSummary}&rdquo;
@@ -375,6 +405,13 @@ export default function ProofPage() {
                 </div>
               )}
             </div>
+
+            {/* Your Next Curiosity — Continue learning beyond the app */}
+            <NextCuriosityCard
+              mission={mission}
+              onExploreTopic={handleExploreNextPath}
+              exploringTitle={exploringTitle}
+            />
 
             {/* LINE Flex Message Card Preview */}
             <div className="bg-brand rounded-2xl p-4 text-white shadow-md space-y-3">

@@ -1,4 +1,5 @@
 import type {
+  EpisodeFormat,
   MissionTagPayload,
   ProofArtifact,
   SimulatorChatMessage,
@@ -11,12 +12,17 @@ export type {
   AnimationStep,
   AudioScript,
   AudioSegment,
+  EpisodeFormat,
+  ExperienceBeat,
+  ExperienceBeatPhase,
   GameChallenge,
   LearningRoadmap,
   MatchPair,
   MissionTagPayload,
   MissionTags,
   MissionTopic,
+  NextCuriosityBlock,
+  NextCuriosityPath,
   PlayRoute,
   ProofArtifact,
   ReadSheet,
@@ -31,7 +37,12 @@ export type {
   VisualPreset,
 } from '@sparkstep/shared';
 
-export { PRESET_TOPICS, TEMPLATE_TO_ROUTE, renderTagTemplate } from '@sparkstep/shared';
+export {
+  EPISODE_FORMAT_META,
+  PRESET_TOPICS,
+  TEMPLATE_TO_ROUTE,
+  renderTagTemplate,
+} from '@sparkstep/shared';
 
 export function formatMissionSourceLabel(
   source: MissionTagPayload['source']
@@ -74,6 +85,7 @@ export interface GenerateMissionPayload {
   customTopic?: string;
   varkMode?: VarkMode;
   preferredTemplate?: TemplateType;
+  preferredFormat?: EpisodeFormat;
 }
 
 export interface SubmitProofPayload {

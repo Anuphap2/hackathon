@@ -1,4 +1,4 @@
-import type { TemplateType, VarkMode } from '@sparkstep/shared';
+import type { EpisodeFormat, TemplateType, VarkMode } from '@sparkstep/shared';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { routeCurriculum } from './agents/curriculumRouter.js';
@@ -41,6 +41,16 @@ function isValidTemplate(val: unknown): val is TemplateType | 'auto' {
     val === 'visual' ||
     val === 'read' ||
     val === 'audio'
+  );
+}
+
+function isValidEpisodeFormat(val: unknown): val is EpisodeFormat | 'auto' {
+  return (
+    val === 'auto' ||
+    val === 'what-if' ||
+    val === 'solve-it' ||
+    val === 'mind-trick' ||
+    val === 'build-idea'
   );
 }
 
@@ -252,11 +262,16 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       ? body.preferredTemplate
       : 'auto';
 
+    const preferredFormat = isValidEpisodeFormat(body.preferredFormat)
+      ? body.preferredFormat
+      : 'auto';
+
     const route = routeCurriculum({
       topicId: typeof body.topicId === 'string' ? body.topicId : undefined,
       customTopic: typeof body.customTopic === 'string' ? body.customTopic : undefined,
       varkMode,
-      preferredTemplate
+      preferredTemplate,
+      preferredFormat
     });
 
     if (!route.safetyPassed) {

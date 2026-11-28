@@ -1572,3 +1572,56 @@ test('Flex Cards: all non-image cards share one unified pattern while image card
     assert.equal(footer.paddingTop, '4px', `${name}: footer paddingTop`);
   }
 });
+
+test('Curiosity Starter: EpisodeFormat routing, 4-beat Experience Director, and Next Curiosity paths', async () => {
+  // 1. Curated topics map to distinct Episode Formats
+  const gitRoute = routeCurriculum({ topicId: 'git-branching', varkMode: 'K' });
+  assert.equal(gitRoute.episodeFormat, 'solve-it');
+
+  const financeRoute = routeCurriculum({ topicId: 'personal-finance-503020', varkMode: 'V' });
+  assert.equal(financeRoute.episodeFormat, 'what-if');
+
+  const uiRoute = routeCurriculum({ topicId: 'ui-visual-hierarchy', varkMode: 'V' });
+  assert.equal(uiRoute.episodeFormat, 'mind-trick');
+
+  const aiRoute = routeCurriculum({ topicId: 'ai-prompting', varkMode: 'R' });
+  assert.equal(aiRoute.episodeFormat, 'build-idea');
+
+  // 2. Fallback mission contains 4-beat 3-minute arc, hook question, and Next Curiosity paths
+  const gitMission = await fillMissionTags(gitRoute, { env: {}, forceFallback: true });
+  assert.equal(gitMission.episodeFormat, 'solve-it');
+  assert.ok(gitMission.tags['[[HOOK_QUESTION]]']);
+  assert.equal(gitMission.tags['[[EXPERIENCE_BEATS]]']?.length, 4);
+  assert.deepEqual(
+    gitMission.tags['[[EXPERIENCE_BEATS]]']?.map((b) => b.phase),
+    ['hook', 'explore', 'challenge', 'spark']
+  );
+  assert.ok(gitMission.nextCuriosity);
+  assert.ok(gitMission.nextCuriosity.teasingQuestion.length > 10);
+  assert.equal(gitMission.nextCuriosity.paths.length, 3);
+  assert.ok(gitMission.crewTrace?.some((t) => t.includes('Experience Director')));
+  assert.ok(gitMission.crewTrace?.some((t) => t.includes('Next Curiosity')));
+
+  // 3. API /api/mission/generate respects preferredFormat override on custom topics
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const app = createApp({ storage, forceFallback: true });
+  const res = await app.request('/api/mission/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      userHash: 'u_curiosity_1',
+      customTopic: 'Quantum Entanglement',
+      varkMode: 'V',
+      preferredFormat: 'mind-trick'
+    })
+  });
+  assert.equal(res.status, 200);
+  const payload = (await res.json()) as {
+    episodeFormat?: string;
+    nextCuriosity?: { paths?: unknown[] };
+    tags?: Record<string, unknown>;
+  };
+  assert.equal(payload.episodeFormat, 'mind-trick');
+  assert.equal(payload.tags?.['[[EPISODE_FORMAT]]'], 'mind-trick');
+  assert.ok(Array.isArray(payload.nextCuriosity?.paths) && payload.nextCuriosity.paths.length === 3);
+});

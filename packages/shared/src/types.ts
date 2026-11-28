@@ -4,6 +4,30 @@ export type TemplateType = 'matching' | 'visual' | 'read' | 'audio';
 
 export type PlayRoute = '/play/matching' | '/play/visual' | '/play/read' | '/play/audio';
 
+export type EpisodeFormat = 'what-if' | 'solve-it' | 'mind-trick' | 'build-idea';
+
+export type ExperienceBeatPhase = 'hook' | 'explore' | 'challenge' | 'spark';
+
+export interface ExperienceBeat {
+  phase: ExperienceBeatPhase;
+  timeWindow: string;
+  title: string;
+  prompt: string;
+}
+
+export interface NextCuriosityPath {
+  title: string;
+  question: string;
+  searchQuery: string;
+  url?: string;
+}
+
+export interface NextCuriosityBlock {
+  discoverySummary: string;
+  teasingQuestion: string;
+  paths: NextCuriosityPath[];
+}
+
 export interface MatchPair {
   id: string;
   term: string;
@@ -108,6 +132,10 @@ export interface MissionTags {
   '[[CHARACTER_CHEER]]': string;
   '[[SOURCE_TITLE]]'?: string;
   '[[SOURCE_URL]]'?: string;
+  '[[EPISODE_FORMAT]]'?: EpisodeFormat;
+  '[[HOOK_QUESTION]]'?: string;
+  '[[EXPERIENCE_BEATS]]'?: ExperienceBeat[];
+  '[[NEXT_CURIOSITY]]'?: NextCuriosityBlock;
 }
 
 export interface MissionTagPayload {
@@ -116,6 +144,8 @@ export interface MissionTagPayload {
   templateType: TemplateType;
   route: PlayRoute;
   varkMode: VarkMode;
+  episodeFormat?: EpisodeFormat;
+  nextCuriosity?: NextCuriosityBlock;
   source: 'crew_grounded' | 'gemini' | 'groq' | 'fallback_cache';
   safetyPassed: boolean;
   safetyReason?: string;
@@ -132,6 +162,8 @@ export interface MissionTopic {
   estimatedMin: number;
   recommendedTemplates: TemplateType[];
   keywords: string[];
+  episodeFormat?: EpisodeFormat;
+  hookQuestion?: string;
 }
 
 export interface UserProfile {

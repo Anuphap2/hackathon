@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
+import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
 import { FlashcardDeck } from '@/components/FlashcardDeck';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
 import { StarCharacter } from '@/components/StarCharacter';
@@ -325,71 +326,50 @@ export default function MatchingPlayPage() {
 
   const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'ภารกิจจับคู่คำศัพท์';
   const topicSubtitle = mission.tags?.['[[TOPIC_SUBTITLE]]'] || '';
-  const estimatedMin = mission.tags?.['[[ESTIMATED_MIN]]'] || 3;
   const analogyText = mission.tags?.['[[ELI12_ANALOGY]]'] || '';
   const audioScript = mission.tags?.['[[AUDIO_SCRIPT]]'];
   const cheerText =
     mission.tags?.['[[CHARACTER_CHEER]]'] || 'ยอดเยี่ยมมาก! คุณจับคู่คำศัพท์และพิชิตโจทย์ท้าทายครบแล้ว';
 
   const currentChallenge = challenges[challengeIndex];
+  const activeBeat =
+    playTab === 'matching' && isStage1Finished && isStage2Finished
+      ? 'spark'
+      : playTab === 'matching'
+        ? 'challenge'
+        : 'explore';
 
   return (
     <AppShell title={topicTitle} subtitle={topicSubtitle} backHref="/mission">
       <div className="space-y-4">
-        {/* Mission Info Bar */}
-        <div className="bg-white rounded-2xl p-4 border border-line shadow-xs">
-          <div className="flex items-center justify-between text-xs text-muted mb-1.5">
-            <span className="font-semibold text-ink flex items-center gap-1.5">
-              <Swords className="w-4 h-4 text-brand" />
-              เกม 2 ด่าน (จับคู่ + ทายโจทย์จริง)
-            </span>
-            <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
-              <Clock className="w-3 h-3 text-brand" />
-              {estimatedMin} นาที
+        <EpisodeExperienceHeader
+          mission={mission}
+          activeBeat={activeBeat}
+          icon={<Swords className="w-3.5 h-3.5 text-brand" />}
+          modeLabel="เกม 2 ด่าน (จับคู่ + ทายโจทย์)"
+        />
+
+        {/* Progress Bar & Combo Streak */}
+        <div className="bg-white rounded-2xl px-4 py-3 border border-line shadow-xs">
+          <div className="flex items-center justify-between text-[11px] mb-1">
+            <div className="flex items-center gap-1.5">
+              <span className="text-muted font-medium">ด่าน 1: จับคู่คำศัพท์</span>
+              {streak >= 2 && (
+                <span className="inline-flex items-center gap-1 font-bold text-accent-icon bg-accent-tint/80 px-1.5 py-0.2 rounded-md text-[10px] animate-pulse">
+                  <Zap className="w-3 h-3 fill-amber-500 text-amber-500" />
+                  ต่อเนื่อง x{streak}!
+                </span>
+              )}
+            </div>
+            <span className="font-bold text-brand">
+              {score} คะแนน · {completedCount}/{totalPairs} คู่
             </span>
           </div>
-          <h1 className="text-sm font-bold text-ink leading-snug">{topicTitle}</h1>
-          {topicSubtitle && (
-            <p className="text-xs text-muted mt-1 leading-relaxed">{topicSubtitle}</p>
-          )}
-
-          {/* ELI12 10-Second Analogy Highlight Card */}
-          {analogyText && (
-            <div className="mt-3 bg-accent-tint/70 border border-accent-line rounded-xl p-3 flex items-start gap-2.5">
-              <Lightbulb className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-ink block">
-                  เปรียบเทียบให้เห็นภาพใน 10 วิ
-                </span>
-                <p className="text-xs text-accent-ink-strong font-medium leading-relaxed mt-0.5">
-                  &ldquo;{analogyText}&rdquo;
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Progress Bar & Combo Streak */}
-          <div className="mt-3 pt-2.5 border-t border-line/70">
-            <div className="flex items-center justify-between text-[11px] mb-1">
-              <div className="flex items-center gap-1.5">
-                <span className="text-muted font-medium">ด่าน 1: จับคู่คำศัพท์</span>
-                {streak >= 2 && (
-                  <span className="inline-flex items-center gap-1 font-bold text-accent-icon bg-accent-tint/80 px-1.5 py-0.2 rounded-md text-[10px] animate-pulse">
-                    <Zap className="w-3 h-3 fill-amber-500 text-amber-500" />
-                    ต่อเนื่อง x{streak}!
-                  </span>
-                )}
-              </div>
-              <span className="font-bold text-brand">
-                {score} คะแนน · {completedCount}/{totalPairs} คู่
-              </span>
-            </div>
-            <div className="w-full bg-line/60 h-2 rounded-full overflow-hidden">
-              <div
-                className="bg-brand h-full transition-all duration-300 rounded-full"
-                style={{ width: `${(completedCount / totalPairs) * 100}%` }}
-              />
-            </div>
+          <div className="w-full bg-line/60 h-2 rounded-full overflow-hidden">
+            <div
+              className="bg-brand h-full transition-all duration-300 rounded-full"
+              style={{ width: `${(completedCount / totalPairs) * 100}%` }}
+            />
           </div>
         </div>
 
@@ -673,9 +653,9 @@ export default function MatchingPlayPage() {
             <div className="pt-1 border-t border-brand/20 flex items-center gap-2">
               <Link
                 href="/proof"
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm"
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm min-h-[44px]"
               >
-                <span>ไปเขียนสรุป 1 บรรทัดรับการ์ดสรุปการเรียน</span>
+                <span>ไปต่อ 04 Spark: บันทึกสิ่งที่ค้นพบ & Next Curiosity</span>
                 <ArrowRight className="w-4 h-4 text-accent" />
               </Link>
             </div>

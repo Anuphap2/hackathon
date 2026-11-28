@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
+import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
 import { StarCharacter } from '@/components/StarCharacter';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
@@ -151,7 +152,6 @@ export default function ReadPlayPage() {
 
   const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'สรุปสั้น 1 หน้า';
   const topicSubtitle = mission.tags?.['[[TOPIC_SUBTITLE]]'] || '';
-  const estimatedMin = mission.tags?.['[[ESTIMATED_MIN]]'] || 3;
   const analogyText = mission.tags?.['[[ELI12_ANALOGY]]'] || '';
   const audioScript = mission.tags?.['[[AUDIO_SCRIPT]]'];
   const quizPrompt = mission.tags?.['[[QUIZ_PROMPT]]'] || 'ลองทบทวน 3 ข้อนี้ว่าคุณจะนำไปประยุกต์ใช้อย่างไร?';
@@ -167,38 +167,12 @@ export default function ReadPlayPage() {
   return (
     <AppShell title={topicTitle} subtitle={topicSubtitle} backHref="/mission">
       <div className="space-y-4">
-        {/* Mission Info Bar */}
-        <div className="bg-white rounded-2xl p-4 border border-line shadow-xs">
-          <div className="flex items-center justify-between text-xs text-muted mb-1.5">
-            <span className="font-semibold text-ink flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 text-brand" />
-              สรุปสั้น 1 หน้า (พร้อมเสียงเล่า)
-            </span>
-            <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
-              <Clock className="w-3 h-3 text-brand" />
-              {estimatedMin} นาที
-            </span>
-          </div>
-          <h1 className="text-sm font-bold text-ink leading-snug">{topicTitle}</h1>
-          {topicSubtitle && (
-            <p className="text-xs text-muted mt-1 leading-relaxed">{topicSubtitle}</p>
-          )}
-
-          {/* ELI12 10-Second Analogy Highlight Card */}
-          {analogyText && (
-            <div className="mt-3 bg-accent-tint/70 border border-accent-line rounded-xl p-3 flex items-start gap-2.5">
-              <Lightbulb className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-ink block">
-                  เปรียบเทียบให้เห็นภาพใน 10 วิ
-                </span>
-                <p className="text-xs text-accent-ink-strong font-medium leading-relaxed mt-0.5">
-                  &ldquo;{analogyText}&rdquo;
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
+        <EpisodeExperienceHeader
+          mission={mission}
+          activeBeat="explore"
+          icon={<BookOpen className="w-3.5 h-3.5 text-brand" />}
+          modeLabel="อ่านสรุปกระชับ (พร้อมเสียงเล่า)"
+        />
 
         {/* PROMINENT AudioStoryPlayer: ไม่สะดวกอ่าน? กดฟังได้เลย */}
         <AudioStoryPlayer
@@ -322,13 +296,13 @@ export default function ReadPlayPage() {
 
         <MissionSourcesCard mission={mission} />
 
-        {/* CTA to Proof */}
+        {/* CTA to Spark & Next Curiosity */}
         <div className="pt-2">
           <Link
             href="/proof"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm min-h-[44px]"
           >
-            <span>เข้าใจแล้ว ไปเขียนสรุป 1 บรรทัดรับการ์ดสรุปการเรียน</span>
+            <span>ไปต่อ 04 Spark: บันทึกสิ่งที่ค้นพบ & Next Curiosity</span>
             <ArrowRight className="w-4 h-4 text-accent" />
           </Link>
         </div>

@@ -1,9 +1,12 @@
 import type {
   AnimationStep,
   AudioScript,
+  EpisodeFormat,
+  ExperienceBeat,
   GameChallenge,
   MatchPair,
   MissionTags,
+  NextCuriosityBlock,
   ReadSheet,
   TemplateType,
   VarkMode,
@@ -14,6 +17,10 @@ interface TopicFallbackTemplates {
   title: string;
   subtitle: string;
   estimatedMin: number;
+  episodeFormat: EpisodeFormat;
+  hookQuestion: string;
+  experienceBeats: ExperienceBeat[];
+  nextCuriosity: NextCuriosityBlock;
   eli12Analogy: string;
   audioScript: AudioScript;
   animationSteps: AnimationStep[];
@@ -45,6 +52,58 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
     title: 'AI Prompting 101: สูตรสั่ง AI ให้แม่นในครั้งเดียว',
     subtitle: 'ใช้โครงสร้าง Role + Context + Task + Format ลดเวลาแก้คำตอบซ้ำ',
     estimatedMin: 3,
+    episodeFormat: 'build-idea',
+    hookQuestion:
+      'ทำไมสั่ง AI ด้วยประโยคที่ยาวกว่าเดิมไม่กี่คำ ถึงเปลี่ยนคำตอบธรรมดาให้เอาไปใช้จริงได้ในรอบเดียว?',
+    experienceBeats: [
+      {
+        phase: 'hook',
+        timeWindow: '0:00–0:20',
+        title: 'จุดเอ๊ะ',
+        prompt: 'ลองสังเกตว่าทำไมคำสั่ง "ช่วยสรุปหน่อย" ถึงมักได้คำตอบกว้างจนใช้ยาก'
+      },
+      {
+        phase: 'explore',
+        timeWindow: '0:20–1:40',
+        title: 'สำรวจสูตร 4 ชิ้น',
+        prompt: 'เปิดดูว่า Role, Context, Task และ Format เปลี่ยนคุณภาพคำตอบยังไง'
+      },
+      {
+        phase: 'challenge',
+        timeWindow: '1:40–2:30',
+        title: 'ลองแก้โจทย์จริง',
+        prompt: 'ลองประกอบคำสั่งหรือปรับระดับความชัดของ Prompt ให้ตรงสถานการณ์'
+      },
+      {
+        phase: 'spark',
+        timeWindow: '2:30–3:00',
+        title: 'Spark & ต่อยอด',
+        prompt: 'จดไอเดีย Prompt แรกของคุณ แล้วต่อยอดสู่เทคนิคขั้นต่อไป'
+      }
+    ],
+    nextCuriosity: {
+      discoverySummary:
+        'คุณเพิ่งค้นพบว่าแค่เพิ่ม Role + Context + Format ก็ลดการเดาของ AI ได้เกินครึ่ง',
+      teasingQuestion:
+        'แต่รู้ไหมว่า... ถ้าเราส่งตัวอย่างคำตอบที่ชอบให้ AI ดูแค่ 2 ชิ้นก่อนสั่งงาน ผลลัพธ์จะเปลี่ยนไปขนาดไหน?',
+      paths: [
+        {
+          title: 'ลองเทคนิค Few-Shot Prompting',
+          question: 'ทำไมการยกตัวอย่าง 2-3 ข้อถึงแม่นกว่าการอธิบายยาวๆ?',
+          searchQuery: 'Few-shot prompting examples'
+        },
+        {
+          title: 'เจาะลึก Chain-of-Thought',
+          question: 'ทำไมคำว่า "ลองคิดทีละขั้น" ถึงช่วยให้ AI แก้โจทย์ยากได้ดีขึ้น?',
+          searchQuery: 'Chain of thought prompting explained'
+        },
+        {
+          title: 'สร้าง System Prompt ส่วนตัว',
+          question: 'ออกแบบคู่มือผู้ช่วย AI สำหรับงานประจำของคุณเอง',
+          searchQuery: 'System prompt template productivity'
+        }
+      ]
+    },
     eli12Analogy:
       'สั่ง AI ก็เหมือนสั่งชานมไข่มุกที่ร้าน: ถ้าบอกแค่ "เอาแก้วหนึ่ง" บาริสต้าก็ต้องเดา แต่ถ้าบอกว่า "ชานมไต้หวัน หวาน 25% ไข่มุกน้อย แก้วกลาง" (Role + Context + Task + Format) ก็ได้แก้วที่ถูกใจในครั้งเดียว!',
     audioScript: {
@@ -210,6 +269,58 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
     title: 'Personal Finance 50/30/20: แบ่งเงินเดือนให้เหลือเก็บ',
     subtitle: 'สมดุลรายจ่ายจำเป็น 50% ความสุข 30% และเงินออม/ลงทุน 20%',
     estimatedMin: 3,
+    episodeFormat: 'what-if',
+    hookQuestion:
+      'จะเกิดอะไรขึ้นถ้าวันเงินเดือนออก คุณแยกเงินเก็บออกก่อนใช้แค่ 20% แทนการรอเหลือปลายเดือน?',
+    experienceBeats: [
+      {
+        phase: 'hook',
+        timeWindow: '0:00–0:20',
+        title: 'สมมติถ้าเริ่มวันนี้',
+        prompt: 'ทำไมคนที่รอ "เหลือค่อยเก็บ" ถึงมักจบเดือนด้วยเลขศูนย์ แม้รายได้เพิ่มขึ้น?'
+      },
+      {
+        phase: 'explore',
+        timeWindow: '0:20–1:40',
+        title: 'สำรวจถาดเงิน 3 ช่อง',
+        prompt: 'ดูสัดส่วน 50% Needs / 30% Wants / 20% Savings ที่ใช้ได้จริงแบบไม่ตึงเกินไป'
+      },
+      {
+        phase: 'challenge',
+        timeWindow: '1:40–2:30',
+        title: 'ลองจัดงบด้วยตัวเอง',
+        prompt: 'ลองปรับสัดส่วนออมหรือแยก Need กับ Want จากสถานการณ์จริง'
+      },
+      {
+        phase: 'spark',
+        timeWindow: '2:30–3:00',
+        title: 'Spark & ต่อยอด',
+        prompt: 'เลือกตัวเลขแรกของคุณ แล้วดูว่าดอกเบี้ยทบต้นกับเงินสำรองฉุกเฉินเชื่อมกันยังไง'
+      }
+    ],
+    nextCuriosity: {
+      discoverySummary:
+        'คุณเพิ่งค้นพบว่า "ลำดับการโอนเงิน" สำคัญกว่าการจดรายจ่ายทุกบาท',
+      teasingQuestion:
+        'แต่รู้ไหมว่า... เงิน 20% ที่แยกไว้ในวันแรก ถ้าเอาไปพักไว้ผิดที่ เงินเฟ้อจะค่อยๆ กัดกินมูลค่ามันยังไง?',
+      paths: [
+        {
+          title: 'รู้จักเงินสำรองฉุกเฉิน 6 เดือน',
+          question: 'ทำไมต้องมีเงินก้อนนี้ก่อนเริ่มลงทุนสินทรัพย์เสี่ยง?',
+          searchQuery: 'Emergency fund 6 months rule'
+        },
+        {
+          title: 'พลังของ Compound Interest',
+          question: 'เริ่มออมเร็วขึ้น 5 ปี ทำให้ปลายทางต่างกันแค่ไหน?',
+          searchQuery: 'Compound interest rule of 72'
+        },
+        {
+          title: 'ตั้งระบบโอนอัตโนมัติ (Pay Yourself First)',
+          question: 'จัด 2-3 บัญชีแยกหน้าที่ไม่ให้เงินปนกัน',
+          searchQuery: 'Pay yourself first automated savings'
+        }
+      ]
+    },
     eli12Analogy:
       'คิดซะว่าเงินเดือนคือ "ถาดข้าว 3 ช่อง": ช่องใหญ่สุด 50% ไว้เติมพลังชีวิต (ค่าห้อง-ข้าว), ช่องกลาง 30% เป็นขนมที่ชอบกินได้ไม่รู้สึกผิด และช่อง 20% คือเมล็ดพันธุ์ที่รีบเก็บใส่กระปุกตั้งแต่วันแรกก่อนใครจะมากินหมด!',
     audioScript: {
@@ -375,6 +486,58 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
     title: 'Git Branching & PR Flow: แยกโค้ดทำงานแบบไม่พัง',
     subtitle: 'เข้าใจ main, feature branch, commit และ Pull Request ใน 3 นาที',
     estimatedMin: 3,
+    episodeFormat: 'solve-it',
+    hookQuestion:
+      'ทำไม Git ถึงย้อนเวลากลับไปก่อนโค้ดพังได้ — แล้วถ้า 2 คนแก้ไฟล์เดียวกันพร้อมกันล่ะ?',
+    experienceBeats: [
+      {
+        phase: 'hook',
+        timeWindow: '0:00–0:20',
+        title: 'โจทย์ชวนคิด',
+        prompt: 'ถ้าแก้โค้ดบน main ตรงๆ พร้อมกันหลายคน อะไรคือจุดที่ทำให้ทั้งทีมสะดุด?'
+      },
+      {
+        phase: 'explore',
+        timeWindow: '0:20–1:40',
+        title: 'สำรวจเส้นเวลา Branch',
+        prompt: 'ดูว่า main, feature branch, commit และ PR ทำงานประสานกันยังไง'
+      },
+      {
+        phase: 'challenge',
+        timeWindow: '1:40–2:30',
+        title: 'แก้สถานการณ์ทีม',
+        prompt: 'ตัดสินใจเลือกวิธีแยกงานและเปิด PR ให้เพื่อนตรวจอย่างปลอดภัย'
+      },
+      {
+        phase: 'spark',
+        timeWindow: '2:30–3:00',
+        title: 'Spark & ต่อยอด',
+        prompt: 'เก็บแก่นสำคัญ แล้วลองไปดูต่อว่า Git Merge กับ Merge Conflict ทำงานยังไง'
+      }
+    ],
+    nextCuriosity: {
+      discoverySummary:
+        'คุณเพิ่งค้นพบว่า Git เก็บประวัติการเปลี่ยนแปลงเป็นจุดเซฟ และแยกพื้นที่ลองผ่าน Branch ได้',
+      teasingQuestion:
+        'แต่รู้ไหมว่า... ถ้านักพัฒนา 2 คนแก้ไขไฟล์เดียวกันบรรทัดเดียวกันพร้อมกัน Git จะจัดการอย่างไร?',
+      paths: [
+        {
+          title: 'ลองศึกษา Git Merge vs Rebase',
+          question: 'สองวิธีรวม Branch นี้ต่างกันตรงไหนในประวัติโค้ด?',
+          searchQuery: 'Git merge vs rebase visual'
+        },
+        {
+          title: 'ทำความเข้าใจ Merge Conflict',
+          question: 'เวลาโค้ดชนกัน Git บอกอะไรเราผ่านเครื่องหมาย <<<< ==== >>>>?',
+          searchQuery: 'How to resolve git merge conflict'
+        },
+        {
+          title: 'ทดลองสร้าง Branch ด้วยตัวเอง',
+          question: 'ลองเล่น Git แบบเห็นภาพกิ่งก้านบนเว็บ Learn Git Branching',
+          searchQuery: 'Learn Git Branching interactive'
+        }
+      ]
+    },
     eli12Analogy:
       'Git Branch เหมือนการ "ถ่ายเอกสารต้นฉบับงานกลุ่ม" ออกมาแก้ในชุดของตัวเอง (feature branch) พอแก้เสร็จและเช็กจนชัวร์แล้ว ค่อยเปิด Pull Request ให้เพื่อนช่วยตรวจก่อนเอาไปรวมเข้าเล่มจริง (main)!',
     audioScript: {
@@ -540,6 +703,58 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
     title: 'UI Visual Hierarchy: จัดลำดับสายตาให้หน้าจออ่านง่าย',
     subtitle: 'ใช้ Size, Contrast และ Whitespace นำสายตาผู้ใช้สู่ปุ่มสำคัญ',
     estimatedMin: 3,
+    episodeFormat: 'mind-trick',
+    hookQuestion:
+      'ทำไมหน้าจอที่วางปุ่มขนาดเท่ากันหมด ถึงหลอกให้สมองคุณหาปุ่มสำคัญไม่เจอใน 3 วิ?',
+    experienceBeats: [
+      {
+        phase: 'hook',
+        timeWindow: '0:00–0:20',
+        title: 'กลลวงสายตา',
+        prompt: 'สังเกตว่าเมื่อทุกอย่างบนหน้าจอ "เด่นเท่ากัน" สมองเราจะเลือกเพิกเฉยยังไง'
+      },
+      {
+        phase: 'explore',
+        timeWindow: '0:20–1:40',
+        title: 'สำรวจ 3 ตัวคุมสายตา',
+        prompt: 'ลองปรับ Size, Contrast และ Whitespace เพื่อดูจังหวะที่สายตาสแกนไวที่สุด'
+      },
+      {
+        phase: 'challenge',
+        timeWindow: '1:40–2:30',
+        title: 'จับผิดหน้าจอ',
+        prompt: 'ลองตัดสินใจจัดปุ่มหลัก-ปุ่มรองให้ผู้ใช้ไม่กดพลาด'
+      },
+      {
+        phase: 'spark',
+        timeWindow: '2:30–3:00',
+        title: 'Spark & ต่อยอด',
+        prompt: 'ทดลอง Squint Test 3 วิ แล้วต่อยอดสู่จิตวิทยาการมองเห็นบน UI'
+      }
+    ],
+    nextCuriosity: {
+      discoverySummary:
+        'คุณเพิ่งค้นพบว่าสายตาคนไม่ได้อ่านทุกตัวอักษร แต่สแกนตามความต่างของ Size, Contrast และ Whitespace',
+      teasingQuestion:
+        'แต่รู้ไหมว่า... รูปแบบการกวาดสายตาตัว F (F-Pattern) กับตัว Z (Z-Pattern) บังคับตำแหน่งปุ่มบนแอปดังๆ ยังไง?',
+      paths: [
+        {
+          title: 'สำรวจ F-Pattern & Z-Pattern',
+          question: 'ทำไมเว็บข่าวและ Landing Page ถึงวางข้อมูลไม่เหมือนกัน?',
+          searchQuery: 'F pattern vs Z pattern UX design'
+        },
+        {
+          title: 'รู้จัก Hick’s Law ใน UX',
+          question: 'ยิ่งมีตัวเลือกเยอะ ผู้ใช้ยิ่งตัดสินใจช้าลงจริงไหม?',
+          searchQuery: 'Hicks law UX design examples'
+        },
+        {
+          title: 'ลองทำ Squint Test กับแอปโปรด',
+          question: 'หรี่ตาดูหน้าจอแอปที่ใช้ทุกวันว่าจุดไหนเด่นที่สุดใน 1 วินาที',
+          searchQuery: 'Squint test UI visual hierarchy'
+        }
+      ]
+    },
     eli12Analogy:
       'หน้าจอที่ไม่มี Visual Hierarchy ก็เหมือนป้ายประกาศที่ตัวอักษรใหญ่เท่ากันหมดและใช้สีนีออนทุกบรรทัด — คนอ่านไม่รู้จะมองตรงไหนก่อน! แต่ถ้าทำหัวข้อใหญ่ ช่องว่างสบายตา และปุ่มหลักสีเด่นปุ่มเดียว สายตาก็พุ่งไปถูกจุดใน 1 วินาที',
     audioScript: {
@@ -703,13 +918,83 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
   }
 };
 
+function buildCustomCuriosityData(
+  shortTitle: string,
+  episodeFormat: EpisodeFormat
+): {
+  hookQuestion: string;
+  experienceBeats: ExperienceBeat[];
+  nextCuriosity: NextCuriosityBlock;
+} {
+  const hookByFormat: Record<EpisodeFormat, string> = {
+    'what-if': `จะเกิดอะไรขึ้นถ้าคุณเข้าใจแก่นของ "${shortTitle}" แล้วลองเปลี่ยนวิธีคิดตั้งแต่วันนี้?`,
+    'solve-it': `ปัญหาที่คนส่วนใหญ่ติดขัดเกี่ยวกับ "${shortTitle}" มีจุดแก้แค่จุดเดียว — คุณมองออกไหม?`,
+    'mind-trick': `ความเชื่อยอดฮิตเรื่อง "${shortTitle}" ที่หลอกให้หลายคนเริ่มต้นผิดทางคืออะไร?`,
+    'build-idea': `ถ้าคุณต้องหยิบ "${shortTitle}" ไปสร้างไอเดียหรือแก้โจทย์จริงใน 3 นาที จะเริ่มจากชิ้นไหน?`
+  };
+
+  const hookQuestion = hookByFormat[episodeFormat];
+  const experienceBeats: ExperienceBeat[] = [
+    {
+      phase: 'hook',
+      timeWindow: '0:00–0:20',
+      title: 'จุดเอ๊ะ',
+      prompt: hookQuestion
+    },
+    {
+      phase: 'explore',
+      timeWindow: '0:20–1:40',
+      title: 'สำรวจแก่นเรื่อง',
+      prompt: `ทำความเข้าใจภาพรวมของ "${shortTitle}" ผ่านตัวอย่างและคำอธิบายสั้นๆ`
+    },
+    {
+      phase: 'challenge',
+      timeWindow: '1:40–2:30',
+      title: 'ลองคิด-ตัดสินใจ',
+      prompt: `ทดลองตอบโจทย์สั้นหรือปรับมุมมองเกี่ยวกับ "${shortTitle}"`
+    },
+    {
+      phase: 'spark',
+      timeWindow: '2:30–3:00',
+      title: 'Spark & ต่อยอด',
+      prompt: 'สรุปสิ่งที่เพิ่งค้นพบ 1 อย่าง พร้อมคำถามชวนค้นหาต่อด้วยตัวเอง'
+    }
+  ];
+
+  const nextCuriosity: NextCuriosityBlock = {
+    discoverySummary: `คุณเพิ่งเห็นภาพแก่นหลักและจุดเริ่มต้นของ "${shortTitle}" ใน 3 นาทีแรกแล้ว`,
+    teasingQuestion: `แต่รู้ไหมว่า... เบื้องหลังของ "${shortTitle}" ยังมีกรณีพิเศษที่แม้แต่มืออาชีพก็ยังถกเถียงกันอยู่?`,
+    paths: [
+      {
+        title: `สำรวจกรณีศึกษาจริงของ ${shortTitle}`,
+        question: `ในโลกจริงคนเอา "${shortTitle}" ไปประยุกต์ใช้แบบไหนที่น่าทึ่งที่สุด?`,
+        searchQuery: `${shortTitle} real world case study`
+      },
+      {
+        title: `เจาะข้อผิดพลาดยอดฮิต`,
+        question: `ทำไมคนเริ่มต้นเรื่อง "${shortTitle}" ถึงมักพลาดตรงจุดเดียวกัน?`,
+        searchQuery: `${shortTitle} common mistakes beginner`
+      },
+      {
+        title: `ทดลองต่อยอด 1 โปรเจกต์จิ๋ว`,
+        question: `มีวิธีลองเล่น "${shortTitle}" ด้วยตัวเองภายใน 15 นาทีอย่างไร?`,
+        searchQuery: `${shortTitle} beginner mini project`
+      }
+    ]
+  };
+
+  return { hookQuestion, experienceBeats, nextCuriosity };
+}
+
 function buildCustomTopicFallback(
   topicTitle: string,
   topicSubtitle: string,
   templateType: TemplateType,
-  varkMode: VarkMode
+  varkMode: VarkMode,
+  episodeFormat: EpisodeFormat = 'what-if'
 ): MissionTags {
   const shortTitle = topicTitle.slice(0, 60);
+  const curiosity = buildCustomCuriosityData(shortTitle, episodeFormat);
   const eli12Analogy = `ลองนึกภาพ "${shortTitle}" เหมือนการประกอบเลโก้ 3 ชิ้น: เริ่มจากรู้จักชิ้นส่วนหลัก 1 ชิ้นที่สำคัญที่สุด แล้วลองต่อใช้งานเล็กๆ ใน 3 นาทีให้เห็นผลจริงก่อนค่อยต่อยอดครับ`;
 
   const audioScript: AudioScript = {
@@ -811,10 +1096,14 @@ function buildCustomTopicFallback(
     '[[TOPIC_TITLE]]': shortTitle,
     '[[TOPIC_SUBTITLE]]': topicSubtitle,
     '[[ESTIMATED_MIN]]': 3,
+    '[[EPISODE_FORMAT]]': episodeFormat,
+    '[[HOOK_QUESTION]]': curiosity.hookQuestion,
+    '[[EXPERIENCE_BEATS]]': curiosity.experienceBeats,
+    '[[NEXT_CURIOSITY]]': curiosity.nextCuriosity,
     '[[ELI12_ANALOGY]]': eli12Analogy,
     '[[AUDIO_SCRIPT]]': audioScript,
-    '[[QUIZ_PROMPT]]': `สรุปความเข้าใจหลักของ "${shortTitle}" ที่คุณจะลองนำไปใช้ภายในวันนี้ 1 ประโยค`,
-    '[[CHARACTER_CHEER]]': `เก่งมาก! คุณเพิ่งปลดล็อกพื้นฐานเรื่อง "${shortTitle}" ในสไตล์ ${varkMode} สำเร็จแล้ว`
+    '[[QUIZ_PROMPT]]': `สรุปความเข้าใจหลักของ "${shortTitle}" ที่คุณเพิ่งค้นพบ หรือคำถามที่อยากรู้ต่อ 1 ประโยค`,
+    '[[CHARACTER_CHEER]]': `เก่งมาก! คุณเพิ่งจุดประกายเรื่อง "${shortTitle}" ใน 3 นาทีแรกสำเร็จแล้ว`
   };
 
   if (templateType === 'matching') {
@@ -875,6 +1164,7 @@ export function getFallbackTags(params: {
   topicSubtitle: string;
   templateType: TemplateType;
   varkMode: VarkMode;
+  episodeFormat?: EpisodeFormat;
 }): MissionTags {
   const curated = CURATED_CACHE[params.topicId];
   if (!curated) {
@@ -882,7 +1172,8 @@ export function getFallbackTags(params: {
       params.topicTitle,
       params.topicSubtitle,
       params.templateType,
-      params.varkMode
+      params.varkMode,
+      params.episodeFormat ?? 'what-if'
     );
   }
 
@@ -890,6 +1181,10 @@ export function getFallbackTags(params: {
     '[[TOPIC_TITLE]]': curated.title,
     '[[TOPIC_SUBTITLE]]': curated.subtitle,
     '[[ESTIMATED_MIN]]': curated.estimatedMin,
+    '[[EPISODE_FORMAT]]': params.episodeFormat ?? curated.episodeFormat,
+    '[[HOOK_QUESTION]]': curated.hookQuestion,
+    '[[EXPERIENCE_BEATS]]': curated.experienceBeats,
+    '[[NEXT_CURIOSITY]]': curated.nextCuriosity,
     '[[ELI12_ANALOGY]]': curated.eli12Analogy,
     '[[AUDIO_SCRIPT]]': curated.audioScript,
     '[[QUIZ_PROMPT]]': curated[params.templateType].quizPrompt,

@@ -1,4 +1,30 @@
-import type { MissionTopic, PlayRoute, TemplateType } from './types.js';
+import type { EpisodeFormat, MissionTopic, PlayRoute, TemplateType } from './types.js';
+
+export const EPISODE_FORMAT_META: Record<
+  EpisodeFormat,
+  { label: string; thaiLabel: string; tagline: string }
+> = {
+  'what-if': {
+    label: 'What If?',
+    thaiLabel: 'ลองสมมติดูสิ',
+    tagline: 'กระตุ้นจินตนาการและการตั้งสมมติฐาน'
+  },
+  'solve-it': {
+    label: 'Can You Solve It?',
+    thaiLabel: 'ลองแก้ปมนี้ดู',
+    tagline: 'กระตุ้นการคิดวิเคราะห์และแก้ปัญหา'
+  },
+  'mind-trick': {
+    label: 'Mind Trick',
+    thaiLabel: 'กลลวงความเคยชิน',
+    tagline: 'กระตุ้นความสงสัยและความประหลาดใจ'
+  },
+  'build-idea': {
+    label: 'Build an Idea',
+    thaiLabel: 'ต่อยอดเป็นไอเดีย',
+    tagline: 'กระตุ้นความคิดสร้างสรรค์และการออกแบบ'
+  }
+};
 
 export const PRESET_TOPICS: MissionTopic[] = [
   {
@@ -8,7 +34,9 @@ export const PRESET_TOPICS: MissionTopic[] = [
     category: 'AI & Productivity',
     estimatedMin: 3,
     recommendedTemplates: ['matching', 'read', 'visual'],
-    keywords: ['ai', 'prompt', 'chatgpt', 'gemini', 'เขียนพรอมต์', 'สั่งเอไอ']
+    keywords: ['ai', 'prompt', 'chatgpt', 'gemini', 'เขียนพรอมต์', 'สั่งเอไอ'],
+    episodeFormat: 'build-idea',
+    hookQuestion: 'ทำไมสั่ง AI ด้วยประโยคยาวกว่าเดิมไม่กี่คำ ถึงเปลี่ยนคำตอบธรรมดาให้ใช้ได้จริงในรอบเดียว?'
   },
   {
     id: 'personal-finance-503020',
@@ -17,7 +45,9 @@ export const PRESET_TOPICS: MissionTopic[] = [
     category: 'Money & Life',
     estimatedMin: 3,
     recommendedTemplates: ['visual', 'read', 'matching'],
-    keywords: ['finance', 'money', '50/30/20', 'ออมเงิน', 'การเงิน', 'เงินเดือน', 'budget']
+    keywords: ['finance', 'money', '50/30/20', 'ออมเงิน', 'การเงิน', 'เงินเดือน', 'budget'],
+    episodeFormat: 'what-if',
+    hookQuestion: 'จะเกิดอะไรขึ้นถ้าวันเงินเดือนออก คุณแยกเงินเก็บออกก่อนใช้แค่ 20% แทนการรอเหลือปลายเดือน?'
   },
   {
     id: 'git-branching',
@@ -26,7 +56,9 @@ export const PRESET_TOPICS: MissionTopic[] = [
     category: 'Software Craft',
     estimatedMin: 3,
     recommendedTemplates: ['matching', 'visual', 'read'],
-    keywords: ['git', 'branch', 'github', 'pr', 'commit', 'merge', 'โค้ด']
+    keywords: ['git', 'branch', 'github', 'pr', 'commit', 'merge', 'โค้ด'],
+    episodeFormat: 'solve-it',
+    hookQuestion: 'ทำไม Git ถึงย้อนเวลากลับไปก่อนโค้ดพังได้ — แล้วถ้า 2 คนแก้ไฟล์เดียวกันพร้อมกันล่ะ?'
   },
   {
     id: 'ui-visual-hierarchy',
@@ -35,7 +67,9 @@ export const PRESET_TOPICS: MissionTopic[] = [
     category: 'Design & UX',
     estimatedMin: 3,
     recommendedTemplates: ['visual', 'matching', 'read'],
-    keywords: ['ui', 'ux', 'design', 'hierarchy', 'contrast', 'ออกแบบ', 'หน้าจอ']
+    keywords: ['ui', 'ux', 'design', 'hierarchy', 'contrast', 'ออกแบบ', 'หน้าจอ'],
+    episodeFormat: 'mind-trick',
+    hookQuestion: 'ทำไมหน้าจอที่วางปุ่มขนาดเท่ากันหมด ถึงหลอกให้สมองคุณหาปุ่มสำคัญไม่เจอใน 3 วิ?'
   }
 ];
 
