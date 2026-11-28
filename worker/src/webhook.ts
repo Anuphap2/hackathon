@@ -15,6 +15,7 @@ import { getEnvValue, hasLineMessagingCreds } from './env.js';
 
 import {
   attachQuickReply,
+  buildHowToLearnGuideFlexMessage,
   buildMissionFlexMessage,
   buildPdpaFlexMessage,
   buildPdpaMenuFlexMessage,
@@ -424,6 +425,12 @@ export async function handleLineWebhook(params: {
     if (introText.trim()) {
       eventBundles.push(makeBotTextMessage(introText));
     }
+    eventBundles.push(
+      makeBotFlexMessage(
+        'เริ่มเรียนต่อยังไง? ทำตาม 3 ขั้นตอนนี้ได้เลย! · 1st-ep',
+        buildHowToLearnGuideFlexMessage(params.env, params.requestUrl)
+      )
+    );
     eventBundles.push(
       makeBotFlexMessage(
         `เลือกบทเรียน 3 นาที (${VARK_LABELS[varkMode]}) หรือพิมพ์หัวข้อที่อยากเรียน`,
