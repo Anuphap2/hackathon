@@ -32,7 +32,7 @@ export default function RootLayout({
       lang="th"
       className={`${notoSansThai.variable} ${plusJakartaSans.variable}`}
     >
-      <body className="min-h-dvh bg-[#EFECE6] text-[#18181B] antialiased">
+      <body className="min-h-dvh bg-page text-ink antialiased">
         {children}
       </body>
     </html>

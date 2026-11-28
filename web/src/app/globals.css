@@ -1,15 +1,44 @@
 @import "tailwindcss";
 
+/*
+ * 1st-ep colour tokens (Tailwind v4). Use bg-brand / text-ink / border-line etc.
+ * instead of hard-coded hex. To re-theme the app, change only these values.
+ */
+@theme {
+  --color-brand: #06C755;
+  --color-brand-strong: #05A847;
+  --color-brand-line: #D8E8DD;
+  --color-accent: #F59E0B;
+  --color-accent-icon: #D97706;
+  --color-accent-ink-soft: #B45309;
+  --color-accent-ink: #92400E;
+  --color-accent-ink-strong: #78350F;
+  --color-accent-tint: #FEF3C7;
+  --color-ink: #18181B;
+  --color-ink-hover: #27272A;
+  --color-ink-2: #3F3F46;
+  --color-muted-strong: #52525B;
+  --color-muted: #71717A;
+  --color-subtle: #A1A1AA;
+  --color-subtle-line: #D4D4D8;
+  --color-line: #E7E1D4;
+  --color-line-strong: #D8D0C0;
+  --color-surface: #FAF8F5;
+  --color-surface-2: #F3EFE6;
+  --color-surface-3: #F0ECE3;
+  --color-page: #EFECE6;
+}
+
 :root {
-  --bg-paper: #FAF8F5;
+  --bg-paper: var(--color-surface);
   --surface-card: #FFFFFF;
-  --surface-warm: #F3EFE6;
-  --border-warm: #E7E1D4;
-  --ink-primary: #18181B;
-  --ink-muted: #52525B;
-  --line-emerald: #06C755;
-  --line-emerald-dark: #05A847;
-  --amber-accent: #F59E0B;
+  --surface-warm: var(--color-surface-2);
+  --border-warm: var(--color-line);
+  --ink-primary: var(--color-ink);
+  --ink-muted: var(--color-muted-strong);
+  --line-emerald: var(--color-brand);
+  --line-emerald-dark: var(--color-brand-strong);
+  --amber-accent: var(--color-accent);
 }
 
 html,

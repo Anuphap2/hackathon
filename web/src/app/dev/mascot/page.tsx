@@ -24,37 +24,37 @@ export default function MascotGalleryPage() {
     <main className="mx-auto max-w-md p-4 space-y-6">
       <header className="space-y-1">
         <h1 className="text-base font-bold">Mascot gallery (dev only)</h1>
-        <p className="text-xs text-[#52525B]">
+        <p className="text-xs text-muted-strong">
           ทุกท่าของ <code>&lt;StarCharacter /&gt;</code> แตะตัวละครเพื่อดูท่าเด้ง หน้านี้เปิดได้เฉพาะตอน{' '}
           <code>npm run dev</code>
         </p>
       </header>
 
       {MOODS.map(({ mood, use, speech }) => (
-        <section key={mood} className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-4">
+        <section key={mood} className="rounded-2xl border border-line bg-white p-4 space-y-4">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-sm font-bold">
               <code>mood=&quot;{mood}&quot;</code>
             </h2>
-            <span className="text-[11px] text-[#71717A]">{use}</span>
+            <span className="text-[11px] text-muted">{use}</span>
           </div>
 
           <div className="flex items-end gap-4">
             {SIZES.map((size) => (
               <div key={size} className="flex flex-col items-center gap-1">
                 <StarCharacter mood={mood} size={size} />
-                <span className="text-[10px] text-[#71717A]">size=&quot;{size}&quot;</span>
+                <span className="text-[10px] text-muted">size=&quot;{size}&quot;</span>
               </div>
             ))}
           </div>
 
-          <div className="border-t border-[#E7E1D4] pt-3">
+          <div className="border-t border-line pt-3">
             <StarCharacter mood={mood} size="sm" speech={speech} />
           </div>
         </section>
       ))}
 
-      <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-3">
+      <section className="rounded-2xl border border-line bg-white p-4 space-y-3">
         <h2 className="text-sm font-bold">ป้ายระดับตาม streak</h2>
         {STREAKS.map((n) => (
           <StarCharacter key={n} mood="idle" size="sm" streakCount={n} speech={`streakCount = ${n}`} />
