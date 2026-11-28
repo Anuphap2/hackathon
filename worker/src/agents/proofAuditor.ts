@@ -329,7 +329,7 @@ async function generateLlmAuditFeedback(params: {
   const groqKey = getEnvValue(params.env, 'GROQ_API_KEY');
   const groqModel = getEnvValue(params.env, 'GROQ_MODEL') || 'openai/gpt-oss-20b';
   const geminiKey = getEnvValue(params.env, 'GEMINI_API_KEY');
-  const geminiModel = getEnvValue(params.env, 'GEMINI_MODEL') || 'gemini-flash-lite-latest';
+  const geminiModel = getEnvValue(params.env, 'GEMINI_MODEL') || 'gemini-3.5-flash-lite';
 
   if (!groqKey && !geminiKey) return null;
 

@@ -26,9 +26,9 @@ export interface TagFillerOptions {
   forceFallback?: boolean;
 }
 
-const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
-const DEFAULT_TIMEOUT_MS = 5000;
+const DEFAULT_TIMEOUT_MS = 12000;
 
 function isNonEmptyString(val: unknown): val is string {
   return typeof val === 'string' && val.trim().length > 0;
@@ -266,8 +266,14 @@ function buildSynthesizerPrompt(
           .join('\n')}\n`
       : '';
 
-  return `You are SparkStep Agent 2 (Grounded Tag Synthesizer).
-Write in warm, beginner-friendly conversational Thai with relatable everyday analogies — NEVER dry textbook sentences! Make it genuinely fun, concrete, and easy for a complete beginner to grasp in 3 minutes.
+  return `You are 1st-ep Agent 2 (Pedagogical Content Synthesizer).
+Write in warm, sharp, beginner-friendly spoken Thai — NEVER dry textbook sentences or stiff translated English!
+
+Pedagogical Quality Rules:
+1. "[[ELI12_ANALOGY]]": Must be a vivid, concrete everyday Thai analogy (at least 40 chars — e.g. ordering coffee, cooking, riding BTS) that makes the core idea click in 10 seconds.
+2. "[[AUDIO_SCRIPT]]": Natural 2-person podcast banter between เพื่อนคู่เรียน (curious friend) and ผู้เชี่ยวชาญ (friendly mentor). Use spoken Thai particles naturally, NO stiff bullet-point reading.
+3. Scenarios / Examples: Must be practical, real-life situations with plausible distractors (never obviously joke/wrong options).
+4. Ground every factual claim in the Verified Grounded Facts below when provided; never invent fake statistics or URLs.
 
 Topic: "${route.topicTitle}"
 Subtitle context: "${route.topicSubtitle}"
@@ -341,10 +347,10 @@ async function tryGroqSynthesize(
             content: buildSynthesizerPrompt(route, dossier)
           }
         ],
-        reasoning_effort: 'low',
+        reasoning_effort: 'medium',
         response_format: { type: 'json_object' },
-        max_tokens: 2200,
-        temperature: 0.35
+        max_tokens: 2400,
+        temperature: 0.45
       })
     });
 
@@ -426,6 +432,127 @@ function pickPrimarySource(sources: VerifiedSource[]): VerifiedSource | undefine
       !s.url.includes('vertexaisearch.cloud.google.com')
   );
   return direct ?? valid[0];
+}
+
+export interface QualityCritique {
+  score: number;
+  issues: string[];
+}
+
+export function evaluateTagsQuality(tags: MissionTags, templateType: TemplateType): QualityCritique {
+  let score = 100;
+  const issues: string[] = [];
+
+  const analogy = tags['[[ELI12_ANALOGY]]']?.trim() ?? '';
+  if (analogy.length < 30) {
+    score -= 25;
+    issues.push('[[ELI12_ANALOGY]] is too short; add a vivid everyday Thai analogy.');
+  }
+
+  const audio = tags['[[AUDIO_SCRIPT]]'];
+  if (!audio || audio.segments.length < 3 || audio.segments.some((s) => s.text.trim().length < 15)) {
+    score -= 20;
+    issues.push('[[AUDIO_SCRIPT]] segments are too short; expand into natural 2-speaker Thai dialogue.');
+  }
+
+  if (templateType === 'matching') {
+    const challenges = tags['[[GAME_CHALLENGES]]'] ?? [];
+    const hasDuplicateOptions = challenges.some(
+      (c) => new Set(c.options.map((o) => o.trim().toLowerCase())).size < 3
+    );
+    if (challenges.length < 2 || hasDuplicateOptions) {
+      score -= 25;
+      issues.push('[[GAME_CHALLENGES]] needs 2 distinct scenarios with 3 unique, plausible options each.');
+    }
+  } else if (templateType === 'read') {
+    const sheet = tags['[[CHEAT_SHEET]]'];
+    if (!sheet || sheet.example.trim().length < 20) {
+      score -= 20;
+      issues.push('[[CHEAT_SHEET]].example is too brief; provide a concrete real-world example.');
+    }
+  } else if (templateType === 'visual') {
+    const steps = tags['[[ANIMATION_STEPS]]'] ?? [];
+    if (steps.length < 3 || steps.some((s) => s.caption.trim().length < 15)) {
+      score -= 20;
+      issues.push('[[ANIMATION_STEPS]] captions are too brief; clarify what changes at each step.');
+    }
+  }
+
+  return { score: Math.max(0, score), issues };
+}
+
+async function refineTagsWithCritic(params: {
+  draft: MissionTags;
+  issues: string[];
+  route: CurriculumRouteResult;
+  provider: 'groq' | 'gemini';
+  apiKey: string;
+  model: string;
+  timeoutMs: number;
+  fetchImpl: typeof fetch;
+}): Promise<MissionTags | null> {
+  const prompt = `You are 1st-ep Agent 2.5 (Quality Critic & Refiner).
+Improve this draft JSON for "${params.route.topicTitle}" to fix these exact issues:
+${params.issues.map((i, idx) => `${idx + 1}. ${i}`).join('\n')}
+
+Keep the exact [[TAG]] JSON structure and return ONLY valid JSON:
+${JSON.stringify(params.draft)}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+  try {
+    if (params.provider === 'groq') {
+      const res = await params.fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${params.apiKey}`
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: params.model,
+          messages: [
+            { role: 'system', content: 'Return ONLY improved valid JSON matching the exact [[TAG]] schema.' },
+            { role: 'user', content: prompt }
+          ],
+          response_format: { type: 'json_object' },
+          max_tokens: 2400,
+          temperature: 0.35
+        })
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+      const raw = data.choices?.[0]?.message?.content;
+      return raw ? parseJsonResponse(raw, params.route.templateType) : null;
+    }
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      params.model
+    )}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
+    const res = await params.fetchImpl(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.35,
+          maxOutputTokens: 2400
+        }
+      })
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    return raw ? parseJsonResponse(raw, params.route.templateType) : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function backfillRichOptionalTags(
@@ -541,6 +668,30 @@ export async function fillMissionTags(
     synthesizerLabel = 'fallback_cache';
   }
 
+  let critique = evaluateTagsQuality(tags, route.templateType);
+  let refinedByCritic = false;
+  if (critique.score < 80 && usedProvider !== 'fallback_cache' && options.timeoutMs === undefined) {
+    const activeKey = usedProvider === 'groq' ? groqKey : geminiKey;
+    const activeModel = usedProvider === 'groq' ? groqModel : geminiModel;
+    if (activeKey) {
+      const refined = await refineTagsWithCritic({
+        draft: tags,
+        issues: critique.issues,
+        route,
+        provider: usedProvider,
+        apiKey: activeKey,
+        model: activeModel,
+        timeoutMs: Math.min(timeoutMs, 8000),
+        fetchImpl
+      });
+      if (refined) {
+        tags = backfillRichOptionalTags(refined, fallbackTags, route.templateType);
+        critique = evaluateTagsQuality(tags, route.templateType);
+        refinedByCritic = true;
+      }
+    }
+  }
+
   const primarySource = pickPrimarySource(dossier.sources);
   if (primarySource) {
     tags['[[SOURCE_TITLE]]'] = primarySource.title;
@@ -555,7 +706,8 @@ export async function fillMissionTags(
   const crewTrace = [
     'Agent 0: Safety Sentinel (Pass)',
     `Agent 1: Researcher (${dossier.traceLabel})`,
-    `Agent 2: Synthesizer (${synthesizerLabel})`
+    `Agent 2: Synthesizer (${synthesizerLabel})`,
+    `Agent 2.5: Quality Critic (${critique.score}/100${refinedByCritic ? ', refined' : ''})`
   ];
 
   const payload: MissionTagPayload = {

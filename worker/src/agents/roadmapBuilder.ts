@@ -196,7 +196,7 @@ export async function buildLearningRoadmap(
   } else {
     const geminiKey = getEnvValue(options.env, 'GEMINI_API_KEY');
     if (geminiKey) {
-      const model = getEnvValue(options.env, 'GEMINI_MODEL') || 'gemini-flash-lite-latest';
+      const model = getEnvValue(options.env, 'GEMINI_MODEL') || 'gemini-3.5-flash-lite';
       drafts = await generateRoadmapViaGemini(
         topicTitle,
         geminiKey,

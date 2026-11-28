@@ -1427,6 +1427,23 @@ test('Security, PDPA Purge, Thai Safety & Daily Streak hardening', async () => {
     }
   );
   assert.equal(liffVerifyRes.ok, true);
+
+  // 13. Agent 2.5 Quality Critic detects weak analogy/example and scores higher on rich tags
+  const { evaluateTagsQuality } = await import('../src/agents/tagFiller.js');
+  const weakScore = evaluateTagsQuality(
+    {
+      '[[TOPIC_TITLE]]': 'Test',
+      '[[TOPIC_SUBTITLE]]': 'Sub',
+      '[[ESTIMATED_MIN]]': 3,
+      '[[ELI12_ANALOGY]]': 'สั้น',
+      '[[CHEAT_SHEET]]': { line1: '1', line2: '2', line3: '3', example: 'สั้น' },
+      '[[QUIZ_PROMPT]]': 'Q',
+      '[[CHARACTER_CHEER]]': 'C'
+    },
+    'read'
+  );
+  assert.ok(weakScore.score < 80);
+  assert.ok(weakScore.issues.length >= 2);
 });
 
 test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {

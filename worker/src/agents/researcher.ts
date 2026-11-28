@@ -15,7 +15,7 @@ export interface ResearcherOptions {
   timeoutMs?: number;
 }
 
-const DEFAULT_SEARCH_MODEL = 'gemini-flash-latest';
+const DEFAULT_SEARCH_MODEL = 'gemini-3.5-flash';
 const DEFAULT_RESEARCH_TIMEOUT_MS = 12000;
 
 function isValidHttpsUrl(url: unknown): url is string {
@@ -56,7 +56,11 @@ async function searchGeminiGroundings(
 
   const prompt = `Search for accurate, verifiable facts and free university open-courseware / textbook explanations for the learning topic: "${route.topicTitle}" (${route.topicSubtitle}).
 Prioritize credible university and open-education sources such as MIT OpenCourseWare (ocw.mit.edu), OpenStax (openstax.org), ThaiMOOC (thaimooc.org), .edu, .ac.th, Khan Academy, or peer-reviewed academic publications. Do NOT cite Wikipedia.
-Return 3-5 factual bullet points in Thai/English based on grounded search results.`;
+Return 5-6 concrete, high-signal bullet points in Thai/English covering:
+1) Core definition & why it matters
+2) How it works / key mechanism or formula
+3) Real-world example or measurable benchmark
+4) Common beginner misconception to avoid`;
 
   const res = await fetchWithTimeout(
     fetchImpl,
@@ -69,8 +73,7 @@ Return 3-5 factual bullet points in Thai/English based on grounded search result
         tools: [{ google_search: {} }],
         generationConfig: {
           temperature: 0.2,
-          maxOutputTokens: 1024,
-          thinkingConfig: { thinkingBudget: 0 }
+          maxOutputTokens: 1400
         }
       })
     },
