@@ -80,6 +80,16 @@ const TEMPLATE_LABEL: Record<TemplateType, string> = {
   audio: 'ฟังเสียงเล่า'
 };
 
+function isLowEffortOrGibberish(text: string): boolean {
+  const cleaned = text.replace(/\[REDACTED_[A-Z_]+\]/g, '').trim();
+  if (cleaned.length < 6) return true;
+  // Pure digits, punctuation, or Thai "555..." laughter / keyboard mash
+  if (/^[\d\s\W]+$/.test(cleaned)) return true;
+  if (/^(5+|ฮ่า+|test|asdf|qwer|zxcv|aaa+|ก+|ด+)$/i.test(cleaned)) return true;
+  const meaningfulLetters = cleaned.replace(/[^a-zA-Zก-๙]/g, '');
+  return meaningfulLetters.length < 4;
+}
+
 function buildAuditorFeedback(
   sanitizedSummary: string,
   redactedPiiTypes: string[],
@@ -95,8 +105,12 @@ function buildAuditorFeedback(
       ? `ซ่อนข้อมูลส่วนตัวให้อัตโนมัติ (${redactedPiiTypes.join(', ')}) เพื่อความปลอดภัยของคุณแล้ว `
       : '';
 
-  if (cleanWordCount < 12) {
-    return `${piiNotice}บันทึกสรุปเรื่อง "${topicTitle}" แล้ว! คราวหน้าลองขยายตัวอย่างสั้นๆ อีกสักนิด เพื่อเวลากลับมาทบทวนจะยิ่งเข้าใจง่ายขึ้นนะ`;
+  if (isLowEffortOrGibberish(sanitizedSummary)) {
+    return `${piiNotice}คำตอบ "${sanitizedSummary}" ยังไม่ได้สรุปเนื้อหาของเรื่อง "${topicTitle}" นะครับ ลองเขียนสั้น ๆ 1 ประโยคว่าจำจุดสำคัญอะไรได้บ้าง หรือจะลองนำไปปรับใช้อย่างไรดูนะ`;
+  }
+
+  if (cleanWordCount < 15) {
+    return `${piiNotice}เริ่มต้นได้ดีครับสำหรับเรื่อง "${topicTitle}" แต่ยังสั้นไปนิด ลองขยายเหตุผลหรือยกตัวอย่างสั้น ๆ เพิ่มอีก 1 ประโยค เพื่อให้จำได้แม่นขึ้นนะ`;
   }
 
   const varkPraise: Record<VarkMode, string> = {
@@ -106,7 +120,7 @@ function buildAuditorFeedback(
     K: 'เชื่อมโยงสู่การลงมือทำจริงได้ชัดเจนพร้อมนำไปใช้ทันที'
   };
 
-  return `${piiNotice}บันทึกการ์ดสรุปการเรียนเรียบร้อย! ${varkPraise[varkMode]} (+1 วันต่อเนื่อง)`;
+  return `${piiNotice}รีวิวคำตอบ: ${varkPraise[varkMode]} ลองนำจุดที่คุณสรุปไปใช้จริงในวันนี้สัก 1 อย่างดูนะ (+1 วันต่อเนื่อง)`;
 }
 
 export function buildVerifiedArtifactFlex(params: {
@@ -228,7 +242,12 @@ async function generateLlmAuditFeedback(params: {
 Reference facts: ${params.verifiedFacts || 'N/A'}
 Learner 1-line summary (PII already redacted): "${params.sanitizedSummary}"
 
-Write 1-2 encouraging, specific Thai sentences praising what is accurate and suggesting 1 tiny next step if helpful. Plain text only.`;
+Evaluate the learner's ACTUAL summary honestly against the Topic and Reference facts:
+1. If the answer is gibberish, random numbers/text (e.g. "55554", "test", "asdf"), or unrelated to the topic: DO NOT praise accuracy. Gently and warmly tell them it doesn't yet summarize the lesson, and give 1 concrete hint from Reference facts on what to write.
+2. If the answer is partially right or very brief: acknowledge what is right and suggest 1 specific detail from Reference facts to make it stronger.
+3. If the answer is accurate and thoughtful: praise the exact point they got right and suggest 1 practical next step.
+
+Write 2-3 friendly, clear Thai sentences (review + actionable advice). Plain text only, no markdown.`;
 
   if (groqKey) {
     const controller = new AbortController();
@@ -247,12 +266,12 @@ Write 1-2 encouraging, specific Thai sentences praising what is accurate and sug
             {
               role: 'system',
               content:
-                'You are 1st-ep Agent 3 (Proof & Fact-Check Auditor). Reply with 1-2 concise Thai coaching sentences only.'
+                'You are 1st-ep AI Learning Coach & Proof Reviewer. Honestly evaluate the learner summary against the lesson facts—never falsely praise gibberish or off-topic answers. Reply in 2-3 warm, specific Thai sentences with both review and practical advice. Plain text only.'
             },
             { role: 'user', content: userPrompt }
           ],
           reasoning_effort: 'low',
-          max_tokens: 180,
+          max_tokens: 240,
           temperature: 0.3
         })
       });

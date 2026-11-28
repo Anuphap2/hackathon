@@ -397,7 +397,7 @@ export default function ProofPage() {
                 <div>
                   <span className="text-[11px] font-bold tracking-wider text-brand block mb-1 flex items-center gap-1">
                     <FileCheck2 className="w-3.5 h-3.5" />
-                    คำแนะนำจากเพื่อนคู่เรียน
+                    รีวิวและคำแนะนำจาก AI เพื่อนคู่เรียน
                   </span>
                   <p className="text-xs text-ink-hover leading-relaxed bg-brand/5 p-3 rounded-xl border border-brand/20">
                     {artifact.auditorFeedback}
@@ -449,7 +449,7 @@ export default function ProofPage() {
                   {artifact.auditorFeedback && (
                     <div className="rounded-[10px] bg-accent-tint p-2.5 space-y-1">
                       <p className="text-[11px] font-bold text-brand">
-                        คำแนะนำจากเพื่อนคู่เรียน
+                        รีวิวและคำแนะนำจาก AI เพื่อนคู่เรียน
                       </p>
                       <p className="text-[11px] text-ink leading-relaxed">
                         {artifact.auditorFeedback}
