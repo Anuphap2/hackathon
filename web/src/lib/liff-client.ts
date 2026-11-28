@@ -32,6 +32,7 @@ const DISPLAY_NAME_KEY = 'sparkstep_display_name';
 const ACTIVE_MISSION_KEY = 'sparkstep_active_mission';
 const SIM_MESSAGES_KEY = 'sparkstep_sim_messages';
 const DEMO_PREVIEW_KEY = 'sparkstep_demo_preview';
+const LIFF_ID_TOKEN_KEY = 'sparkstep_liff_id_token';
 const SIM_EVENT_NAME = 'sparkstep:sim-update';
 
 let liffInitialized = false;
@@ -86,6 +87,11 @@ async function sha256Prefix(raw: string): Promise<string> {
     return `u_line_${hex.slice(0, 16)}`;
   }
   return `u_line_${raw.slice(0, 16)}`;
+}
+
+export function getStoredLiffIdToken(): string | null {
+  if (!isBrowser() || isLocalPreviewMode()) return null;
+  return window.sessionStorage.getItem(LIFF_ID_TOKEN_KEY);
 }
 
 export function getStoredUserHash(): string {
@@ -215,6 +221,10 @@ export async function initLiff(): Promise<LiffInitResult> {
       const displayName = profile.displayName || 'ผู้เรียน LINE';
       window.localStorage.setItem(USER_HASH_KEY, userHash);
       window.localStorage.setItem(DISPLAY_NAME_KEY, displayName);
+      const idToken = typeof liff.getIDToken === 'function' ? liff.getIDToken() : null;
+      if (idToken) {
+        window.sessionStorage.setItem(LIFF_ID_TOKEN_KEY, idToken);
+      }
 
       return {
         userHash,

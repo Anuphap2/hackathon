@@ -128,10 +128,19 @@ export class ApiError extends Error {
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  let authHeader: Record<string, string> = {};
+  if (typeof window !== 'undefined') {
+    const idToken = window.sessionStorage.getItem('sparkstep_liff_id_token');
+    if (idToken) {
+      authHeader = { Authorization: `Bearer ${idToken}` };
+    }
+  }
+
   const res = await fetch(url, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
+      ...authHeader,
       ...(init?.headers || {}),
     },
     cache: 'no-store',

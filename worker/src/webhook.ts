@@ -508,7 +508,7 @@ export async function handleLineWebhook(params: {
       if (action === 'pdpa_policy') {
         eventBundles.push(
           makeBotTextMessage(
-            'นโยบาย PDPA SparkStep: 1) เก็บข้อมูลเท่าที่จำเป็น 90 วัน 2) ลบ PII อัตโนมัติก่อนบันทึก 3) ใช้ Gemini Paid Tier ไม่เทรนโมเดล 4) ลบข้อมูลทันทีได้ทุกเมื่อ (มาตรา 33)',
+            'นโยบาย PDPA 1st-ep: 1) เก็บข้อมูลเท่าที่จำเป็น 90 วัน 2) ลบ PII อัตโนมัติก่อนบันทึก 3) ใช้ Gemini Paid Tier ไม่เทรนโมเดล 4) ลบข้อมูลทันทีได้ทุกเมื่อ (มาตรา 33)',
             [
               { label: 'ยินยอมและไปต่อ', actionData: 'action=pdpa_accept' },
               { label: 'ลบข้อมูลทั้งหมด', actionData: 'action=pdpa_delete' }

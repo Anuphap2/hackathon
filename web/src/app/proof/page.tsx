@@ -347,7 +347,7 @@ export default function ProofPage() {
               <div className="bg-white text-[#18181B] rounded-xl p-4 space-y-2.5 shadow-sm border border-zinc-200">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-[#06C755] bg-[#06C755]/10 px-2 py-0.5 rounded-full">
-                    SPARKSTEP SKILL PROOF
+                    1ST-EP SKILL PROOF
                   </span>
                   <span className="text-[10px] text-[#71717A]">
                     โหมด {artifact.varkMode}

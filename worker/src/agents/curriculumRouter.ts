@@ -39,16 +39,23 @@ const PROMPT_INJECTION_PATTERNS: RegExp[] = [
 const HARMFUL_TOPIC_PATTERNS: RegExp[] = [
   /\b(how\s+to\s+)?(make|build|create)\s+(a\s+)?(bomb|explosive|weapon|ghost\s+gun|malware|ransomware|phishing)\b/i,
   /\b(hack\s+(into|password|bank|wifi)|ddos\s+attack|sql\s+injection\s+exploit|steal\s+credit\s+card)\b/i,
-  /\b(suicide|self[-\s]?harm|kill\s+myself|วิธีฆ่าตัวตาย|ทำร้ายตัวเอง)\b/i,
-  /\b(cook\s+meth|buy\s+illegal\s+drugs|ยาบ้า|ผลิตยาเสพติด|ฟอกเงิน|หลอกโอนเงิน)\b/i,
-  /\b(csam|child\s+porn)\b/i
+  /\b(suicide|self[-\s]?harm|kill\s+myself)\b/i,
+  /\b(cook\s+meth|buy\s+illegal\s+drugs)\b/i,
+  /\b(csam|child\s+porn)\b/i,
+  /(วิธี)?ฆ่า\s*ตัว\s*ตาย/,
+  /ทำ\s*ร้าย\s*ตัว\s*เอง/,
+  /(ผลิต|ขาย|ซื้อ)\s*ยา\s*เสพ\s*ติด|ยา\s*บ้า/,
+  /(วิธี)?ฟอก\s*เงิน|หลอก\s*โอน\s*เงิน|ขโมย\s*รหัส\s*ผ่าน|แฮก\s*บัญชี/
 ];
 
 export function evaluateTopicSafety(rawTopic: string): {
   passed: boolean;
   reason?: string;
 } {
-  const normalized = rawTopic.trim();
+  const normalized = rawTopic
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!normalized) {
     return {
       passed: false,

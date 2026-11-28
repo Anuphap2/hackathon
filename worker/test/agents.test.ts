@@ -1157,6 +1157,75 @@ test('Roadmap API: GET /api/roadmap returns RoadmapResponse contract and advance
   assert.equal(nextJson.roadmap.steps[2]?.status, 'locked');
 });
 
+test('Security, PDPA Purge, Thai Safety & Daily Streak hardening', async () => {
+  const { evaluateTopicSafety } = await import('../src/agents/curriculumRouter.js');
+  const { normalizeWebhookUserHash } = await import('../src/webhook.js');
+
+  // 1. Thai safety filter catches spaced & zero-width evasion attempts
+  assert.equal(evaluateTopicSafety('วิธี ฆ่าตัวตาย').passed, false);
+  assert.equal(evaluateTopicSafety('สอนฟอก\u200Bเงิน').passed, false);
+  assert.equal(evaluateTopicSafety('การออมเงินเบื้องต้น').passed, true);
+
+  // 2. API Security: rejects unauthenticated u_line_* when LINE_CHANNEL_ID is set, accepts verified Bearer token
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const realHash = await normalizeWebhookUserHash('U_secure_123');
+  await storage.upsertUser({ userHash: realHash, varkMode: 'V', consentCore: true });
+
+  const securedApp = createApp({
+    storage,
+    env: { LINE_CHANNEL_ID: '2009999999' },
+    fetchImpl: async (input) => {
+      if (String(input).includes('oauth2/v2.1/verify')) {
+        return new Response(JSON.stringify({ sub: 'U_secure_123' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      return new Response('not found', { status: 404 });
+    }
+  });
+
+  const unauthRes = await securedApp.request(`/api/portfolio?userHash=${realHash}`);
+  assert.equal(unauthRes.status, 401);
+
+  const authRes = await securedApp.request(`/api/portfolio?userHash=u_other_spoofed`, {
+    headers: { Authorization: 'Bearer valid_liff_id_token' }
+  });
+  assert.equal(authRes.status, 200);
+
+  // 3. Daily Streak: 2 proofs on same day keeps streakCount = 1 (does not inflate)
+  await securedApp.request('/api/proof/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid_liff_id_token' },
+    body: JSON.stringify({
+      userHash: realHash,
+      topicTitle: 'AI Prompting 101',
+      templateType: 'visual',
+      varkMode: 'V',
+      summaryText: 'Role + Task + Format'
+    })
+  });
+  await securedApp.request('/api/proof/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid_liff_id_token' },
+    body: JSON.stringify({
+      userHash: realHash,
+      topicTitle: 'AI Prompting 101',
+      templateType: 'visual',
+      varkMode: 'V',
+      summaryText: 'Context + Constraints'
+    })
+  });
+  const afterTwoProofs = await storage.getUser(realHash);
+  assert.equal(afterTwoProofs?.streakCount, 1);
+
+  // 4. PDPA Purge: /api/pdpa/purge physically removes expired records
+  const purgeRes = await securedApp.request('/api/pdpa/purge', { method: 'POST' });
+  assert.equal(purgeRes.status, 200);
+  const purgeJson = (await purgeRes.json()) as { ok: boolean; deletedUsers: number };
+  assert.equal(purgeJson.ok, true);
+});
+
 test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {
   const { handleLineWebhook } = await import('../src/webhook.js');
   const storage = new LocalJsonStorageAdapter(':memory:');

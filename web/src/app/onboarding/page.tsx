@@ -106,7 +106,7 @@ function computeRecommendedVark(answers: Record<string, VarkMode>): VarkMode {
 export default function OnboardingPage() {
   const router = useRouter();
   const [userHash, setUserHash] = useState<string>('');
-  const [displayName, setDisplayName] = useState<string>('ผู้เรียน SparkStep');
+  const [displayName, setDisplayName] = useState<string>('ผู้เรียน 1st-ep');
   const [consentCore, setConsentCore] = useState<boolean>(false);
   const [consentAi, setConsentAi] = useState<boolean>(false);
   const [consentAnalytics, setConsentAnalytics] = useState<boolean>(false);
@@ -144,7 +144,7 @@ export default function OnboardingPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const cleanName = displayName.trim() || 'ผู้เรียน SparkStep';
+      const cleanName = displayName.trim() || 'ผู้เรียน 1st-ep';
       setStoredDisplayName(cleanName);
       const profile = await submitOnboarding({
         userHash,
@@ -171,7 +171,7 @@ export default function OnboardingPage() {
     const MetaIcon = VARK_META[createdProfile.varkMode].icon;
     return (
       <AppShell
-        title="ยินดีต้อนรับสู่ SparkStep"
+        title="ยินดีต้อนรับสู่ 1st-ep"
         subtitle="ตั้งค่าโปรไฟล์และ PDPA เรียบร้อยแล้ว"
         varkMode={createdProfile.varkMode}
         showBottomNav={false}

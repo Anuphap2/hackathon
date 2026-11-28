@@ -144,7 +144,7 @@ export function AppShell({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-bold tracking-tight text-[#18181B] truncate">
-                  {title || '1st-ep · SparkStep'}
+                  {title || '1st-ep'}
                 </span>
               </div>
               {subtitle ? (
