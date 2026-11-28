@@ -285,7 +285,8 @@ function isCommandOrGreeting(text: string): boolean {
     lower === 'เริ่ม' ||
     lower === 'start' ||
     lower === 'menu' ||
-    text === 'เมนู'
+    text === 'เมนู' ||
+    text.includes('เริ่มภารกิจ')
   );
 }
 
@@ -678,7 +679,7 @@ export async function handleLineWebhook(params: {
       const text = event.message?.text?.trim() || '';
       const lower = text.toLowerCase();
 
-      if (lower === 'vark' || lower.includes('เปลี่ยนโหมด') || text === 'โหมด') {
+      if (lower.includes('vark') || lower.includes('เปลี่ยนโหมด') || text === 'โหมด') {
         const current = existingUser?.varkMode ?? 'V';
         eventBundles.push(
           makeBotFlexMessage(
@@ -686,13 +687,39 @@ export async function handleLineWebhook(params: {
             buildVarkMenuFlexMessage(current)
           )
         );
-      } else if (lower === 'pdpa' || text.includes('ลบข้อมูล')) {
+      } else if (
+        lower.includes('pdpa') ||
+        text.includes('ลบข้อมูล') ||
+        text.includes('จัดการข้อมูล')
+      ) {
         eventBundles.push(
           makeBotFlexMessage(
             'จัดการข้อมูลส่วนบุคคล & PDPA มาตรา 33',
             buildPdpaMenuFlexMessage(params.env)
           )
         );
+      } else if (
+        lower.includes('skill proof') ||
+        text.includes('คลัง') ||
+        lower === 'portfolio'
+      ) {
+        const proofs = await params.storage.listProofsByUser(userHash);
+        if (proofs.length === 0) {
+          eventBundles.push(
+            makeBotTextMessage(
+              'ยังไม่มีบันทึกการเรียนในคลัง ลองทำภารกิจแรก 3 นาทีแล้วสรุป 1 บรรทัดดูสิ!',
+              [{ label: 'เริ่มภารกิจ 3 นาที', actionData: 'action=start_mission' }]
+            )
+          );
+        } else {
+          eventBundles.push(
+            makeBotFlexMessage(
+              `คลัง Skill Proof (${proofs.length} ชิ้น)`,
+              buildPortfolioCarouselFlexMessage(proofs, params.env),
+              [{ label: 'ทำภารกิจถัดไป', actionData: 'action=start_mission' }]
+            )
+          );
+        }
       } else if (!existingUser) {
         if (session?.state === 'learning_guide') {
           await sendLearningGuide(userHash, eventBundles);
