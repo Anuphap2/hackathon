@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   Clock,
   Eye,
@@ -11,19 +12,25 @@ import {
   LayoutGrid,
   Loader2,
   Play,
+  SearchCheck,
   Sliders,
   Sparkles,
   Wrench,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import type { TemplateType, VarkMode } from '@/lib/api';
+import type { MissionTagPayload, TemplateType, VarkMode } from '@/lib/api';
 import {
   PRESET_TOPICS,
+  formatMissionSourceLabel,
   generateMission,
   getUser,
   updateVark,
 } from '@/lib/api';
-import { initLiff, saveActiveMission } from '@/lib/liff-client';
+import {
+  initLiff,
+  loadActiveMission,
+  saveActiveMission,
+} from '@/lib/liff-client';
 
 const VARK_OPTIONS: {
   mode: VarkMode;
@@ -61,8 +68,10 @@ export default function MissionPage() {
   const [generating, setGenerating] = useState<boolean>(false);
   const [switchingVark, setSwitchingVark] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [recentMission, setRecentMission] = useState<MissionTagPayload | null>(null);
 
   useEffect(() => {
+    setRecentMission(loadActiveMission());
     let cancelled = false;
     initLiff().then(async (res) => {
       if (cancelled) return;
@@ -297,6 +306,42 @@ export default function MissionPage() {
           </div>
         )}
 
+        {recentMission && (
+          <section className="rounded-2xl border border-[#D8E8DD] bg-white p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#06C755]/12 px-2.5 py-0.5 text-[10px] font-bold text-[#05A847]">
+                <SearchCheck className="w-3 h-3" />
+                <span>{formatMissionSourceLabel(recentMission.source)}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => router.push(recentMission.route)}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#05A847] hover:underline cursor-pointer"
+              >
+                <span>เล่นภารกิจล่าสุดต่อ</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+            <p className="text-xs font-bold text-[#18181B] truncate">
+              {recentMission.tags['[[TOPIC_TITLE]]']}
+            </p>
+            {recentMission.crewTrace && recentMission.crewTrace.length > 0 && (
+              <p className="text-[10px] text-[#71717A] truncate">
+                {recentMission.crewTrace.join(' → ')}
+              </p>
+            )}
+          </section>
+        )}
+
+        <div className="rounded-2xl border border-[#E7E1D4] bg-[#FAF8F5] px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-[#52525B] leading-relaxed">
+          <SearchCheck className="w-4 h-4 text-[#06C755] shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-[#18181B]">Crew AI Grounded Pipeline:</strong>{' '}
+            Agent 1 จะค้นหาแหล่งอ้างอิงจริง (Google Search / Wikipedia) ก่อนส่งให้ Agent 2
+            เรียบเรียงเป็นภารกิจ 3 นาทีพร้อมลิงก์อ้างอิงที่ตรวจสอบได้
+          </span>
+        </div>
+
         <button
           type="button"
           disabled={generating}
@@ -306,7 +351,7 @@ export default function MissionPage() {
           {generating ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Agent 1 & 2 กำลังเตรียมภารกิจ 3 นาที...</span>
+              <span>Crew AI กำลังค้นหาแหล่งข้อมูลจริง &amp; จัดภารกิจ...</span>
             </>
           ) : (
             <>

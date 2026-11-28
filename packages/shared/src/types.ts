@@ -30,6 +30,12 @@ export interface ReadSheet {
   example: string;
 }
 
+export interface VerifiedSource {
+  title: string;
+  url: string;
+  provider: 'google_search' | 'wikipedia' | 'curated';
+}
+
 export interface MissionTags {
   '[[TOPIC_TITLE]]': string;
   '[[TOPIC_SUBTITLE]]': string;
@@ -42,6 +48,8 @@ export interface MissionTags {
   '[[CHEAT_SHEET]]'?: ReadSheet;
   '[[QUIZ_PROMPT]]': string;
   '[[CHARACTER_CHEER]]': string;
+  '[[SOURCE_TITLE]]'?: string;
+  '[[SOURCE_URL]]'?: string;
 }
 
 export interface MissionTagPayload {
@@ -50,9 +58,11 @@ export interface MissionTagPayload {
   templateType: TemplateType;
   route: PlayRoute;
   varkMode: VarkMode;
-  source: 'gemini' | 'fallback_cache';
+  source: 'crew_grounded' | 'gemini' | 'groq' | 'fallback_cache';
   safetyPassed: boolean;
   safetyReason?: string;
+  sources?: VerifiedSource[];
+  crewTrace?: string[];
   tags: MissionTags;
 }
 

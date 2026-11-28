@@ -7,7 +7,7 @@ import {
   type VarkMode
 } from '@sparkstep/shared';
 import { routeCurriculum } from './agents/curriculumRouter.js';
-import { auditProofSubmission } from './agents/proofAuditor.js';
+import { auditProofSubmissionAsync } from './agents/proofAuditor.js';
 import { fillMissionTags } from './agents/tagFiller.js';
 import type { StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
@@ -612,6 +612,33 @@ function buildMissionFlexMessage(
     }
   }
 
+  const sourceTitle = tags['[[SOURCE_TITLE]]'];
+  const sourceUrl = tags['[[SOURCE_URL]]'];
+  const hasValidSourceUrl =
+    typeof sourceUrl === 'string' &&
+    sourceUrl.startsWith('https://') &&
+    sourceUrl.length <= 900;
+
+  if (mission.source === 'crew_grounded') {
+    bodyBlocks.push({
+      type: 'text',
+      text: 'AI Crew + แหล่งอ้างอิงจริง',
+      size: 'xxs',
+      color: '#06C755',
+      weight: 'bold'
+    });
+  }
+
+  if (sourceTitle) {
+    bodyBlocks.push({
+      type: 'text',
+      text: `แหล่งอ้างอิงจริง: ${sourceTitle}`,
+      size: 'xxs',
+      color: '#52525B',
+      wrap: true
+    });
+  }
+
   bodyBlocks.push({
     type: 'box',
     layout: 'vertical',
@@ -650,6 +677,9 @@ function buildMissionFlexMessage(
         '#06C755'
       )
     );
+  }
+  if (hasValidSourceUrl && sourceUrl) {
+    footerContents.push(uriButton('อ่านแหล่งอ้างอิงจริง', sourceUrl, 'secondary'));
   }
   footerContents.push(postbackButton('เปลี่ยนหัวข้อ', 'action=start_mission', 'secondary'));
 
@@ -1357,14 +1387,21 @@ export async function handleLineWebhook(params: {
         !isCommandOrGreeting(text)
       ) {
         const mission = session.activeMission;
-        const artifact = auditProofSubmission({
-          userHash,
-          missionId: mission.missionId,
-          topicTitle: mission.tags['[[TOPIC_TITLE]]'],
-          templateType: mission.templateType,
-          varkMode: mission.varkMode,
-          summaryText: text
-        });
+        const artifact = await auditProofSubmissionAsync(
+          {
+            userHash,
+            missionId: mission.missionId,
+            topicTitle: mission.tags['[[TOPIC_TITLE]]'],
+            templateType: mission.templateType,
+            varkMode: mission.varkMode,
+            summaryText: text
+          },
+          {
+            env: params.env,
+            fetchImpl: params.fetchImpl,
+            activeMission: mission
+          }
+        );
         await params.storage.saveProof(artifact);
         await params.storage.incrementUserStreak(userHash);
         await params.storage.upsertChatSession({

@@ -20,10 +20,27 @@ export type {
   TemplateType,
   UserProfile,
   VarkMode,
+  VerifiedSource,
   VisualPreset,
 } from '@sparkstep/shared';
 
 export { PRESET_TOPICS, TEMPLATE_TO_ROUTE, renderTagTemplate } from '@sparkstep/shared';
+
+export function formatMissionSourceLabel(
+  source: MissionTagPayload['source']
+): string {
+  switch (source) {
+    case 'crew_grounded':
+      return 'AI Crew · แหล่งข้อมูลจริง';
+    case 'groq':
+      return 'Groq AI';
+    case 'gemini':
+      return 'Gemini AI';
+    case 'fallback_cache':
+    default:
+      return 'Curated Cache';
+  }
+}
 
 export interface HealthResponse {
   ok: boolean;

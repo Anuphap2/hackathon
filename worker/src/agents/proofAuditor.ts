@@ -1,5 +1,7 @@
-import type { ProofArtifact, TemplateType, VarkMode } from '@sparkstep/shared';
+import type { MissionTagPayload, ProofArtifact, TemplateType, VarkMode } from '@sparkstep/shared';
 import { addDaysIso, RETENTION_DAYS } from '../db.js';
+import type { WorkerEnv } from '../env.js';
+import { getEnvValue } from '../env.js';
 
 export interface PiiRedactionResult {
   sanitizedText: string;
@@ -257,6 +259,191 @@ export function auditProofSubmission(input: AuditProofInput): ProofArtifact {
     input.varkMode,
     input.topicTitle
   );
+
+  const flexMessage = buildVerifiedArtifactFlex({
+    topicTitle: input.topicTitle,
+    templateType: input.templateType,
+    varkMode: input.varkMode,
+    sanitizedSummary: finalSummary,
+    auditorFeedback,
+    createdAt
+  });
+
+  return {
+    id: `proof_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+    userHash: input.userHash,
+    missionId: input.missionId,
+    topicTitle: input.topicTitle,
+    templateType: input.templateType,
+    varkMode: input.varkMode,
+    sanitizedSummary: finalSummary,
+    redactedPiiTypes,
+    auditorFeedback,
+    flexMessage,
+    createdAt,
+    expiresAt
+  };
+}
+
+export interface AsyncAuditOptions {
+  env?: WorkerEnv;
+  fetchImpl?: typeof fetch;
+  activeMission?: MissionTagPayload | null;
+  timeoutMs?: number;
+}
+
+function extractMissionFactsForAudit(mission?: MissionTagPayload | null): string {
+  if (!mission) return '';
+  const parts: string[] = [mission.tags['[[TOPIC_SUBTITLE]]']];
+  const sheet = mission.tags['[[CHEAT_SHEET]]'];
+  if (sheet) {
+    parts.push(sheet.line1, sheet.line2, sheet.line3);
+  }
+  const preset = mission.tags['[[VISUAL_PRESET]]'];
+  if (preset) {
+    parts.push(...preset.takeaways);
+  }
+  const pairs = [
+    mission.tags['[[MATCH_PAIR_1]]'],
+    mission.tags['[[MATCH_PAIR_2]]'],
+    mission.tags['[[MATCH_PAIR_3]]'],
+    mission.tags['[[MATCH_PAIR_4]]']
+  ];
+  for (const pair of pairs) {
+    if (pair) parts.push(`${pair.term}: ${pair.meaning}`);
+  }
+  return parts.filter(Boolean).join(' | ').slice(0, 700);
+}
+
+async function generateLlmAuditFeedback(params: {
+  sanitizedSummary: string;
+  topicTitle: string;
+  varkMode: VarkMode;
+  verifiedFacts: string;
+  env?: WorkerEnv;
+  fetchImpl: typeof fetch;
+  timeoutMs: number;
+}): Promise<string | null> {
+  const groqKey = getEnvValue(params.env, 'GROQ_API_KEY');
+  const groqModel = getEnvValue(params.env, 'GROQ_MODEL') || 'openai/gpt-oss-20b';
+  const geminiKey = getEnvValue(params.env, 'GEMINI_API_KEY');
+  const geminiModel = getEnvValue(params.env, 'GEMINI_MODEL') || 'gemini-flash-lite-latest';
+
+  if (!groqKey && !geminiKey) return null;
+
+  const userPrompt = `Topic: "${params.topicTitle}" (VARK: ${params.varkMode})
+Reference facts: ${params.verifiedFacts || 'N/A'}
+Learner 1-line summary (PII already redacted): "${params.sanitizedSummary}"
+
+Write 1-2 encouraging, specific Thai sentences praising what is accurate and suggesting 1 tiny next step if helpful. Plain text only.`;
+
+  if (groqKey) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+    try {
+      const res = await params.fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${groqKey}`
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: groqModel,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are SparkStep Agent 3 (Proof & Fact-Check Auditor). Reply with 1-2 concise Thai coaching sentences only.'
+            },
+            { role: 'user', content: userPrompt }
+          ],
+          reasoning_effort: 'low',
+          max_tokens: 180,
+          temperature: 0.3
+        })
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const text = data.choices?.[0]?.message?.content?.trim();
+        if (text && text.length >= 10) return text;
+      }
+    } catch {
+      // Fall through to Gemini / deterministic fallback
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  if (geminiKey) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        geminiModel
+      )}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const res = await params.fetchImpl(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: { temperature: 0.3, maxOutputTokens: 180 }
+        })
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (text && text.length >= 10) return text;
+      }
+    } catch {
+      // Fall through to deterministic fallback
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Agent 3 (Async): Always redacts PII locally BEFORE calling Groq/Gemini for grounded coaching feedback.
+ */
+export async function auditProofSubmissionAsync(
+  input: AuditProofInput,
+  options: AsyncAuditOptions = {}
+): Promise<ProofArtifact> {
+  const nowDate = new Date();
+  const createdAt = nowDate.toISOString();
+  const expiresAt = addDaysIso(nowDate, RETENTION_DAYS);
+
+  // STRICT PDPA RULE: Redact PII locally BEFORE any LLM API sees the text.
+  const { sanitizedText, redactedPiiTypes } = redactPii(input.summaryText);
+  const finalSummary = sanitizedText || '(ไม่มีข้อความสรุป)';
+  const verifiedFacts = extractMissionFactsForAudit(options.activeMission);
+
+  const llmFeedback = await generateLlmAuditFeedback({
+    sanitizedSummary: finalSummary,
+    topicTitle: input.topicTitle,
+    varkMode: input.varkMode,
+    verifiedFacts,
+    env: options.env,
+    fetchImpl: options.fetchImpl ?? fetch,
+    timeoutMs: options.timeoutMs ?? 3000
+  });
+
+  const piiNotice =
+    redactedPiiTypes.length > 0
+      ? `ระบบตรวจพบและซ่อนข้อมูลส่วนบุคคล (${redactedPiiTypes.join(', ')}) เพื่อความปลอดภัย PDPA ให้แล้ว `
+      : '';
+
+  const auditorFeedback = llmFeedback
+    ? `${piiNotice}${llmFeedback}`
+    : buildAuditorFeedback(finalSummary, redactedPiiTypes, input.varkMode, input.topicTitle);
 
   const flexMessage = buildVerifiedArtifactFlex({
     topicTitle: input.topicTitle,

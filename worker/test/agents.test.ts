@@ -49,6 +49,13 @@ test('Agent 1: routes VARK modes and preferredTemplate to the 3 fixed play route
     varkMode: 'V'
   });
   assert.equal(keywordMatched.topicId, 'personal-finance-503020');
+
+  const noFalsePositive = routeCurriculum({
+    customTopic: 'Docker Container vs VM',
+    varkMode: 'V'
+  });
+  assert.notEqual(noFalsePositive.topicId, 'ai-prompting');
+  assert.ok(noFalsePositive.topicId.startsWith('custom-'));
 });
 
 test('Agent 2: fills [[TAG]] payloads from Fallback Cache when Gemini key is absent and renders templates', async () => {
@@ -699,4 +706,255 @@ test('LINE Stateless Channel Access Token: exchanges oauth2/v3/token, caches in 
   assert.equal(res2.status, 200);
   assert.equal(tokenCalls.length, 1);
   assert.equal(replyCalls.length, 2);
+});
+
+test('Crew Pipeline: Researcher extracts Google Search + Wikipedia sources, Groq synthesizes crew_grounded tags, and Webhook renders อ่านแหล่งอ้างอิงจริง', async () => {
+  const { researchRealTopic } = await import('../src/agents/researcher.js');
+  const route = routeCurriculum({
+    customTopic: 'Compound Interest ดอกเบี้ยทบต้น',
+    varkMode: 'R'
+  });
+
+  const groqRequestBodies: string[] = [];
+  const mockCrewFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('generativelanguage.googleapis.com')) {
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: '- Compound interest calculates interest on both principal and accumulated interest.\n- Formula: A = P(1 + r/n)^(nt).'
+                  }
+                ]
+              },
+              groundingMetadata: {
+                groundingChunks: [
+                  {
+                    web: {
+                      title: 'Investopedia: Compound Interest',
+                      uri: 'https://www.investopedia.com/terms/c/compoundinterest.asp'
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.includes('th.wikipedia.org')) {
+      return new Response(
+        JSON.stringify({
+          query: {
+            search: [
+              {
+                title: 'ดอกเบี้ยทบต้น',
+                snippet: '<span class="searchmatch">ดอกเบี้ยทบต้น</span> คือดอกเบี้ยที่คิดจากเงินต้นรวมกับดอกเบี้ยสะสม'
+              }
+            ]
+          }
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.includes('api.groq.com')) {
+      groqRequestBodies.push(String(init?.body ?? ''));
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  '[[TOPIC_TITLE]]': 'Compound Interest: พลังดอกเบี้ยทบต้น',
+                  '[[TOPIC_SUBTITLE]]': 'ดอกเบี้ยงอกจากเงินต้นบวกดอกเบี้ยสะสมตามสูตร A = P(1+r/n)^nt',
+                  '[[ESTIMATED_MIN]]': 3,
+                  '[[CHEAT_SHEET]]': {
+                    line1: '1. คิดดอกเบี้ยบนทั้งเงินต้นและดอกเบี้ยสะสมงวดก่อนหน้า',
+                    line2: '2. ยิ่งทบต้นถี่และเริ่มเร็ว ผลตอบแทนยิ่งโตแบบทวีคูณ',
+                    line3: '3. ใช้กฎ 72 หารอัตราดอกเบี้ยต่อปีเพื่อกะเวลาเงินโต 2 เท่า',
+                    example: 'เช่น ออม 10,000 บาท ผลตอบแทน 7%/ปี ครบ 10 ปี โตเป็น ~19,672 บาท'
+                  },
+                  '[[QUIZ_PROMPT]]': 'สรุป 1 บรรทัดว่าทำไมการเริ่มออมเร็วถึงสำคัญต่อดอกเบี้ยทบต้น',
+                  '[[CHARACTER_CHEER]]': 'เยี่ยมมาก! เข้าใจพลังดอกเบี้ยทบต้นแล้วเริ่มได้ตั้งแต่วันนี้เลย'
+                })
+              }
+            }
+          ]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const dossier = await researchRealTopic(route, {
+    env: { GEMINI_API_KEY: 'test-gemini-search-key' },
+    fetchImpl: mockCrewFetch
+  });
+  assert.ok(dossier.verifiedFacts.length >= 2);
+  assert.ok(dossier.sources.some((s) => s.provider === 'google_search'));
+  assert.ok(dossier.sources.some((s) => s.provider === 'wikipedia'));
+
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const mission = await fillMissionTags(route, {
+    env: {
+      GEMINI_API_KEY: 'test-gemini-search-key',
+      GROQ_API_KEY: 'test-groq-key',
+      GROQ_MODEL: 'openai/gpt-oss-20b'
+    },
+    storage,
+    fetchImpl: mockCrewFetch
+  });
+
+  assert.equal(mission.source, 'crew_grounded');
+  assert.ok(mission.sources && mission.sources.length >= 2);
+  assert.ok(mission.crewTrace?.some((t) => t.includes('Agent 1: Researcher')));
+  assert.ok(mission.crewTrace?.some((t) => t.includes('groq:openai/gpt-oss-20b')));
+  assert.ok(mission.tags['[[SOURCE_URL]]']?.startsWith('https://'));
+  assert.ok(groqRequestBodies[0]?.includes('A = P(1 + r/n)^(nt)'));
+
+  // Verify Webhook Lesson Flex Card renders source citation + อ่านแหล่งอ้างอิงจริง button
+  const app = createApp({
+    storage,
+    env: {
+      GEMINI_API_KEY: 'test-gemini-search-key',
+      GROQ_API_KEY: 'test-groq-key',
+      LIFF_ID: '2012846576-MnNh2nK5'
+    },
+    fetchImpl: mockCrewFetch
+  });
+
+  const userHash = 'u_demo_crew_user';
+  await storage.upsertUser({ userHash, varkMode: 'R', consentCore: true });
+
+  const webhookRes = await app.request('/api/webhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-simulator': '1' },
+    body: JSON.stringify({
+      events: [
+        {
+          type: 'message',
+          replyToken: 'tok_crew',
+          source: { userId: userHash },
+          message: { type: 'text', text: 'Compound Interest ดอกเบี้ยทบต้น' }
+        }
+      ]
+    })
+  });
+  assert.equal(webhookRes.status, 200);
+  const webhookJson = (await webhookRes.json()) as {
+    pushCalls: number;
+    replies: Array<{
+      flexMessage?: {
+        contents?: {
+          body?: { contents?: Array<{ text?: string }> };
+          footer?: { contents?: Array<{ action?: { type?: string; label?: string; uri?: string } }> };
+        };
+      };
+    }>;
+  };
+  assert.equal(webhookJson.pushCalls, 0);
+  const bodyTexts =
+    webhookJson.replies[0]?.flexMessage?.contents?.body?.contents?.map((c) => c.text ?? '') ?? [];
+  assert.ok(bodyTexts.some((t) => t.includes('AI Crew + แหล่งอ้างอิงจริง')));
+  assert.ok(bodyTexts.some((t) => t.includes('แหล่งอ้างอิงจริง:')));
+  const footerBtns = webhookJson.replies[0]?.flexMessage?.contents?.footer?.contents ?? [];
+  assert.ok(
+    footerBtns.some(
+      (b) =>
+        b.action?.type === 'uri' &&
+        b.action?.label === 'อ่านแหล่งอ้างอิงจริง' &&
+        b.action?.uri?.startsWith('https://')
+    )
+  );
+});
+
+test('Agent 3 Async Auditor: redacts PII locally BEFORE calling Groq/Gemini so raw PII never leaves to LLM', async () => {
+  const { auditProofSubmissionAsync } = await import('../src/agents/proofAuditor.js');
+  const sentPayloads: string[] = [];
+
+  const mockGroqAuditor: typeof fetch = async (_input, init) => {
+    sentPayloads.push(String(init?.body ?? ''));
+    return new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: 'สรุปหลักการดอกเบี้ยทบต้นได้ตรงจุดมาก ลองคำนวณเป้าหมายออมรายเดือนต่อดูนะ'
+            }
+          }
+        ]
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const rawPhone = '0812345678';
+  const rawThaiId = '1-2345-67890-12-3';
+  const artifact = await auditProofSubmissionAsync(
+    {
+      userHash: 'u_demo_audit',
+      missionId: 'm_audit_1',
+      topicTitle: 'Compound Interest',
+      templateType: 'read',
+      varkMode: 'R',
+      summaryText: `เงินโตทบต้นตามเวลา เบอร์ ${rawPhone} เลขบัตร ${rawThaiId}`
+    },
+    {
+      env: { GROQ_API_KEY: 'test-groq-key' },
+      fetchImpl: mockGroqAuditor
+    }
+  );
+
+  assert.equal(sentPayloads.length, 1);
+  assert.ok(!sentPayloads[0].includes(rawPhone), 'Raw phone must NEVER be sent to LLM');
+  assert.ok(!sentPayloads[0].includes(rawThaiId), 'Raw Thai ID must NEVER be sent to LLM');
+  assert.ok(sentPayloads[0].includes('[REDACTED_PHONE]'));
+  assert.ok(sentPayloads[0].includes('[REDACTED_THAI_ID]'));
+  assert.ok(artifact.auditorFeedback.includes('สรุปหลักการดอกเบี้ยทบต้นได้ตรงจุดมาก'));
+  assert.ok(artifact.redactedPiiTypes.includes('phone'));
+  assert.ok(artifact.redactedPiiTypes.includes('thai_national_id'));
+});
+
+test('Researcher: falls back to ASCII keyword extraction on Wikipedia when full Thai+English query has 0 hits', async () => {
+  const { researchRealTopic } = await import('../src/agents/researcher.js');
+  const route = routeCurriculum({
+    customTopic: 'หลักการ Docker Container และความแตกต่างจาก VM',
+    varkMode: 'V'
+  });
+
+  const wikiQueries: string[] = [];
+  const mockWikiFetch: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    const srsearch = url.searchParams.get('srsearch') ?? '';
+    wikiQueries.push(`${url.hostname}:${srsearch}`);
+    if (url.hostname === 'en.wikipedia.org' && srsearch === 'Docker Container VM') {
+      return new Response(
+        JSON.stringify({
+          query: {
+            search: [
+              {
+                title: 'Docker (software)',
+                snippet: 'Docker is a set of platform as a service products that use OS-level virtualization.'
+              }
+            ]
+          }
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response(JSON.stringify({ query: { search: [] } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  };
+
+  const dossier = await researchRealTopic(route, { fetchImpl: mockWikiFetch });
+  assert.ok(wikiQueries.includes('en.wikipedia.org:Docker Container VM'));
+  assert.equal(dossier.sources[0]?.provider, 'wikipedia');
+  assert.ok(dossier.sources[0]?.url.includes('en.wikipedia.org/wiki/Docker_(software)'));
 });

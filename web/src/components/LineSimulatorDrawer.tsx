@@ -131,7 +131,7 @@ function renderFlexBubble(
   extractFlexButtons(bubble, buttons);
 
   const uniqueHeader = Array.from(new Set(headerTexts));
-  const uniqueBody = Array.from(new Set(bodyTexts)).slice(0, 8);
+  const uniqueBody = Array.from(new Set(bodyTexts)).slice(0, 14);
 
   const headerObj =
     bubble.header && typeof bubble.header === 'object'
