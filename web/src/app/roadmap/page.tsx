@@ -115,7 +115,7 @@ function RoadmapPageContent() {
           <span className="text-xs font-bold tracking-wide text-brand">
             แผนการเรียน (Roadmap)
           </span>
-          <div className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-1 text-xs font-bold">
+          <div className="inline-flex items-center gap-1 rounded-full bg-accent-tint text-ink px-2.5 py-1 text-xs font-bold">
             <Flame className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
             <span>{streakCount} วันติด</span>
           </div>
@@ -181,7 +181,7 @@ function RoadmapPageContent() {
                       isCurrent
                         ? 'border-brand bg-white shadow-sm ring-1 ring-brand/20'
                         : isDone
-                          ? 'border-brand-line bg-emerald-50/40'
+                          ? 'border-brand-line bg-brand-tint/40'
                           : 'border-line bg-surface opacity-75'
                     }`}
                   >
@@ -214,7 +214,7 @@ function RoadmapPageContent() {
                             </span>
                           )}
                           {isDone && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-tint text-brand-strong">
                               ผ่านแล้ว
                             </span>
                           )}

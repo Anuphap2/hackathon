@@ -175,7 +175,7 @@ export default function ReadPlayPage() {
               1-Card Cheat Sheet & Voice Buddy
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
-              <Clock className="w-3 h-3 text-accent" />
+              <Clock className="w-3 h-3 text-brand" />
               {estimatedMin} นาที
             </span>
           </div>
@@ -186,7 +186,7 @@ export default function ReadPlayPage() {
 
           {/* ELI12 10-Second Analogy Highlight Card */}
           {analogyText && (
-            <div className="mt-3 bg-amber-50/70 border border-accent/30 rounded-xl p-3 flex items-start gap-2.5">
+            <div className="mt-3 bg-accent-tint/70 border border-accent-line rounded-xl p-3 flex items-start gap-2.5">
               <Lightbulb className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-accent-ink block">
@@ -243,7 +243,7 @@ export default function ReadPlayPage() {
           <div className="space-y-3.5">
             {/* Line 1 */}
             <div className="flex items-start gap-3">
-              <span className="w-6 h-6 rounded-full bg-ink text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+              <span className="w-6 h-6 rounded-full bg-brand text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
                 1
               </span>
               <div className="min-w-0">
@@ -273,7 +273,7 @@ export default function ReadPlayPage() {
 
             {/* Line 3 */}
             <div className="flex items-start gap-3">
-              <span className="w-6 h-6 rounded-full bg-accent text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+              <span className="w-6 h-6 rounded-full bg-accent text-ink font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
                 3
               </span>
               <div className="min-w-0">
@@ -323,10 +323,10 @@ export default function ReadPlayPage() {
         <div className="pt-2">
           <Link
             href="/proof"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ink text-white py-3.5 px-4 text-xs font-bold hover:bg-ink-hover transition-all cursor-pointer shadow-sm"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-hover transition-all cursor-pointer shadow-sm"
           >
             <span>เข้าใจแล้ว ไปสรุป 1 บรรทัดรับ Skill Proof</span>
-            <ArrowRight className="w-4 h-4 text-brand" />
+            <ArrowRight className="w-4 h-4 text-accent" />
           </Link>
         </div>
       </div>

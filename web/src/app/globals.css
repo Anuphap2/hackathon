@@ -5,28 +5,32 @@
  * instead of hard-coded hex. To re-theme the app, change only these values.
  */
 @theme {
-  --color-brand: #06C755;
-  --color-brand-strong: #05A847;
-  --color-brand-line: #D8E8DD;
-  --color-accent: #F59E0B;
-  --color-accent-icon: #D97706;
-  --color-accent-ink-soft: #B45309;
-  --color-accent-ink: #92400E;
-  --color-accent-ink-strong: #78350F;
-  --color-accent-tint: #FEF3C7;
+  --color-brand: #3A00F8;
+  --color-brand-strong: #2D00C9;
+  --color-brand-line: #D6CCFF;
+  --color-accent: #FFF839;
+  --color-accent-icon: #3A00F8;
+  --color-accent-ink-soft: #4B5563;
+  --color-accent-ink: #18181B;
+  --color-accent-ink-strong: #18181B;
+  --color-accent-tint: #FFFCD1;
   --color-ink: #18181B;
   --color-ink-hover: #27272A;
   --color-ink-2: #3F3F46;
-  --color-muted-strong: #52525B;
-  --color-muted: #71717A;
-  --color-subtle: #A1A1AA;
-  --color-subtle-line: #D4D4D8;
-  --color-line: #E7E1D4;
-  --color-line-strong: #D8D0C0;
-  --color-surface: #FAF8F5;
-  --color-surface-2: #F3EFE6;
-  --color-surface-3: #F0ECE3;
-  --color-page: #EFECE6;
+  --color-muted-strong: #4B5563;
+  --color-muted: #6B7280;
+  --color-subtle: #9CA3AF;
+  --color-subtle-line: #D1D5DB;
+  --color-line: #E5E7EB;
+  --color-line-strong: #D1D5DB;
+  --color-surface: #F9F9F9;
+  --color-surface-2: #F3F4F6;
+  --color-surface-3: #F3F4F6;
+  --color-page: #F9F9F9;
+  --color-brand-tint: #EEEAFF;
+  --color-accent-line: #E6DD00;
+  --color-line-green: #06C755;
+  --color-line-green-strong: #05A847;
 }
 
 :root {

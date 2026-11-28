@@ -138,16 +138,16 @@ export default function HomePage() {
           </div>
 
           {liffError ? (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-3.5">
-              <div className="flex items-start gap-2.5 text-amber-950">
-                <AlertTriangle className="w-5 h-5 text-accent shrink-0 mt-0.5" />
+            <div className="rounded-2xl border border-accent-line bg-accent-tint/70 p-4 space-y-3.5">
+              <div className="flex items-start gap-2.5 text-ink">
+                <AlertTriangle className="w-5 h-5 text-brand shrink-0 mt-0.5" />
                 <div className="space-y-1 min-w-0">
                   <p className="text-xs font-bold">
                     {needsHttps
                       ? 'LINE OAuth ปฏิเสธ http://localhost:3000 (400 Bad Request: invalid url)'
                       : 'เชื่อมต่อ LINE LIFF SDK ไม่สำเร็จ'}
                   </p>
-                  <p className="text-xs text-amber-900 break-words leading-relaxed">
+                  <p className="text-xs text-ink break-words leading-relaxed">
                     {liffError}
                   </p>
                 </div>
@@ -211,7 +211,7 @@ export default function HomePage() {
                 ) : status === 'ready' ? (
                   <CheckCircle2 className="w-5 h-5 text-brand shrink-0" />
                 ) : (
-                  <ShieldCheck className="w-5 h-5 text-accent shrink-0" />
+                  <ShieldCheck className="w-5 h-5 text-brand shrink-0" />
                 )}
                 <div className="min-w-0">
                   {displayName && (

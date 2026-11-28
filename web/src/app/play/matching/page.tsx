@@ -320,7 +320,7 @@ export default function MatchingPlayPage() {
               2-Stage Mini-Game (จับคู่ + Boss Challenge)
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
-              <Clock className="w-3 h-3 text-accent" />
+              <Clock className="w-3 h-3 text-brand" />
               {estimatedMin} นาที
             </span>
           </div>
@@ -331,7 +331,7 @@ export default function MatchingPlayPage() {
 
           {/* ELI12 10-Second Analogy Highlight Card */}
           {analogyText && (
-            <div className="mt-3 bg-amber-50/70 border border-accent/30 rounded-xl p-3 flex items-start gap-2.5">
+            <div className="mt-3 bg-accent-tint/70 border border-accent-line rounded-xl p-3 flex items-start gap-2.5">
               <Lightbulb className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-accent-ink block">
@@ -350,7 +350,7 @@ export default function MatchingPlayPage() {
               <div className="flex items-center gap-1.5">
                 <span className="text-muted font-medium">Stage 1: จับคู่คำศัพท์</span>
                 {streak >= 2 && (
-                  <span className="inline-flex items-center gap-1 font-bold text-accent-icon bg-amber-100/80 px-1.5 py-0.2 rounded-md text-[10px] animate-pulse">
+                  <span className="inline-flex items-center gap-1 font-bold text-accent-icon bg-accent-tint/80 px-1.5 py-0.2 rounded-md text-[10px] animate-pulse">
                     <Zap className="w-3 h-3 fill-amber-500 text-amber-500" />
                     Combo x{streak}!
                   </span>
@@ -418,7 +418,7 @@ export default function MatchingPlayPage() {
                           : isShaking
                           ? 'bg-rose-50 border-rose-400 text-rose-700 animate-bounce'
                           : isSelected
-                          ? 'bg-ink border-ink text-white shadow-sm ring-2 ring-brand/40'
+                          ? 'bg-brand border-brand text-white shadow-sm ring-2 ring-accent'
                           : 'bg-white border-line text-ink hover:border-ink/40 shadow-xs'
                       }`}
                     >
@@ -451,7 +451,7 @@ export default function MatchingPlayPage() {
                           : isShaking
                           ? 'bg-rose-50 border-rose-400 text-rose-700 animate-bounce'
                           : isSelected
-                          ? 'bg-ink border-ink text-white shadow-sm ring-2 ring-brand/40 font-medium'
+                          ? 'bg-brand border-brand text-white shadow-sm ring-2 ring-accent font-medium'
                           : 'bg-white border-line text-ink-hover hover:border-ink/40 shadow-xs'
                       }`}
                     >
@@ -543,7 +543,7 @@ export default function MatchingPlayPage() {
                         <button
                           type="button"
                           onClick={() => setChallengeIndex((prev) => prev + 1)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ink text-white text-[11px] font-bold hover:bg-ink-hover cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-[11px] font-bold hover:bg-brand-hover cursor-pointer"
                         >
                           <span>ข้อถัดไป</span>
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -580,10 +580,10 @@ export default function MatchingPlayPage() {
             <div className="pt-1 border-t border-brand/20 flex items-center gap-2">
               <Link
                 href="/proof"
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-ink text-white py-3 px-4 text-xs font-bold hover:bg-ink-hover transition-all cursor-pointer shadow-sm"
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-hover transition-all cursor-pointer shadow-sm"
               >
                 <span>ไปสรุป 1 บรรทัดรับ Skill Proof</span>
-                <ArrowRight className="w-4 h-4 text-brand" />
+                <ArrowRight className="w-4 h-4 text-accent" />
               </Link>
             </div>
           </div>

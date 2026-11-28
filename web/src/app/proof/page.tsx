@@ -168,7 +168,7 @@ export default function ProofPage() {
               Agent 3: Proof Auditor & PII Guard
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
-              <Clock className="w-3 h-3 text-accent" />
+              <Clock className="w-3 h-3 text-brand" />
               1 นาที
             </span>
           </div>
@@ -194,7 +194,7 @@ export default function ProofPage() {
             {/* Guiding Question / Prompt */}
             <div className="bg-surface rounded-xl p-3.5 border border-line space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
-                <HelpCircle className="w-4 h-4 text-accent" />
+                <HelpCircle className="w-4 h-4 text-brand" />
                 <span>คำถามชวนคิดเพื่อการสรุปผล</span>
               </div>
               <p className="text-xs text-muted-strong leading-relaxed font-medium">
@@ -229,7 +229,7 @@ export default function ProofPage() {
               </div>
 
               {/* PDPA & PII Demonstration Hint */}
-              <div className="rounded-xl bg-amber-50/70 border border-accent/25 p-3 flex items-start gap-2.5 text-[11px] text-accent-ink">
+              <div className="rounded-xl bg-accent-tint/70 border border-accent-line p-3 flex items-start gap-2.5 text-[11px] text-accent-ink">
                 <AlertTriangle className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
                   <span className="font-bold block">ระบบตรวจจับและเซ็นเซอร์ข้อมูลส่วนบุคคล (PII Redaction)</span>
@@ -296,7 +296,7 @@ export default function ProofPage() {
 
             {/* PII Redacted Warning if present */}
             {artifact.redactedPiiTypes && artifact.redactedPiiTypes.length > 0 && (
-              <div className="rounded-xl bg-amber-50 border border-accent/40 p-3 flex items-start gap-2.5 text-xs text-accent-ink">
+              <div className="rounded-xl bg-accent-tint border border-accent-line p-3 flex items-start gap-2.5 text-xs text-accent-ink">
                 <ShieldCheck className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
                 <div>
                   <span className="font-bold block">
@@ -334,7 +334,7 @@ export default function ProofPage() {
             </div>
 
             {/* LINE Flex Message Card Preview */}
-            <div className="bg-ink rounded-2xl p-4 text-white shadow-md space-y-3">
+            <div className="bg-brand rounded-2xl p-4 text-white shadow-md space-y-3">
               <div className="flex items-center justify-between text-xs border-b border-zinc-800 pb-2.5">
                 <span className="font-bold flex items-center gap-1.5 text-brand">
                   <MessageSquare className="w-4 h-4" />
@@ -387,7 +387,7 @@ export default function ProofPage() {
 
               <Link
                 href={`/roadmap?topicTitle=${encodeURIComponent(artifact.topicTitle)}`}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ink text-white py-3 px-4 text-xs font-bold hover:bg-zinc-800 transition-colors min-h-[44px]"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-zinc-800 transition-colors min-h-[44px]"
               >
                 <span>ทำภารกิจถัดไปบน Roadmap</span>
                 <ArrowRight className="w-4 h-4" />
@@ -398,7 +398,7 @@ export default function ProofPage() {
                   href="/portfolio"
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white text-ink py-2.5 px-3 text-xs font-semibold hover:border-ink transition-colors min-h-[44px]"
                 >
-                  <Award className="w-4 h-4 text-accent" />
+                  <Award className="w-4 h-4 text-brand" />
                   <span>ดูคลังการเรียน</span>
                 </Link>
 

@@ -167,7 +167,7 @@ export function AppShell({
                     setHasUnreadSim(false);
                   }}
                   title="โหมดการเรียนรู้ VARK ปัจจุบัน"
-                  className="inline-flex items-center gap-1 rounded-full bg-accent/15 border border-accent/30 px-2.5 py-1 text-[11px] font-bold text-accent-ink hover:bg-accent/25 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full bg-accent/15 border border-accent-line px-2.5 py-1 text-[11px] font-bold text-accent-ink hover:bg-accent/25 transition-colors cursor-pointer"
                 >
                   <span>{VARK_BADGE_TEXT[activeVark]}</span>
                 </button>
@@ -179,9 +179,9 @@ export function AppShell({
                     setHasUnreadSim(false);
                   }}
                   aria-label="เปิด LINE OA Simulator"
-                  className="relative inline-flex items-center gap-1.5 rounded-full bg-ink text-white px-2.5 py-1 text-[11px] font-semibold hover:bg-ink-hover transition-colors cursor-pointer"
+                  className="relative inline-flex items-center gap-1.5 rounded-full bg-brand text-white px-2.5 py-1 text-[11px] font-semibold hover:bg-brand-hover transition-colors cursor-pointer"
                 >
-                  <MessageSquare className="w-3.5 h-3.5 text-brand" />
+                  <MessageSquare className="w-3.5 h-3.5 text-accent" />
                   <span>LINE OA</span>
                   {hasUnreadSim && (
                     <span className="w-2 h-2 rounded-full bg-brand" />
@@ -191,7 +191,7 @@ export function AppShell({
             ) : (
               <span
                 title="โหมดการเรียนรู้ VARK ปัจจุบัน"
-                className="inline-flex items-center gap-1 rounded-full bg-accent/15 border border-accent/30 px-2.5 py-1 text-[11px] font-bold text-accent-ink"
+                className="inline-flex items-center gap-1 rounded-full bg-accent/15 border border-accent-line px-2.5 py-1 text-[11px] font-bold text-accent-ink"
               >
                 <span>{VARK_BADGE_TEXT[activeVark]}</span>
               </span>
@@ -220,7 +220,7 @@ export function AppShell({
 
       {/* Simulator Toast */}
       {toast && (
-        <div className="mx-4 mt-3 rounded-xl bg-ink text-white px-3.5 py-2 text-xs font-medium flex items-center justify-between shadow-md">
+        <div className="mx-4 mt-3 rounded-xl bg-brand text-white px-3.5 py-2 text-xs font-medium flex items-center justify-between shadow-md">
           <span>{toast}</span>
           <button
             type="button"

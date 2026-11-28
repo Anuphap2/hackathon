@@ -205,7 +205,7 @@ export default function MissionPage() {
         <section className="rounded-2xl border border-line bg-white p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
-              <Sparkles className="w-4 h-4 text-accent" />
+              <Sparkles className="w-4 h-4 text-brand" />
               <span>รูปแบบการเรียนของคุณ (สลับได้ตลอด)</span>
             </div>
             {(loadingUser || switchingVark) && (
@@ -324,7 +324,7 @@ export default function MissionPage() {
                   onClick={() => setTemplateChoice(tpl.value)}
                   className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
                     active
-                      ? 'border-ink bg-ink text-white'
+                      ? 'border-brand bg-brand text-white'
                       : 'border-line bg-surface text-ink hover:border-ink/30'
                   }`}
                 >
@@ -343,8 +343,8 @@ export default function MissionPage() {
         </section>
 
         {error && (
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 flex items-start gap-2.5 text-xs text-amber-900">
-            <AlertTriangle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+          <div className="rounded-2xl border border-accent-line bg-accent-tint p-3.5 flex items-start gap-2.5 text-xs text-ink">
+            <AlertTriangle className="w-4 h-4 text-brand shrink-0 mt-0.5" />
             <p className="leading-relaxed">{error}</p>
           </div>
         )}

@@ -193,7 +193,7 @@ export default function OnboardingPage() {
 
           <div className="rounded-2xl bg-surface border border-line p-4 space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-accent-ink">
-              <MetaIcon className="w-4 h-4 text-accent" />
+              <MetaIcon className="w-4 h-4 text-brand" />
               <span>โหมดแนะนำเริ่มต้น: {VARK_META[createdProfile.varkMode].title}</span>
             </div>
             <p className="text-xs text-muted-strong leading-relaxed">
@@ -258,7 +258,7 @@ export default function OnboardingPage() {
         {/* PDPA Article 19 Separate Consents */}
         <section className="rounded-2xl border border-line bg-white p-4 space-y-3">
           <div className="flex items-start gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-brand flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-brand-tint text-brand flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
@@ -325,7 +325,7 @@ export default function OnboardingPage() {
             </label>
           </div>
 
-          <div className="rounded-xl bg-accent-tint/60 border border-accent/30 p-3 flex items-start gap-2 text-[11px] text-accent-ink-strong leading-relaxed">
+          <div className="rounded-xl bg-accent-tint/60 border border-accent-line p-3 flex items-start gap-2 text-[11px] text-accent-ink-strong leading-relaxed">
             <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-accent-icon" />
             <span>
               <strong>นโยบาย 90 วัน & Gemini Paid Tier:</strong> ข้อมูลมีอายุจัดเก็บสูงสุด 90 วัน
@@ -347,7 +347,7 @@ export default function OnboardingPage() {
               </p>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-ink shrink-0">
-              <PreviewIcon className="w-3.5 h-3.5 text-accent" />
+              <PreviewIcon className="w-3.5 h-3.5 text-brand" />
               <span>{previewMode}</span>
             </span>
           </div>

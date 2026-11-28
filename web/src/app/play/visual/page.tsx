@@ -268,7 +268,7 @@ export default function VisualPlayPage() {
               Animation Explainer & Live Lab
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
-              <Clock className="w-3 h-3 text-accent" />
+              <Clock className="w-3 h-3 text-brand" />
               {estimatedMin} นาที
             </span>
           </div>
@@ -279,7 +279,7 @@ export default function VisualPlayPage() {
 
           {/* ELI12 10-Second Analogy Card */}
           {analogyText && (
-            <div className="mt-3 bg-amber-50/70 border border-accent/30 rounded-xl p-3 flex items-start gap-2.5">
+            <div className="mt-3 bg-accent-tint/70 border border-accent-line rounded-xl p-3 flex items-start gap-2.5">
               <Lightbulb className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-accent-ink block">
@@ -318,7 +318,7 @@ export default function VisualPlayPage() {
               >
                 {isPlayingAnim ? (
                   <>
-                    <Pause className="w-3 h-3 text-accent" />
+                    <Pause className="w-3 h-3 text-brand" />
                     <span>หยุดชั่วคราว</span>
                   </>
                 ) : (
@@ -334,7 +334,7 @@ export default function VisualPlayPage() {
           {/* SVG Animated Flow Canvas */}
           <div className="bg-surface rounded-xl border border-line p-3.5 space-y-3 relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-ink text-white">
+              <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand text-white">
                 {currentStep.badge}
               </span>
               <span className="text-[11px] font-bold text-brand">
@@ -428,7 +428,7 @@ export default function VisualPlayPage() {
         <div className="bg-white rounded-2xl p-4 border border-line shadow-xs space-y-4">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-ink flex items-center gap-1.5">
-              <Sliders className="w-4 h-4 text-accent" />
+              <Sliders className="w-4 h-4 text-brand" />
               ห้องทดลองปรับค่าจริง: {preset.paramName}
             </span>
             <span className="font-bold text-brand bg-brand/10 px-2.5 py-0.5 rounded-full">
@@ -446,15 +446,15 @@ export default function VisualPlayPage() {
             >
               <defs>
                 <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <circle cx="2" cy="2" r="1" fill="#E7E1D4" />
+                  <circle cx="2" cy="2" r="1" style={{ fill: 'var(--color-line)' }} />
                 </pattern>
                 <linearGradient id="primaryGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#06C755" />
-                  <stop offset="100%" stopColor="#05A847" />
+                  <stop offset="0%" style={{ stopColor: 'var(--color-brand)' }} />
+                  <stop offset="100%" style={{ stopColor: 'var(--color-brand-strong)' }} />
                 </linearGradient>
                 <linearGradient id="amberGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#F59E0B" />
-                  <stop offset="100%" stopColor="#D97706" />
+                  <stop offset="0%" style={{ stopColor: 'var(--color-accent)' }} />
+                  <stop offset="100%" style={{ stopColor: 'var(--color-accent-line)' }} />
                 </linearGradient>
               </defs>
               <rect width="300" height="160" fill="url(#grid)" rx="8" />
@@ -473,13 +473,13 @@ export default function VisualPlayPage() {
                 x="85"
                 y={Math.max(25, 130 - barHeight)}
                 textAnchor="middle"
-                fill="#18181B"
+                style={{ fill: 'var(--color-ink)' }}
                 fontSize="11"
                 fontWeight="bold"
               >
                 {leftPercent}%
               </text>
-              <text x="85" y="153" textAnchor="middle" fill="#71717A" fontSize="10">
+              <text x="85" y="153" textAnchor="middle" style={{ fill: 'var(--color-muted)' }} fontSize="10">
                 {comparisonSide === 'left' ? 'ฝั่งหลัก' : 'ปรับเปลี่ยน'}
               </text>
 
@@ -491,19 +491,20 @@ export default function VisualPlayPage() {
                 height={Math.max(24, Math.round((1 - normalizedRatio) * 140))}
                 rx="6"
                 fill="url(#amberGrad)"
+                style={{ stroke: 'var(--color-ink)', strokeWidth: 1.5 }}
                 className="transition-all duration-150"
               />
               <text
                 x="215"
                 y={Math.max(25, 130 - Math.max(24, Math.round((1 - normalizedRatio) * 140)))}
                 textAnchor="middle"
-                fill="#18181B"
+                style={{ fill: 'var(--color-ink)' }}
                 fontSize="11"
                 fontWeight="bold"
               >
                 {rightPercent}%
               </text>
-              <text x="215" y="153" textAnchor="middle" fill="#71717A" fontSize="10">
+              <text x="215" y="153" textAnchor="middle" style={{ fill: 'var(--color-muted)' }} fontSize="10">
                 สัดส่วนที่เหลือ
               </text>
 
@@ -513,7 +514,7 @@ export default function VisualPlayPage() {
                 y1={140 - barHeight}
                 x2="215"
                 y2={140 - Math.max(24, Math.round((1 - normalizedRatio) * 140))}
-                stroke="#18181B"
+                style={{ stroke: 'var(--color-ink)' }}
                 strokeWidth="2"
                 strokeDasharray="4 4"
                 opacity="0.4"
@@ -593,7 +594,7 @@ export default function VisualPlayPage() {
         </div>
 
         {/* Quiz Prompt & Reflection */}
-        <div className="bg-amber-50/80 rounded-2xl p-4 border border-accent/30 shadow-xs space-y-3">
+        <div className="bg-accent-tint/80 rounded-2xl p-4 border border-accent-line shadow-xs space-y-3">
           <div className="flex items-start gap-2.5">
             <HelpCircle className="w-5 h-5 text-accent-icon shrink-0 mt-0.5" />
             <div>
@@ -612,10 +613,10 @@ export default function VisualPlayPage() {
         <div className="pt-2">
           <Link
             href="/proof"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ink text-white py-3.5 px-4 text-xs font-bold hover:bg-ink-hover transition-all cursor-pointer shadow-sm"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-hover transition-all cursor-pointer shadow-sm"
           >
             <span>เข้าใจแล้ว ไปสรุป 1 บรรทัดรับ Skill Proof</span>
-            <ArrowRight className="w-4 h-4 text-brand" />
+            <ArrowRight className="w-4 h-4 text-accent" />
           </Link>
         </div>
       </div>

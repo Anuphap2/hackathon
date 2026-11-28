@@ -160,7 +160,7 @@ export default function AudioPlayPage() {
               ฟังแทนอ่าน (Listen-First Voice Buddy)
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
-              <Clock className="w-3 h-3 text-accent" />
+              <Clock className="w-3 h-3 text-brand" />
               {estimatedMin} นาที
             </span>
           </div>
@@ -171,7 +171,7 @@ export default function AudioPlayPage() {
 
           {/* ELI12 10-Second Analogy Highlight Card */}
           {analogyText && (
-            <div className="mt-3 bg-amber-50/70 border border-accent/30 rounded-xl p-3 flex items-start gap-2.5">
+            <div className="mt-3 bg-accent-tint/70 border border-accent-line rounded-xl p-3 flex items-start gap-2.5">
               <Lightbulb className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-accent-ink block">
@@ -209,7 +209,7 @@ export default function AudioPlayPage() {
 
             <div className="space-y-2.5">
               <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-line/70 text-xs text-ink-hover">
-                <span className="w-5 h-5 rounded-full bg-ink text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-full bg-brand text-white font-bold text-[11px] flex items-center justify-center shrink-0">
                   1
                 </span>
                 <span className="leading-relaxed">{sheet.line1}</span>
@@ -221,7 +221,7 @@ export default function AudioPlayPage() {
                 <span className="leading-relaxed">{sheet.line2}</span>
               </div>
               <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-line/70 text-xs text-ink-hover">
-                <span className="w-5 h-5 rounded-full bg-accent text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-full bg-accent text-ink font-bold text-[11px] flex items-center justify-center shrink-0">
                   3
                 </span>
                 <span className="leading-relaxed">{sheet.line3}</span>
@@ -231,7 +231,7 @@ export default function AudioPlayPage() {
         )}
 
         {/* Quiz Prompt & Reflection */}
-        <div className="bg-amber-50/80 rounded-2xl p-4 border border-accent/30 shadow-xs space-y-3">
+        <div className="bg-accent-tint/80 rounded-2xl p-4 border border-accent-line shadow-xs space-y-3">
           <div className="flex items-start gap-2.5">
             <HelpCircle className="w-5 h-5 text-accent-icon shrink-0 mt-0.5" />
             <div>
@@ -250,10 +250,10 @@ export default function AudioPlayPage() {
         <div className="pt-2">
           <Link
             href="/proof"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ink text-white py-3.5 px-4 text-xs font-bold hover:bg-ink-hover transition-all cursor-pointer shadow-sm"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-hover transition-all cursor-pointer shadow-sm"
           >
             <span>ฟังเข้าใจแล้ว ไปสรุป 1 บรรทัดรับ Skill Proof</span>
-            <ArrowRight className="w-4 h-4 text-brand" />
+            <ArrowRight className="w-4 h-4 text-accent" />
           </Link>
         </div>
       </div>

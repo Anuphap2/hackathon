@@ -285,8 +285,8 @@ export function AudioStoryPlayer({
       {expanded && (
         <div className="p-4 space-y-3">
           {analogy && (
-            <div className="rounded-xl bg-accent-tint/60 border border-accent/30 p-3 flex items-start gap-2 text-xs text-accent-ink-strong leading-relaxed">
-              <Sparkles className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+            <div className="rounded-xl bg-accent-tint/60 border border-accent-line p-3 flex items-start gap-2 text-xs text-accent-ink-strong leading-relaxed">
+              <Sparkles className="w-4 h-4 text-brand shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold block text-accent-ink">
                   เปรียบเทียบให้เห็นภาพใน 10 วิ
@@ -313,21 +313,21 @@ export function AudioStoryPlayer({
                       className={`rounded-xl border p-3 space-y-1.5 ${
                         isBuddy
                           ? 'bg-surface border-line'
-                          : 'bg-emerald-50/50 border-brand-line'
+                          : 'bg-brand-tint/50 border-brand-line'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             isBuddy
-                              ? 'bg-ink text-white'
+                              ? 'bg-brand text-white'
                               : 'bg-brand text-white'
                           }`}
                         >
                           {seg.speaker}
                         </span>
                         {seg.keyWord && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent/15 text-accent-ink border border-accent/25">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent/15 text-accent-ink border border-accent-line">
                             {seg.keyWord}
                           </span>
                         )}
@@ -353,7 +353,7 @@ export function AudioStoryPlayer({
           )}
 
           {errorMsg && (
-            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            <p className="text-[11px] text-ink bg-accent-tint border border-accent-line rounded-xl px-3 py-2">
               {errorMsg}
             </p>
           )}
