@@ -19,7 +19,16 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: '1st-ep — เพื่อนคู่เรียน 3 นาทีใน LINE OA',
   description:
-    'Micro-learning LINE MINI App with Reply-Only OA, VARK adaptive templates, and PDPA-safe Skill Proof cards.',
+    '3 Minutes to Spark Curiosity — LINE MINI App with Reply-Only OA, VARK adaptive experiences, and Next Curiosity discovery paths.',
+  icons: {
+    icon: '/images/logo.png',
+    apple: '/images/logo.png',
+  },
+  openGraph: {
+    title: '1st-ep — เพื่อนคู่เรียน 3 นาทีใน LINE OA',
+    description: 'ใช้เวลาเพียง 3 นาที จุดประกายความอยากรู้จนอยากไปเรียนรู้ต่อด้วยตัวเอง',
+    images: ['/images/banner.png'],
+  },
 };
 
 export default function RootLayout({

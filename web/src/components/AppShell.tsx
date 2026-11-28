@@ -9,7 +9,6 @@ import {
   Award,
   Compass,
   MessageSquare,
-  Sparkles,
 } from 'lucide-react';
 import type { VarkMode } from '@/lib/api';
 import { getUser } from '@/lib/api';
@@ -136,9 +135,14 @@ export function AppShell({
             ) : (
               <Link
                 href="/mission"
-                className="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 shadow-xs"
+                aria-label="1st-ep หน้าหลัก"
+                className="w-9 h-9 rounded-full overflow-hidden shrink-0 shadow-xs ring-1 ring-brand/15 bg-white"
               >
-                <Sparkles className="w-4 h-4" />
+                <img
+                  src="/images/logo.png"
+                  alt="1st-ep Logo"
+                  className="w-full h-full object-cover"
+                />
               </Link>
             )}
             <div className="min-w-0">

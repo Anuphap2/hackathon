@@ -208,6 +208,15 @@ export default function MissionPage() {
       onVarkChange={(mode) => setVarkMode(mode)}
     >
       <div className="space-y-6">
+        {/* 1st-ep Brand Banner */}
+        <div className="rounded-2xl overflow-hidden shadow-2xs bg-white">
+          <img
+            src="/images/banner.png"
+            alt="1st-ep — เพื่อนคู่เรียน 3 นาทีใน LINE OA"
+            className="w-full h-auto block object-cover"
+          />
+        </div>
+
         {/* Companion Character & Curiosity Greeting */}
         <div className="px-1">
           <StarCharacter
