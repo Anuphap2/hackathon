@@ -184,7 +184,7 @@ export async function buildLearningRoadmap(
   const preset = options.topicId
     ? PRESET_TOPICS.find((p) => p.id === options.topicId)
     : undefined;
-  const topicId = preset?.id || options.topicId?.trim() || 'custom-topic';
+  const topicId = preset?.id || options.topicId?.trim() || 'topic';
   const topicTitle = (options.topicTitle?.trim() || preset?.title || 'AI Prompting 101').slice(
     0,
     120
@@ -196,7 +196,7 @@ export async function buildLearningRoadmap(
   } else {
     const geminiKey = getEnvValue(options.env, 'GEMINI_API_KEY');
     if (geminiKey) {
-      const model = getEnvValue(options.env, 'GEMINI_MODEL') || 'gemini-flash-lite-latest';
+      const model = getEnvValue(options.env, 'GEMINI_MODEL') || 'gemini-3.5-flash-lite';
       drafts = await generateRoadmapViaGemini(
         topicTitle,
         geminiKey,
@@ -227,7 +227,7 @@ export async function buildLearningRoadmap(
       (p) =>
         p.topicTitle.toLowerCase().includes(normalizedTopic) ||
         normalizedTopic.includes(p.topicTitle.toLowerCase()) ||
-        (topicId !== 'custom-topic' && p.missionId.includes(topicId))
+        (topicId !== 'topic' && p.missionId.includes(topicId))
     ).length;
   }
 

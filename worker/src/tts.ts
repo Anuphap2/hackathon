@@ -1,8 +1,30 @@
 import { EdgeTTS } from '@andresaya/edge-tts';
 
 const DEFAULT_EDGE_VOICE = 'th-TH-PremwadeeNeural';
-const DEFAULT_TTS_TIMEOUT_MS = 10000;
+const EXPERT_EDGE_VOICE = 'th-TH-NiwatNeural';
+const DEFAULT_TTS_TIMEOUT_MS = 12000;
 const MAX_TTS_CHARS = 1800;
+
+export interface DialogueTurn {
+  text: string;
+  speaker?: string;
+}
+
+export function normalizeThaiTtsText(raw: string): string {
+  return raw
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[•·|—–/]+/g, ', ')
+    .replace(/\s*[:;]\s*/g, ', ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+export function resolveEdgeVoiceForSpeaker(speaker?: string, explicitVoice?: string): string {
+  const requested = explicitVoice?.trim();
+  if (requested && requested.includes('-')) return requested;
+  if (speaker && speaker.includes('ผู้เชี่ยวชาญ')) return EXPERT_EDGE_VOICE;
+  return DEFAULT_EDGE_VOICE;
+}
 
 export type EdgeTtsSynthesizer = (text: string, voice: string) => Promise<Uint8Array | null>;
 
@@ -44,7 +66,7 @@ async function runWithTimeout<T>(promise: Promise<T>, timeoutMs: number): Promis
 export async function synthesizeEdgeSpeechMp3WithReason(
   options: SynthesizeSpeechOptions
 ): Promise<{ bytes: Uint8Array | null; error?: string }> {
-  const trimmed = options.text.trim().slice(0, MAX_TTS_CHARS);
+  const trimmed = normalizeThaiTtsText(options.text).slice(0, MAX_TTS_CHARS);
   if (!trimmed) return { bytes: null, error: 'empty_text' };
 
   const requestedVoice = options.voiceName?.trim();
@@ -200,5 +222,69 @@ export async function synthesizeSpeechAudioWithReason(
     error: [edge.error ? `edge:${edge.error}` : null, google.error ? `google:${google.error}` : null]
       .filter(Boolean)
       .join(' | ')
+  };
+}
+
+function concatUint8Arrays(chunks: Uint8Array[]): Uint8Array {
+  const totalLen = chunks.reduce((sum, b) => sum + b.byteLength, 0);
+  const merged = new Uint8Array(totalLen);
+  let offset = 0;
+  for (const b of chunks) {
+    merged.set(b, offset);
+    offset += b.byteLength;
+  }
+  return merged;
+}
+
+/**
+ * Synthesizes multi-speaker dialogue turns into a single seamless MP3 stream.
+ * Uses th-TH-PremwadeeNeural for เพื่อนคู่เรียน and th-TH-NiwatNeural for ผู้เชี่ยวชาญ.
+ */
+export async function synthesizeDialogueAudioWithReason(options: {
+  turns: DialogueTurn[];
+  timeoutMs?: number;
+  edgeTtsSynthesize?: EdgeTtsSynthesizer;
+  fetchImpl?: typeof fetch;
+}): Promise<SynthesizeSpeechOutcome> {
+  const cleanTurns = options.turns
+    .map((t) => ({
+      text: normalizeThaiTtsText(t.text).slice(0, 600),
+      speaker: t.speaker
+    }))
+    .filter((t) => t.text.length > 0)
+    .slice(0, 12);
+
+  if (cleanTurns.length === 0) {
+    return { result: null, error: 'empty_turns' };
+  }
+
+  const results = await Promise.all(
+    cleanTurns.map((turn) =>
+      synthesizeSpeechAudioWithReason({
+        text: turn.text,
+        voiceName: resolveEdgeVoiceForSpeaker(turn.speaker),
+        timeoutMs: options.timeoutMs,
+        edgeTtsSynthesize: options.edgeTtsSynthesize,
+        fetchImpl: options.fetchImpl
+      })
+    )
+  );
+
+  const validBytes = results
+    .map((r) => r.result?.bytes)
+    .filter((b): b is Uint8Array => Boolean(b && b.byteLength > 0));
+
+  if (validBytes.length === 0) {
+    const firstErr = results.find((r) => r.error)?.error ?? 'dialogue_tts_unavailable';
+    return { result: null, error: firstErr };
+  }
+
+  const usedGoogle = results.some((r) => r.result?.engine === 'google_translate');
+  return {
+    result: {
+      bytes: concatUint8Arrays(validBytes),
+      contentType: 'audio/mpeg',
+      engine: usedGoogle ? 'google_translate' : 'edge'
+    }
   };
 }

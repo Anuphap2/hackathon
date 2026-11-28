@@ -9,7 +9,12 @@ import { resolveAuthenticatedUserHash } from './auth.js';
 import { createStorageAdapter, type StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
 import { getEnvValue, hasLineMessagingCreds } from './env.js';
-import { synthesizeSpeechAudioWithReason, type EdgeTtsSynthesizer } from './tts.js';
+import {
+  synthesizeDialogueAudioWithReason,
+  synthesizeSpeechAudioWithReason,
+  type DialogueTurn,
+  type EdgeTtsSynthesizer
+} from './tts.js';
 import {
   handleLineWebhook,
   verifyLineSignature,
@@ -525,13 +530,24 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     return c.json({ ok: true, ...purged });
   });
 
-  const handleTts = async (text: string, voiceName?: string) => {
-    const { result: audio, error } = await synthesizeSpeechAudioWithReason({
-      text,
-      voiceName,
-      edgeTtsSynthesize: options.edgeTtsSynthesize,
-      fetchImpl: options.fetchImpl
-    });
+  const handleTts = async (params: {
+    text?: string;
+    voiceName?: string;
+    turns?: DialogueTurn[];
+  }) => {
+    const { result: audio, error } =
+      params.turns && params.turns.length > 0
+        ? await synthesizeDialogueAudioWithReason({
+            turns: params.turns,
+            edgeTtsSynthesize: options.edgeTtsSynthesize,
+            fetchImpl: options.fetchImpl
+          })
+        : await synthesizeSpeechAudioWithReason({
+            text: params.text ?? '',
+            voiceName: params.voiceName,
+            edgeTtsSynthesize: options.edgeTtsSynthesize,
+            fetchImpl: options.fetchImpl
+          });
 
     if (!audio) {
       return new Response(
@@ -557,23 +573,53 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   };
 
   app.get('/api/tts', async (c) => {
+    const turnsRaw = c.req.query('turns');
+    if (turnsRaw) {
+      try {
+        const parsed = JSON.parse(turnsRaw) as unknown;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const turns = parsed.filter(
+            (t): t is DialogueTurn =>
+              Boolean(t) && typeof t === 'object' && typeof (t as DialogueTurn).text === 'string'
+          );
+          if (turns.length > 0) {
+            return handleTts({ turns });
+          }
+        }
+      } catch {
+        return c.json({ ok: false, error: 'invalid turns JSON' }, 400);
+      }
+    }
+
     const text = c.req.query('text');
     if (!text || !text.trim()) {
-      return c.json({ ok: false, error: 'text is required' }, 400);
+      return c.json({ ok: false, error: 'text or turns is required' }, 400);
     }
     const voiceName = c.req.query('voiceName');
-    return handleTts(text, voiceName || undefined);
+    return handleTts({ text, voiceName: voiceName || undefined });
   });
 
   app.post('/api/tts', async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body.text !== 'string' || !body.text.trim()) {
-      return c.json({ ok: false, error: 'text is required' }, 400);
+    if (!body) {
+      return c.json({ ok: false, error: 'Invalid JSON body' }, 400);
     }
-    return handleTts(
-      body.text,
-      typeof body.voiceName === 'string' ? body.voiceName : undefined
-    );
+    if (Array.isArray(body.turns) && body.turns.length > 0) {
+      const turns = body.turns.filter(
+        (t): t is DialogueTurn =>
+          Boolean(t) && typeof t === 'object' && typeof (t as DialogueTurn).text === 'string'
+      );
+      if (turns.length > 0) {
+        return handleTts({ turns });
+      }
+    }
+    if (typeof body.text !== 'string' || !body.text.trim()) {
+      return c.json({ ok: false, error: 'text or turns is required' }, 400);
+    }
+    return handleTts({
+      text: body.text,
+      voiceName: typeof body.voiceName === 'string' ? body.voiceName : undefined
+    });
   });
 
   app.get('/api/webhook', (c) => {

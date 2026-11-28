@@ -2,6 +2,7 @@ import type { MissionTagPayload, ProofArtifact, TemplateType, VarkMode } from '@
 import { addDaysIso, RETENTION_DAYS } from '../db.js';
 import type { WorkerEnv } from '../env.js';
 import { getEnvValue } from '../env.js';
+import { buildStandardFlexMessage } from '../flexMessages.js';
 
 export interface PiiRedactionResult {
   sanitizedText: string;
@@ -118,130 +119,20 @@ export function buildVerifiedArtifactFlex(params: {
 }): Record<string, unknown> {
   const dateLabel = params.createdAt.slice(0, 10);
 
-  return {
-    type: 'flex',
-    altText: `Verified Micro-Artifact: ${params.topicTitle}`,
-    contents: {
-      type: 'bubble',
-      size: 'kilo',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#3A00F8',
-        paddingAll: '14px',
-        contents: [
-          {
-            type: 'text',
-            text: 'VERIFIED MICRO-ARTIFACT',
-            color: '#FFF839',
-            weight: 'bold',
-            size: 'xs'
-          },
-          {
-            type: 'text',
-            text: params.topicTitle,
-            color: '#FFFFFF',
-            weight: 'bold',
-            size: 'md',
-            wrap: true,
-            margin: 'xs'
-          }
-        ]
-      },
-      body: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'sm',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '14px',
-        contents: [
-          {
-            type: 'box',
-            layout: 'horizontal',
-            spacing: 'sm',
-            contents: [
-              {
-                type: 'text',
-                text: `VARK: ${params.varkMode}`,
-                size: 'xs',
-                color: '#3A00F8',
-                weight: 'bold',
-                flex: 1
-              },
-              {
-                type: 'text',
-                text: TEMPLATE_LABEL[params.templateType],
-                size: 'xs',
-                color: '#52525B',
-                align: 'end',
-                flex: 2
-              }
-            ]
-          },
-          {
-            type: 'separator',
-            color: '#D3CFF4',
-            margin: 'sm'
-          },
-          {
-            type: 'text',
-            text: 'สรุป 1 บรรทัดของคุณ',
-            size: 'xs',
-            color: '#3A00F8',
-            weight: 'bold',
-            margin: 'sm'
-          },
-          {
-            type: 'text',
-            text: params.sanitizedSummary,
-            size: 'sm',
-            color: '#18181B',
-            wrap: true
-          },
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#FEF9DC',
-            cornerRadius: '10px',
-            paddingAll: '10px',
-            margin: 'sm',
-            contents: [
-              {
-                type: 'text',
-                text: params.auditorFeedback,
-                size: 'xs',
-                color: '#18181B',
-                wrap: true
-              }
-            ]
-          }
-        ]
-      },
-      footer: {
-        type: 'box',
-        layout: 'horizontal',
-        backgroundColor: '#F0EFFB',
-        paddingAll: '10px',
-        contents: [
-          {
-            type: 'text',
-            text: `1st-ep • ${dateLabel}`,
-            size: 'xxs',
-            color: '#52525B',
-            flex: 1
-          },
-          {
-            type: 'text',
-            text: 'Reply-Only ฿0',
-            size: 'xxs',
-            color: '#3A00F8',
-            weight: 'bold',
-            align: 'end'
-          }
-        ]
-      }
-    }
-  };
+  return buildStandardFlexMessage(`Verified Micro-Artifact: ${params.topicTitle}`, {
+    eyebrow: 'VERIFIED MICRO-ARTIFACT',
+    title: params.topicTitle,
+    subtitle: `VARK: ${params.varkMode} · ${TEMPLATE_LABEL[params.templateType]}`,
+    callout: {
+      label: 'สรุป 1 บรรทัดของคุณ',
+      lines: [params.sanitizedSummary]
+    },
+    highlight: {
+      label: 'คำแนะนำเพื่อนคู่เรียน',
+      text: params.auditorFeedback
+    },
+    footerNote: `1st-ep • ${dateLabel} · Reply-Only ฿0`
+  });
 }
 
 /**
@@ -329,7 +220,7 @@ async function generateLlmAuditFeedback(params: {
   const groqKey = getEnvValue(params.env, 'GROQ_API_KEY');
   const groqModel = getEnvValue(params.env, 'GROQ_MODEL') || 'openai/gpt-oss-20b';
   const geminiKey = getEnvValue(params.env, 'GEMINI_API_KEY');
-  const geminiModel = getEnvValue(params.env, 'GEMINI_MODEL') || 'gemini-flash-lite-latest';
+  const geminiModel = getEnvValue(params.env, 'GEMINI_MODEL') || 'gemini-3.5-flash-lite';
 
   if (!groqKey && !geminiKey) return null;
 

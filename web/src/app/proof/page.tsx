@@ -363,23 +363,43 @@ export default function ProofPage() {
                 <span className="text-[10px] text-zinc-400">Bubble Payload</span>
               </div>
 
-              {/* Flex Bubble Mockup */}
-              <div className="bg-white text-ink rounded-xl p-4 space-y-2.5 shadow-sm border border-zinc-200">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-brand bg-brand/10 px-2 py-0.5 rounded-full">
-                    1ST-EP SKILL PROOF
-                  </span>
-                  <span className="text-[10px] text-muted">
-                    โหมด {artifact.varkMode}
-                  </span>
+              {/* Unified Standard Flex Bubble Preview */}
+              <div className="bg-white text-ink rounded-2xl overflow-hidden shadow-sm border border-line">
+                <div className="bg-brand px-3.5 py-3 space-y-0.5">
+                  <p className="text-[11px] font-bold text-accent">
+                    VERIFIED MICRO-ARTIFACT
+                  </p>
+                  <h4 className="text-sm font-bold text-white leading-snug">
+                    {artifact.topicTitle}
+                  </h4>
                 </div>
-                <h4 className="text-xs font-bold text-ink">{artifact.topicTitle}</h4>
-                <p className="text-xs text-muted-strong leading-relaxed italic bg-surface p-2.5 rounded-lg border border-line">
-                  &ldquo;{artifact.sanitizedSummary}&rdquo;
-                </p>
-                <div className="text-[10px] text-subtle flex items-center justify-between pt-1 border-t border-line">
-                  <span>เก็บบันทึก 90 วันตามสิทธิ์ PDPA</span>
-                  <span>บันทึกเรียบร้อย</span>
+                <div className="p-3.5 space-y-2">
+                  <p className="text-[11px] text-muted-strong">
+                    VARK: {artifact.varkMode} · {artifact.templateType}
+                  </p>
+                  <div className="rounded-[10px] bg-brand-tint p-2.5 space-y-1">
+                    <p className="text-[11px] font-bold text-brand">
+                      สรุป 1 บรรทัดของคุณ
+                    </p>
+                    <p className="text-[11px] text-ink leading-relaxed">
+                      {artifact.sanitizedSummary}
+                    </p>
+                  </div>
+                  {artifact.auditorFeedback && (
+                    <div className="rounded-[10px] bg-accent-tint p-2.5 space-y-1">
+                      <p className="text-[11px] font-bold text-brand">
+                        คำแนะนำเพื่อนคู่เรียน
+                      </p>
+                      <p className="text-[11px] text-ink leading-relaxed">
+                        {artifact.auditorFeedback}
+                      </p>
+                    </div>
+                  )}
+                </div>
+                <div className="px-3 pb-3 pt-1">
+                  <p className="text-[10px] text-muted-strong text-center border-t border-brand-line pt-2">
+                    1st-ep • {artifact.createdAt.slice(0, 10)} · Reply-Only ฿0
+                  </p>
                 </div>
               </div>
             </div>

@@ -15,6 +15,253 @@ const VARK_LABELS: Record<VarkMode, string> = {
   K: 'Kinesthetic (จับคู่และลงมือทำ)'
 };
 
+export const FLEX_CARD_THEME = {
+  primary: '#3A00F8',
+  accent: '#FFF839',
+  surface: '#FFFFFF',
+  calloutBg: '#F0EFFB',
+  highlightBg: '#FEF9DC',
+  divider: '#D3CFF4',
+  textPrimary: '#18181B',
+  textBody: '#232536',
+  textMuted: '#52525B',
+  headerText: '#FFFFFF'
+} as const;
+
+export interface StandardFlexBodyLine {
+  text: string;
+  tone?: 'primary' | 'muted' | 'accent';
+  bold?: boolean;
+  size?: 'xxs' | 'xs' | 'sm';
+}
+
+export interface StandardFlexCardSpec {
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+  callout?: {
+    label?: string;
+    lines: string[];
+  };
+  lines?: StandardFlexBodyLine[];
+  highlight?: {
+    label?: string;
+    text: string;
+    subtext?: string;
+  };
+  actions?: Array<Record<string, unknown>>;
+  footerNote?: string;
+}
+
+const LINE_TONE_COLOR: Record<NonNullable<StandardFlexBodyLine['tone']>, string> = {
+  primary: FLEX_CARD_THEME.textPrimary,
+  muted: FLEX_CARD_THEME.textMuted,
+  accent: FLEX_CARD_THEME.primary
+};
+
+/**
+ * Single unified Flex Bubble pattern for all non-image cards across LINE OA & LIFF.
+ * Header (#3A00F8 + #FFF839 eyebrow + white title) -> Body (subtitle / #F0EFFB callout / lines / #FEF9DC highlight) -> Footer (actions or note).
+ */
+export function buildStandardFlexBubble(spec: StandardFlexCardSpec): Record<string, unknown> {
+  const bodyContents: Array<Record<string, unknown>> = [];
+
+  if (spec.subtitle) {
+    bodyContents.push({
+      type: 'text',
+      text: spec.subtitle,
+      size: 'xs',
+      color: FLEX_CARD_THEME.textMuted,
+      wrap: true
+    });
+  }
+
+  if (spec.callout && spec.callout.lines.length > 0) {
+    const calloutContents: Array<Record<string, unknown>> = [];
+    if (spec.callout.label) {
+      calloutContents.push({
+        type: 'text',
+        text: spec.callout.label,
+        size: 'xs',
+        color: FLEX_CARD_THEME.primary,
+        weight: 'bold',
+        wrap: true
+      });
+    }
+    for (const line of spec.callout.lines) {
+      calloutContents.push({
+        type: 'text',
+        text: line,
+        size: 'xs',
+        color: FLEX_CARD_THEME.textBody,
+        wrap: true
+      });
+    }
+    bodyContents.push({
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: FLEX_CARD_THEME.calloutBg,
+      cornerRadius: '10px',
+      paddingAll: '10px',
+      spacing: 'xs',
+      contents: calloutContents
+    });
+  }
+
+  if (spec.lines && spec.lines.length > 0) {
+    if (bodyContents.length > 0) {
+      bodyContents.push({ type: 'separator', color: FLEX_CARD_THEME.divider });
+    }
+    for (const line of spec.lines) {
+      bodyContents.push({
+        type: 'text',
+        text: line.text,
+        size: line.size ?? 'xs',
+        color: LINE_TONE_COLOR[line.tone ?? 'primary'],
+        ...(line.bold ? { weight: 'bold' } : {}),
+        wrap: true
+      });
+    }
+  }
+
+  if (spec.highlight) {
+    const highlightContents: Array<Record<string, unknown>> = [];
+    if (spec.highlight.label) {
+      highlightContents.push({
+        type: 'text',
+        text: spec.highlight.label,
+        size: 'xs',
+        color: FLEX_CARD_THEME.primary,
+        weight: 'bold',
+        wrap: true
+      });
+    }
+    highlightContents.push({
+      type: 'text',
+      text: spec.highlight.text,
+      size: 'xs',
+      color: FLEX_CARD_THEME.textPrimary,
+      wrap: true
+    });
+    if (spec.highlight.subtext) {
+      highlightContents.push({
+        type: 'text',
+        text: spec.highlight.subtext,
+        size: 'xxs',
+        color: FLEX_CARD_THEME.textMuted,
+        wrap: true
+      });
+    }
+    bodyContents.push({
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: FLEX_CARD_THEME.highlightBg,
+      cornerRadius: '10px',
+      paddingAll: '10px',
+      spacing: 'xs',
+      contents: highlightContents
+    });
+  }
+
+  const bubble: Record<string, unknown> = {
+    type: 'bubble',
+    size: 'kilo',
+    header: {
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: FLEX_CARD_THEME.primary,
+      paddingAll: '14px',
+      contents: [
+        {
+          type: 'text',
+          text: spec.eyebrow,
+          color: FLEX_CARD_THEME.accent,
+          weight: 'bold',
+          size: 'xs',
+          wrap: true
+        },
+        {
+          type: 'text',
+          text: spec.title,
+          color: FLEX_CARD_THEME.headerText,
+          weight: 'bold',
+          size: 'md',
+          wrap: true,
+          margin: 'xs'
+        }
+      ]
+    },
+    body: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'sm',
+      backgroundColor: FLEX_CARD_THEME.surface,
+      paddingAll: '14px',
+      contents: bodyContents
+    }
+  };
+
+  if (spec.actions && spec.actions.length > 0) {
+    bubble.footer = {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'xs',
+      backgroundColor: FLEX_CARD_THEME.surface,
+      paddingAll: '12px',
+      paddingTop: '4px',
+      contents: spec.actions
+    };
+  } else if (spec.footerNote) {
+    bubble.footer = {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'xs',
+      backgroundColor: FLEX_CARD_THEME.surface,
+      paddingAll: '12px',
+      paddingTop: '4px',
+      contents: [
+        { type: 'separator', color: FLEX_CARD_THEME.divider },
+        {
+          type: 'text',
+          text: spec.footerNote,
+          size: 'xxs',
+          color: FLEX_CARD_THEME.textMuted,
+          align: 'center',
+          wrap: true,
+          margin: 'xs'
+        }
+      ]
+    };
+  }
+
+  return bubble;
+}
+
+export function buildStandardFlexMessage(
+  altText: string,
+  spec: StandardFlexCardSpec
+): Record<string, unknown> {
+  return {
+    type: 'flex',
+    altText: altText.slice(0, 400),
+    contents: buildStandardFlexBubble(spec)
+  };
+}
+
+export function buildStandardFlexCarousel(
+  altText: string,
+  bubbles: Array<Record<string, unknown>>
+): Record<string, unknown> {
+  return {
+    type: 'flex',
+    altText: altText.slice(0, 400),
+    contents: {
+      type: 'carousel',
+      contents: bubbles
+    }
+  };
+}
+
 export function postbackButton(
   label: string,
   data: string,
@@ -117,7 +364,7 @@ export function buildWelcomeIntroFlexMessage(
   env?: WorkerEnv,
   requestUrl?: string
 ): Record<string, unknown> {
-  const imageUrl = getPublicAssetUrl('/images/learning-guide.png?v=4', env, requestUrl);
+  const imageUrl = getPublicAssetUrl('/images/learning-guide.png?v=5', env, requestUrl);
   return {
     type: 'flex',
     altText: '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
@@ -128,7 +375,7 @@ export function buildWelcomeIntroFlexMessage(
         type: 'image',
         url: imageUrl,
         size: 'full',
-        aspectRatio: '1024:963',
+        aspectRatio: '1:1',
         aspectMode: 'cover'
       },
       footer: {
@@ -157,7 +404,7 @@ export function buildPdpaFlexMessage(
   env?: WorkerEnv,
   requestUrl?: string
 ): Record<string, unknown> {
-  const imageUrl = getPublicAssetUrl('/images/pdpa-consent.png?v=4', env, requestUrl);
+  const imageUrl = getPublicAssetUrl('/images/pdpa-consent.png?v=5', env, requestUrl);
   return {
     type: 'flex',
     altText: 'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)',
@@ -168,7 +415,7 @@ export function buildPdpaFlexMessage(
         type: 'image',
         url: imageUrl,
         size: 'full',
-        aspectRatio: '1024:963',
+        aspectRatio: '1:1',
         aspectMode: 'cover'
       },
       footer: {
@@ -201,75 +448,23 @@ export function quizQuestionText(step: 1 | 2 | 3): string {
 
 function buildVarkQuizBubble(step: 1 | 2 | 3): Record<string, unknown> {
   const question = quizQuestionText(step);
-  return {
-    type: 'bubble',
-    size: 'kilo',
-    header: {
-      type: 'box',
-      layout: 'vertical',
-      backgroundColor: '#3A00F8',
-      paddingAll: '14px',
-      contents: [
-        {
-          type: 'text',
-          text: `แบบทดสอบ VARK (${step}/3)`,
-          color: '#FFF839',
-          weight: 'bold',
-          size: 'xs'
-        },
-        {
-          type: 'text',
-          text: question,
-          color: '#FFFFFF',
-          weight: 'bold',
-          size: 'sm',
-          wrap: true,
-          margin: 'xs'
-        }
+  return buildStandardFlexBubble({
+    eyebrow: `แบบทดสอบ VARK (${step}/3)`,
+    title: question,
+    callout: {
+      lines: [
+        step < 3
+          ? 'แตะเลือกคำตอบ แล้วปัดขวาเพื่อตอบข้อถัดไป:'
+          : 'แตะเลือกคำตอบข้อสุดท้าย เพื่อดูผลสไตล์ VARK:'
       ]
     },
-    body: {
-      type: 'box',
-      layout: 'vertical',
-      backgroundColor: '#FFFFFF',
-      paddingAll: '12px',
-      contents: [
-        {
-          type: 'box',
-          layout: 'vertical',
-          backgroundColor: '#F0EFFB',
-          cornerRadius: '10px',
-          paddingAll: '10px',
-          contents: [
-            {
-              type: 'text',
-              text:
-                step < 3
-                  ? 'แตะเลือกคำตอบ แล้วปัดขวาเพื่อตอบข้อถัดไป:'
-                  : 'แตะเลือกคำตอบข้อสุดท้าย เพื่อดูผลสไตล์ VARK:',
-              size: 'xs',
-              color: '#232536',
-              wrap: true
-            }
-          ]
-        }
-      ]
-    },
-    footer: {
-      type: 'box',
-      layout: 'vertical',
-      spacing: 'xs',
-      backgroundColor: '#FFFFFF',
-      paddingAll: '12px',
-      paddingTop: '4px',
-      contents: [
-        postbackButton('ภาพ / แผนภาพ (V)', `action=quiz&q=${step}&ans=V`, 'secondary'),
-        postbackButton('ฟังเล่า / ตัวอย่าง (A)', `action=quiz&q=${step}&ans=A`, 'secondary'),
-        postbackButton('อ่านสรุป 3 บรรทัด (R)', `action=quiz&q=${step}&ans=R`, 'secondary'),
-        postbackButton('ลองทำ / จับคู่ (K)', `action=quiz&q=${step}&ans=K`, 'secondary')
-      ]
-    }
-  };
+    actions: [
+      postbackButton('ภาพ / แผนภาพ (V)', `action=quiz&q=${step}&ans=V`, 'secondary'),
+      postbackButton('ฟังเล่า / ตัวอย่าง (A)', `action=quiz&q=${step}&ans=A`, 'secondary'),
+      postbackButton('อ่านสรุป 3 บรรทัด (R)', `action=quiz&q=${step}&ans=R`, 'secondary'),
+      postbackButton('ลองทำ / จับคู่ (K)', `action=quiz&q=${step}&ans=K`, 'secondary')
+    ]
+  });
 }
 
 export function buildVarkQuizFlexMessage(step: 1 | 2 | 3): Record<string, unknown> {
@@ -282,97 +477,36 @@ export function buildVarkQuizFlexMessage(step: 1 | 2 | 3): Record<string, unknow
 }
 
 export function buildVarkQuizCarouselFlexMessage(): Record<string, unknown> {
-  return {
-    type: 'flex',
-    altText: 'แบบทดสอบ VARK (3 ข้อ) · ปัดซ้าย-ขวาเพื่อตอบให้ครบทั้ง 3 ข้อ',
-    contents: {
-      type: 'carousel',
-      contents: [buildVarkQuizBubble(1), buildVarkQuizBubble(2), buildVarkQuizBubble(3)]
-    }
-  };
+  return buildStandardFlexCarousel(
+    'แบบทดสอบ VARK (3 ข้อ) · ปัดซ้าย-ขวาเพื่อตอบให้ครบทั้ง 3 ข้อ',
+    [buildVarkQuizBubble(1), buildVarkQuizBubble(2), buildVarkQuizBubble(3)]
+  );
 }
 
 export function buildTopicCarouselFlexMessage(varkMode: VarkMode): Record<string, unknown> {
-  const bubbles = PRESET_TOPICS.map((topic) => ({
-    type: 'bubble',
-    size: 'kilo',
-    header: {
-      type: 'box',
-      layout: 'vertical',
-      backgroundColor: '#3A00F8',
-      paddingAll: '14px',
-      contents: [
-        {
-          type: 'text',
-          text: `${topic.category} · ~${topic.estimatedMin} นาที`,
-          color: '#FFF839',
-          weight: 'bold',
-          size: 'xxs'
-        },
-        {
-          type: 'text',
-          text: topic.title,
-          color: '#FFFFFF',
-          weight: 'bold',
-          size: 'sm',
-          wrap: true,
-          margin: 'xs'
-        }
+  const bubbles = PRESET_TOPICS.map((topic) =>
+    buildStandardFlexBubble({
+      eyebrow: `${topic.category} · ~${topic.estimatedMin} นาที`,
+      title: topic.title,
+      subtitle: topic.subtitle,
+      callout: {
+        lines: [`จัดรูปแบบสำหรับโหมด ${varkMode}`]
+      },
+      actions: [
+        postbackButton(
+          'เริ่มภารกิจนี้',
+          `action=pick_topic&topicId=${topic.id}`,
+          'primary',
+          FLEX_CARD_THEME.primary
+        )
       ]
-    },
-    body: {
-      type: 'box',
-      layout: 'vertical',
-      spacing: 'sm',
-      backgroundColor: '#FFFFFF',
-      paddingAll: '14px',
-      contents: [
-        {
-          type: 'text',
-          text: topic.subtitle,
-          size: 'xs',
-          color: '#52525B',
-          wrap: true
-        },
-        {
-          type: 'box',
-          layout: 'vertical',
-          backgroundColor: '#F0EFFB',
-          cornerRadius: '8px',
-          paddingAll: '6px',
-          contents: [
-            {
-              type: 'text',
-              text: `จัดรูปแบบสำหรับโหมด ${varkMode}`,
-              size: 'xxs',
-              color: '#3A00F8',
-              weight: 'bold',
-              align: 'center'
-            }
-          ]
-        }
-      ]
-    },
-    footer: {
-      type: 'box',
-      layout: 'vertical',
-      backgroundColor: '#FFFFFF',
-      paddingAll: '12px',
-      paddingTop: '4px',
-      contents: [
-        postbackButton('เริ่มภารกิจนี้', `action=pick_topic&topicId=${topic.id}`, 'primary', '#3A00F8')
-      ]
-    }
-  }));
+    })
+  );
 
-  return {
-    type: 'flex',
-    altText: `เลือกภารกิจ 3 นาที (โหมด ${varkMode}) หรือพิมพ์หัวข้อที่อยากเรียน`,
-    contents: {
-      type: 'carousel',
-      contents: bubbles
-    }
-  };
+  return buildStandardFlexCarousel(
+    `เลือกภารกิจ 3 นาที (โหมด ${varkMode}) หรือพิมพ์หัวข้อที่อยากเรียน`,
+    bubbles
+  );
 }
 
 export function buildMissionFlexMessage(
@@ -380,121 +514,50 @@ export function buildMissionFlexMessage(
   env?: WorkerEnv
 ): Record<string, unknown> {
   const tags = mission.tags;
-  const bodyBlocks: Array<Record<string, unknown>> = [
-    {
-      type: 'text',
-      text: tags['[[TOPIC_SUBTITLE]]'],
-      size: 'xs',
-      color: '#52525B',
-      wrap: true
-    }
-  ];
-
-  if (tags['[[ELI12_ANALOGY]]']) {
-    bodyBlocks.push({
-      type: 'box',
-      layout: 'vertical',
-      backgroundColor: '#F0EFFB',
-      cornerRadius: '10px',
-      paddingAll: '10px',
-      margin: 'sm',
-      contents: [
-        {
-          type: 'text',
-          text: `เปรียบเทียบให้เห็นภาพ: ${tags['[[ELI12_ANALOGY]]']}`,
-          size: 'xs',
-          color: '#2500BD',
-          wrap: true
-        }
-      ]
-    });
-  }
-
-  bodyBlocks.push({ type: 'separator', color: '#D3CFF4', margin: 'sm' });
+  const lines: StandardFlexBodyLine[] = [];
 
   if (mission.templateType === 'audio') {
     const audioScript = tags['[[AUDIO_SCRIPT]]'];
     if (audioScript) {
-      bodyBlocks.push({
-        type: 'text',
-        text: `🎙️ ${audioScript.intro}`,
-        size: 'xs',
-        color: '#18181B',
-        weight: 'bold',
-        wrap: true
-      });
+      lines.push({ text: audioScript.intro, bold: true });
       for (const seg of audioScript.segments.slice(0, 3)) {
-        bodyBlocks.push({
-          type: 'text',
-          text: `• [${seg.keyWord}] ${seg.speaker}: ${seg.text}`,
-          size: 'xs',
-          color: '#27272A',
-          wrap: true
-        });
+        lines.push({ text: `• [${seg.keyWord}] ${seg.speaker}: ${seg.text}` });
       }
     }
     if (tags['[[CHEAT_SHEET]]']) {
       const sheet = tags['[[CHEAT_SHEET]]'];
-      bodyBlocks.push(
-        { type: 'text', text: sheet.line1, size: 'xs', color: '#18181B', wrap: true },
-        { type: 'text', text: sheet.line2, size: 'xs', color: '#18181B', wrap: true },
-        { type: 'text', text: sheet.line3, size: 'xs', color: '#18181B', wrap: true }
+      lines.push(
+        { text: `• ${sheet.line1}` },
+        { text: `• ${sheet.line2}` },
+        { text: `• ${sheet.line3}` }
       );
     }
   } else if (mission.templateType === 'read' && tags['[[CHEAT_SHEET]]']) {
     const sheet = tags['[[CHEAT_SHEET]]'];
-    bodyBlocks.push(
-      { type: 'text', text: sheet.line1, size: 'xs', color: '#18181B', wrap: true },
-      { type: 'text', text: sheet.line2, size: 'xs', color: '#18181B', wrap: true },
-      { type: 'text', text: sheet.line3, size: 'xs', color: '#18181B', wrap: true },
-      {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#F4F4F5',
-        cornerRadius: '8px',
-        paddingAll: '8px',
-        contents: [
-          { type: 'text', text: sheet.example, size: 'xs', color: '#27272A', wrap: true }
-        ]
-      }
+    lines.push(
+      { text: sheet.line1 },
+      { text: sheet.line2 },
+      { text: sheet.line3 },
+      { text: `ตัวอย่าง: ${sheet.example}`, tone: 'muted' }
     );
   } else if (mission.templateType === 'visual' && tags['[[VISUAL_PRESET]]']) {
     const preset = tags['[[VISUAL_PRESET]]'];
     const animSteps = tags['[[ANIMATION_STEPS]]'];
     if (animSteps && animSteps.length > 0) {
-      bodyBlocks.push({
-        type: 'text',
+      lines.push({
         text: `แอนิเมชัน ${animSteps.length} ขั้นตอน: ${animSteps.map((s) => s.title).join(' → ')}`,
-        size: 'xs',
-        color: '#3A00F8',
-        weight: 'bold',
-        wrap: true
+        tone: 'accent',
+        bold: true
       });
     }
-    bodyBlocks.push(
+    lines.push(
+      { text: `เทียบภาพรวม: ${preset.leftLabel} vs ${preset.rightLabel}`, bold: true },
       {
-        type: 'text',
-        text: `เทียบภาพรวม: ${preset.leftLabel} vs ${preset.rightLabel}`,
-        size: 'xs',
-        color: '#18181B',
-        weight: 'bold',
-        wrap: true
-      },
-      {
-        type: 'text',
         text: `ค่าแนะนำ (${preset.paramName}): ${preset.defaultValue} ${preset.paramUnit}`,
-        size: 'xs',
-        color: '#3A00F8',
-        weight: 'bold',
-        wrap: true
+        tone: 'accent',
+        bold: true
       },
-      ...preset.takeaways.map((item) => ({
-        type: 'text',
-        text: `• ${item}`,
-        size: 'xs',
-        color: '#18181B',
-        wrap: true
-      }))
+      ...preset.takeaways.map((item) => ({ text: `• ${item}` }))
     );
   } else {
     const pairs = [
@@ -505,13 +568,7 @@ export function buildMissionFlexMessage(
     ].filter((p): p is NonNullable<typeof p> => Boolean(p));
 
     for (const pair of pairs) {
-      bodyBlocks.push({
-        type: 'text',
-        text: `• ${pair.term}: ${pair.meaning}`,
-        size: 'xs',
-        color: '#18181B',
-        wrap: true
-      });
+      lines.push({ text: `• ${pair.term}: ${pair.meaning}` });
     }
   }
 
@@ -523,51 +580,21 @@ export function buildMissionFlexMessage(
     sourceUrl.length <= 900;
 
   if (mission.source === 'crew_grounded') {
-    bodyBlocks.push({
-      type: 'text',
+    lines.push({
       text: 'AI Crew + แหล่งอ้างอิงจริง',
-      size: 'xxs',
-      color: '#3A00F8',
-      weight: 'bold'
+      tone: 'accent',
+      bold: true,
+      size: 'xxs'
     });
   }
 
   if (sourceTitle) {
-    bodyBlocks.push({
-      type: 'text',
+    lines.push({
       text: `แหล่งอ้างอิงจริง: ${sourceTitle}`,
-      size: 'xxs',
-      color: '#52525B',
-      wrap: true
+      tone: 'muted',
+      size: 'xxs'
     });
   }
-
-  bodyBlocks.push({
-    type: 'box',
-    layout: 'vertical',
-    backgroundColor: '#FEF9DC',
-    cornerRadius: '10px',
-    paddingAll: '10px',
-    margin: 'sm',
-    contents: [
-      {
-        type: 'text',
-        text: `ภารกิจส่งงาน: ${tags['[[QUIZ_PROMPT]]']}`,
-        size: 'xs',
-        color: '#3A00F8',
-        weight: 'bold',
-        wrap: true
-      },
-      {
-        type: 'text',
-        text: 'พิมพ์สรุป 1 บรรทัดส่งกลับมาในแชทนี้ได้เลย!',
-        size: 'xxs',
-        color: '#18181B',
-        margin: 'xs',
-        wrap: true
-      }
-    ]
-  });
 
   const liffCtaLabels: Record<MissionTagPayload['templateType'], string> = {
     matching: 'เล่นเกมใน LINE (LIFF)',
@@ -577,71 +604,43 @@ export function buildMissionFlexMessage(
   };
 
   const liffBase = getLiffBaseUrl(env);
-  const footerContents: Array<Record<string, unknown>> = [];
+  const actions: Array<Record<string, unknown>> = [];
   if (liffBase) {
-    footerContents.push(
+    actions.push(
       uriButton(
         liffCtaLabels[mission.templateType] ?? 'เปิดเล่นใน LINE (LIFF)',
         `${liffBase}/play/${mission.templateType}?topicId=${encodeURIComponent(mission.topicId)}`,
         'primary',
-        '#3A00F8'
+        FLEX_CARD_THEME.primary
       )
     );
   }
   if (hasValidSourceUrl && sourceUrl) {
-    footerContents.push(uriButton('อ่านแหล่งอ้างอิงจริง', sourceUrl, 'secondary'));
+    actions.push(uriButton('อ่านแหล่งอ้างอิงจริง', sourceUrl, 'secondary'));
   }
-  footerContents.push(postbackButton('เปลี่ยนหัวข้อ', 'action=start_mission', 'secondary'));
+  actions.push(postbackButton('เปลี่ยนหัวข้อ', 'action=start_mission', 'secondary'));
 
-  return {
-    type: 'flex',
-    altText: `ภารกิจ ${tags['[[ESTIMATED_MIN]]']} นาที: ${tags['[[TOPIC_TITLE]]']}`,
-    contents: {
-      type: 'bubble',
-      size: 'kilo',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#3A00F8',
-        paddingAll: '14px',
-        contents: [
-          {
-            type: 'text',
-            text: `~${tags['[[ESTIMATED_MIN]]']} นาที · VARK ${mission.varkMode}`,
-            color: '#FFF839',
-            weight: 'bold',
-            size: 'xxs'
-          },
-          {
-            type: 'text',
-            text: tags['[[TOPIC_TITLE]]'],
-            color: '#FFFFFF',
-            weight: 'bold',
-            size: 'sm',
-            wrap: true,
-            margin: 'xs'
+  return buildStandardFlexMessage(
+    `ภารกิจ ${tags['[[ESTIMATED_MIN]]']} นาที: ${tags['[[TOPIC_TITLE]]']}`,
+    {
+      eyebrow: `~${tags['[[ESTIMATED_MIN]]']} นาที · VARK ${mission.varkMode}`,
+      title: tags['[[TOPIC_TITLE]]'],
+      subtitle: tags['[[TOPIC_SUBTITLE]]'],
+      callout: tags['[[ELI12_ANALOGY]]']
+        ? {
+            label: 'เปรียบเทียบให้เห็นภาพ',
+            lines: [tags['[[ELI12_ANALOGY]]']]
           }
-        ]
+        : undefined,
+      lines,
+      highlight: {
+        label: 'ภารกิจส่งงาน',
+        text: tags['[[QUIZ_PROMPT]]'],
+        subtext: 'พิมพ์สรุป 1 บรรทัดส่งกลับมาในแชทนี้ได้เลย!'
       },
-      body: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'sm',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '14px',
-        contents: bodyBlocks
-      },
-      footer: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'sm',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '12px',
-        paddingTop: '4px',
-        contents: footerContents
-      }
+      actions
     }
-  };
+  );
 }
 
 export function buildPortfolioCarouselFlexMessage(
@@ -655,247 +654,84 @@ export function buildPortfolioCarouselFlexMessage(
 
   const liffBase = getLiffBaseUrl(env);
   if (liffBase) {
-    bubbles.push({
-      type: 'bubble',
-      size: 'kilo',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#3A00F8',
-        paddingAll: '14px',
-        contents: [
-          {
-            type: 'text',
-            text: 'SKILL PROOF PORTFOLIO',
-            color: '#FFF839',
-            weight: 'bold',
-            size: 'xs'
-          },
-          {
-            type: 'text',
-            text: `รวมทั้งหมด ${proofs.length} ชิ้น`,
-            color: '#FFFFFF',
-            weight: 'bold',
-            size: 'md',
-            margin: 'xs'
-          }
-        ]
-      },
-      body: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '14px',
-        contents: [
-          {
-            type: 'text',
-            text: 'เปิดคลังใน LINE (LIFF) เพื่อดูประวัติทั้งหมดหรือจัดการข้อมูล PDPA ได้ทันที',
-            size: 'xs',
-            color: '#52525B',
-            wrap: true
-          }
-        ]
-      },
-      footer: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'sm',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '12px',
-        paddingTop: '4px',
-        contents: [
-          uriButton('คลัง / PDPA (LIFF)', `${liffBase}/portfolio`, 'primary', '#3A00F8'),
+    bubbles.push(
+      buildStandardFlexBubble({
+        eyebrow: 'SKILL PROOF PORTFOLIO',
+        title: `รวมทั้งหมด ${proofs.length} ชิ้น`,
+        callout: {
+          lines: ['เปิดคลังใน LINE (LIFF) เพื่อดูประวัติทั้งหมดหรือจัดการข้อมูล PDPA ได้ทันที']
+        },
+        actions: [
+          uriButton('คลัง / PDPA (LIFF)', `${liffBase}/portfolio`, 'primary', FLEX_CARD_THEME.primary),
           postbackButton('ทำภารกิจถัดไป', 'action=start_mission', 'secondary')
         ]
-      }
-    });
+      })
+    );
   }
 
-  return {
-    type: 'flex',
-    altText: `คลัง Skill Proof ของคุณ (${proofs.length} Micro-Artifacts)`,
-    contents: {
-      type: 'carousel',
-      contents: bubbles
-    }
-  };
+  return buildStandardFlexCarousel(
+    `คลัง Skill Proof ของคุณ (${proofs.length} Micro-Artifacts)`,
+    bubbles
+  );
 }
 
 export function buildVarkMenuFlexMessage(current: VarkMode): Record<string, unknown> {
-  return {
-    type: 'flex',
-    altText: `เปลี่ยนโหมด VARK (ปัจจุบัน: ${current})`,
-    contents: {
-      type: 'bubble',
-      size: 'kilo',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#3A00F8',
-        paddingAll: '14px',
-        contents: [
-          {
-            type: 'text',
-            text: `โหมดปัจจุบัน: ${current}`,
-            color: '#FFF839',
-            weight: 'bold',
-            size: 'xs'
-          },
-          {
-            type: 'text',
-            text: 'เลือกรูปแบบสื่อการเรียนที่ชอบ',
-            color: '#FFFFFF',
-            weight: 'bold',
-            size: 'md',
-            margin: 'xs'
-          }
-        ]
-      },
-      body: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '12px',
-        contents: [
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#F0EFFB',
-            cornerRadius: '10px',
-            paddingAll: '10px',
-            contents: [
-              {
-                type: 'text',
-                text: `${VARK_LABELS[current]} — แตะปุ่มด้านล่างเพื่อสลับสไตล์ทันที`,
-                size: 'xs',
-                color: '#232536',
-                wrap: true
-              }
-            ]
-          }
-        ]
-      },
-      footer: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'xs',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '12px',
-        paddingTop: '4px',
-        contents: [
-          postbackButton(
-            'V: Visual (ภาพ/แผนภาพ)',
-            'action=set_vark&mode=V',
-            current === 'V' ? 'primary' : 'secondary',
-            current === 'V' ? '#3A00F8' : undefined
-          ),
-          postbackButton(
-            'A: Aural (ฟังเล่า/เสียง)',
-            'action=set_vark&mode=A',
-            current === 'A' ? 'primary' : 'secondary',
-            current === 'A' ? '#3A00F8' : undefined
-          ),
-          postbackButton(
-            'R: Read (อ่านสรุป/เขียน)',
-            'action=set_vark&mode=R',
-            current === 'R' ? 'primary' : 'secondary',
-            current === 'R' ? '#3A00F8' : undefined
-          ),
-          postbackButton(
-            'K: Kinesthetic (ลงมือทำ)',
-            'action=set_vark&mode=K',
-            current === 'K' ? 'primary' : 'secondary',
-            current === 'K' ? '#3A00F8' : undefined
-          )
-        ]
-      }
-    }
-  };
+  return buildStandardFlexMessage(`เปลี่ยนโหมด VARK (ปัจจุบัน: ${current})`, {
+    eyebrow: `โหมดปัจจุบัน: ${current}`,
+    title: 'เลือกรูปแบบสื่อการเรียนที่ชอบ',
+    callout: {
+      lines: [`${VARK_LABELS[current]} — แตะปุ่มด้านล่างเพื่อสลับสไตล์ทันที`]
+    },
+    actions: [
+      postbackButton(
+        'V: Visual (ภาพ/แผนภาพ)',
+        'action=set_vark&mode=V',
+        current === 'V' ? 'primary' : 'secondary',
+        current === 'V' ? FLEX_CARD_THEME.primary : undefined
+      ),
+      postbackButton(
+        'A: Aural (ฟังเล่า/เสียง)',
+        'action=set_vark&mode=A',
+        current === 'A' ? 'primary' : 'secondary',
+        current === 'A' ? FLEX_CARD_THEME.primary : undefined
+      ),
+      postbackButton(
+        'R: Read (อ่านสรุป/เขียน)',
+        'action=set_vark&mode=R',
+        current === 'R' ? 'primary' : 'secondary',
+        current === 'R' ? FLEX_CARD_THEME.primary : undefined
+      ),
+      postbackButton(
+        'K: Kinesthetic (ลงมือทำ)',
+        'action=set_vark&mode=K',
+        current === 'K' ? 'primary' : 'secondary',
+        current === 'K' ? FLEX_CARD_THEME.primary : undefined
+      )
+    ]
+  });
 }
 
 export function buildPdpaMenuFlexMessage(env?: WorkerEnv): Record<string, unknown> {
   const liffBase = getLiffBaseUrl(env);
-  const footerContents: Array<Record<string, unknown>> = [
+  const actions: Array<Record<string, unknown>> = [
     postbackButton('ดูคลัง Skill Proof', 'action=open_portfolio', 'secondary'),
     postbackButton('ลบข้อมูลทั้งหมดทันที', 'action=pdpa_delete', 'secondary')
   ];
   if (liffBase) {
-    footerContents.unshift(
-      uriButton('จัดการผ่าน LINE (LIFF)', `${liffBase}/portfolio`, 'primary', '#3A00F8')
+    actions.unshift(
+      uriButton('จัดการผ่าน LINE (LIFF)', `${liffBase}/portfolio`, 'primary', FLEX_CARD_THEME.primary)
     );
   }
 
-  return {
-    type: 'flex',
-    altText: 'จัดการข้อมูลส่วนบุคคล & PDPA มาตรา 33',
-    contents: {
-      type: 'bubble',
-      size: 'kilo',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#3A00F8',
-        paddingAll: '14px',
-        contents: [
-          {
-            type: 'text',
-            text: 'PDPA PRIVACY CONTROL',
-            color: '#FFF839',
-            weight: 'bold',
-            size: 'xs'
-          },
-          {
-            type: 'text',
-            text: 'สิทธิ์จัดการข้อมูลของคุณ',
-            color: '#FFFFFF',
-            weight: 'bold',
-            size: 'md',
-            margin: 'xs'
-          }
-        ]
-      },
-      body: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'sm',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '14px',
-        contents: [
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#F0EFFB',
-            cornerRadius: '10px',
-            paddingAll: '10px',
-            spacing: 'xs',
-            contents: [
-              {
-                type: 'text',
-                text: '• ข้อมูลมีอายุจัดเก็บ 90 วัน และลบ PII อัตโนมัติก่อนบันทึก',
-                size: 'xs',
-                color: '#232536',
-                wrap: true
-              },
-              {
-                type: 'text',
-                text: '• ใช้สิทธิ์ PDPA มาตรา 33 ลบโปรไฟล์และคลังทั้งหมดได้ทันที',
-                size: 'xs',
-                color: '#232536',
-                wrap: true
-              }
-            ]
-          }
-        ]
-      },
-      footer: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'xs',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '12px',
-        paddingTop: '4px',
-        contents: footerContents
-      }
-    }
-  };
+  return buildStandardFlexMessage('จัดการข้อมูลส่วนบุคคล & PDPA มาตรา 33', {
+    eyebrow: 'PDPA PRIVACY CONTROL',
+    title: 'สิทธิ์จัดการข้อมูลของคุณ',
+    callout: {
+      lines: [
+        '• ข้อมูลมีอายุจัดเก็บ 90 วัน และลบ PII อัตโนมัติก่อนบันทึก',
+        '• ใช้สิทธิ์ PDPA มาตรา 33 ลบโปรไฟล์และคลังทั้งหมดได้ทันที'
+      ]
+    },
+    actions
+  });
 }

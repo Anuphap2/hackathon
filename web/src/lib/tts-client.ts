@@ -6,8 +6,47 @@ import { fetchTtsAudioBlob } from '@/lib/api';
 const ttsDataUrlCache = new Map<string, string>();
 const MAX_GET_URL_ENCODED_LEN = 6000;
 
+export interface DialogueTurn {
+  text: string;
+  speaker?: string;
+}
+
 export const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+export function buildDialogueTurns(params: {
+  title: string;
+  analogy?: string;
+  audioScript?: AudioScript;
+  fallbackText: string;
+}): DialogueTurn[] {
+  const turns: DialogueTurn[] = [];
+
+  if (params.audioScript) {
+    if (params.audioScript.intro?.trim()) {
+      turns.push({ text: params.audioScript.intro.trim(), speaker: 'เพื่อนคู่เรียน' });
+    }
+    for (const seg of params.audioScript.segments || []) {
+      if (seg.text?.trim()) {
+        turns.push({ text: seg.text.trim(), speaker: seg.speaker });
+      }
+    }
+    if (params.audioScript.outro?.trim()) {
+      turns.push({ text: params.audioScript.outro.trim(), speaker: 'เพื่อนคู่เรียน' });
+    }
+  } else {
+    const combined = [params.title, params.analogy, params.fallbackText]
+      .filter((s) => Boolean(s && s.trim()))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (combined) {
+      turns.push({ text: combined, speaker: 'เพื่อนคู่เรียน' });
+    }
+  }
+
+  return turns;
+}
 
 export function buildSpokenScriptText(params: {
   title: string;
@@ -15,35 +54,26 @@ export function buildSpokenScriptText(params: {
   audioScript?: AudioScript;
   fallbackText: string;
 }): string {
-  const parts: string[] = [];
-
-  if (params.audioScript) {
-    if (params.audioScript.intro) {
-      parts.push(params.audioScript.intro);
-    }
-    for (const seg of params.audioScript.segments || []) {
-      if (seg.text) {
-        parts.push(seg.text);
-      }
-    }
-    if (params.audioScript.outro) {
-      parts.push(params.audioScript.outro);
-    }
-  } else {
-    if (params.title) parts.push(params.title);
-    if (params.analogy) parts.push(params.analogy);
-    if (params.fallbackText) parts.push(params.fallbackText);
-  }
-
-  return parts.join(' ').replace(/\s+/g, ' ').trim();
+  return buildDialogueTurns(params)
+    .map((t) => t.text)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-/**
- * Returns a direct HTTP GET URL for Edge TTS when text fits safely in query string.
- * Using a direct HTTP URL avoids blob: restrictions and preserves user-gesture play() in LINE WebView.
- */
-export function buildGetTtsUrl(spokenText: string): string | null {
-  const clean = spokenText.slice(0, 1800).trim();
+export function buildGetTtsUrl(
+  input: string | DialogueTurn[]
+): string | null {
+  if (Array.isArray(input)) {
+    if (input.length === 0) return null;
+    if (input.length === 1 && !input[0].speaker) {
+      return buildGetTtsUrl(input[0].text);
+    }
+    const encoded = encodeURIComponent(JSON.stringify(input));
+    if (encoded.length > MAX_GET_URL_ENCODED_LEN) return null;
+    return `/api/tts?turns=${encoded}`;
+  }
+  const clean = input.slice(0, 1800).trim();
   if (!clean) return null;
   const encoded = encodeURIComponent(clean);
   if (encoded.length > MAX_GET_URL_ENCODED_LEN) return null;
@@ -62,9 +92,11 @@ function blobToDataUrl(blob: Blob): Promise<string | null> {
 }
 
 export async function getCachedTtsAudioUrl(
-  spokenText: string
+  input: string | DialogueTurn[]
 ): Promise<string | null> {
-  const key = spokenText.slice(0, 1800).trim();
+  const key = Array.isArray(input)
+    ? JSON.stringify(input)
+    : input.slice(0, 1800).trim();
   if (!key) return null;
 
   const existing = ttsDataUrlCache.get(key);
@@ -72,7 +104,7 @@ export async function getCachedTtsAudioUrl(
     return existing;
   }
 
-  const blob = await fetchTtsAudioBlob(key);
+  const blob = await fetchTtsAudioBlob(input);
   if (!blob) return null;
 
   const dataUrl = await blobToDataUrl(blob);

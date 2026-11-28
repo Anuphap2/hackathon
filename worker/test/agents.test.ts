@@ -55,7 +55,7 @@ test('Agent 1: routes VARK modes and preferredTemplate to the 3 fixed play route
     varkMode: 'V'
   });
   assert.notEqual(noFalsePositive.topicId, 'ai-prompting');
-  assert.ok(noFalsePositive.topicId.startsWith('custom-'));
+  assert.equal(noFalsePositive.matchedPreset, undefined);
 });
 
 test('Agent 2: fills [[TAG]] payloads from Fallback Cache when Gemini key is absent and renders templates', async () => {
@@ -1064,6 +1064,30 @@ test('TTS: POST /api/tts uses Edge TTS only and returns 200 audio/mpeg or 503 wh
   assert.equal(getMp3Res.headers.get('Content-Length'), '4');
   assert.equal(getMp3Res.headers.get('X-TTS-Engine'), 'edge');
 
+  // Dual-speaker dialogue synthesis uses PremwadeeNeural + NiwatNeural
+  const seenVoices: string[] = [];
+  const dialogueApp = createApp({
+    storage,
+    env: {},
+    edgeTtsSynthesize: async (_text, voice) => {
+      seenVoices.push(voice);
+      return new Uint8Array([0xff, 0xf3]);
+    }
+  });
+  const dialogueRes = await dialogueApp.request('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      turns: [
+        { speaker: 'เพื่อนคู่เรียน', text: 'สวัสดีครับ' },
+        { speaker: 'ผู้เชี่ยวชาญ', text: 'ยินดีต้อนรับครับ' }
+      ]
+    })
+  });
+  assert.equal(dialogueRes.status, 200);
+  assert.equal(dialogueRes.headers.get('Content-Length'), '4');
+  assert.deepEqual(seenVoices, ['th-TH-PremwadeeNeural', 'th-TH-NiwatNeural']);
+
   const googleFallbackApp = createApp({
     storage,
     env: {},
@@ -1403,6 +1427,23 @@ test('Security, PDPA Purge, Thai Safety & Daily Streak hardening', async () => {
     }
   );
   assert.equal(liffVerifyRes.ok, true);
+
+  // 13. Agent 2.5 Quality Critic detects weak analogy/example and scores higher on rich tags
+  const { evaluateTagsQuality } = await import('../src/agents/tagFiller.js');
+  const weakScore = evaluateTagsQuality(
+    {
+      '[[TOPIC_TITLE]]': 'Test',
+      '[[TOPIC_SUBTITLE]]': 'Sub',
+      '[[ESTIMATED_MIN]]': 3,
+      '[[ELI12_ANALOGY]]': 'สั้น',
+      '[[CHEAT_SHEET]]': { line1: '1', line2: '2', line3: '3', example: 'สั้น' },
+      '[[QUIZ_PROMPT]]': 'Q',
+      '[[CHARACTER_CHEER]]': 'C'
+    },
+    'read'
+  );
+  assert.ok(weakScore.score < 80);
+  assert.ok(weakScore.issues.length >= 2);
 });
 
 test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {
@@ -1435,4 +1476,99 @@ test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/st
   assert.ok(calls[0]?.body.includes('"chatId":"Uloading123"'));
   assert.ok(calls[0]?.body.includes('"loadingSeconds":20'));
   assert.equal(calls[1]?.url, 'https://api.line.me/v2/bot/message/reply');
+});
+
+test('Flex Cards: all non-image cards share one unified pattern while image cards stay untouched', async () => {
+  const {
+    FLEX_CARD_THEME,
+    buildMissionFlexMessage,
+    buildPdpaFlexMessage,
+    buildPdpaMenuFlexMessage,
+    buildPortfolioCarouselFlexMessage,
+    buildTopicCarouselFlexMessage,
+    buildVarkMenuFlexMessage,
+    buildVarkQuizCarouselFlexMessage,
+    buildWelcomeIntroFlexMessage
+  } = await import('../src/flexMessages.js');
+  const { buildVerifiedArtifactFlex } = await import('../src/agents/proofAuditor.js');
+
+  // 1. Image cards stay untouched (hero image + size: giga)
+  for (const imgFlex of [buildWelcomeIntroFlexMessage(), buildPdpaFlexMessage()]) {
+    const bubble = imgFlex.contents as {
+      type?: string;
+      size?: string;
+      hero?: { type?: string; url?: string };
+      header?: unknown;
+    };
+    assert.equal(bubble.type, 'bubble');
+    assert.equal(bubble.size, 'giga');
+    assert.equal(bubble.hero?.type, 'image');
+    assert.equal(bubble.header, undefined);
+  }
+
+  // 2. All non-image Flex cards follow the single StandardFlexBubble anatomy
+  const route = routeCurriculum({ topicId: 'ai-prompting', varkMode: 'V' });
+  const mission = await fillMissionTags(route, { env: {}, forceFallback: true });
+  const proofArtifact = auditProofSubmission({
+    userHash: 'u_pattern_check',
+    missionId: mission.missionId,
+    topicTitle: 'AI Prompting 101',
+    templateType: 'visual',
+    varkMode: 'V',
+    summaryText: 'ระบุ Role + Task + Format ชัดเจนตั้งแต่รอบแรก'
+  });
+
+  const quizCarousel = buildVarkQuizCarouselFlexMessage().contents as { contents: Record<string, unknown>[] };
+  const topicCarousel = buildTopicCarouselFlexMessage('V').contents as { contents: Record<string, unknown>[] };
+  const portfolioCarousel = buildPortfolioCarouselFlexMessage([proofArtifact], {
+    LIFF_ID: '2009999999-sparkstep'
+  }).contents as { contents: Record<string, unknown>[] };
+
+  const nonImageBubbles: Array<{ name: string; bubble: Record<string, unknown> }> = [
+    { name: 'vark_quiz', bubble: quizCarousel.contents[0] },
+    { name: 'topic_picker', bubble: topicCarousel.contents[0] },
+    { name: 'mission', bubble: buildMissionFlexMessage(mission, { LIFF_ID: '2009999999-sparkstep' }).contents as Record<string, unknown> },
+    { name: 'portfolio_summary', bubble: portfolioCarousel.contents[portfolioCarousel.contents.length - 1] },
+    { name: 'vark_menu', bubble: buildVarkMenuFlexMessage('V').contents as Record<string, unknown> },
+    { name: 'pdpa_menu', bubble: buildPdpaMenuFlexMessage({ LIFF_ID: '2009999999-sparkstep' }).contents as Record<string, unknown> },
+    {
+      name: 'verified_artifact',
+      bubble: buildVerifiedArtifactFlex({
+        topicTitle: 'AI Prompting 101',
+        templateType: 'visual',
+        varkMode: 'V',
+        sanitizedSummary: 'ระบุ Role + Task + Format',
+        auditorFeedback: 'ชัดเจนมาก',
+        createdAt: '2026-11-29T00:00:00.000Z'
+      }).contents as Record<string, unknown>
+    }
+  ];
+
+  for (const { name, bubble } of nonImageBubbles) {
+    assert.equal(bubble.type, 'bubble', `${name}: type`);
+    assert.equal(bubble.size, 'kilo', `${name}: size`);
+    assert.equal(bubble.hero, undefined, `${name}: should not have hero image`);
+
+    const header = bubble.header as {
+      backgroundColor?: string;
+      paddingAll?: string;
+      contents?: Array<{ color?: string; size?: string; weight?: string }>;
+    };
+    assert.equal(header.backgroundColor, FLEX_CARD_THEME.primary, `${name}: header bg`);
+    assert.equal(header.paddingAll, '14px', `${name}: header padding`);
+    assert.equal(header.contents?.[0]?.color, FLEX_CARD_THEME.accent, `${name}: eyebrow color`);
+    assert.equal(header.contents?.[0]?.size, 'xs', `${name}: eyebrow size`);
+    assert.equal(header.contents?.[1]?.color, FLEX_CARD_THEME.headerText, `${name}: title color`);
+    assert.equal(header.contents?.[1]?.size, 'md', `${name}: title size`);
+
+    const body = bubble.body as { backgroundColor?: string; paddingAll?: string; spacing?: string };
+    assert.equal(body.backgroundColor, FLEX_CARD_THEME.surface, `${name}: body bg`);
+    assert.equal(body.paddingAll, '14px', `${name}: body padding`);
+    assert.equal(body.spacing, 'sm', `${name}: body spacing`);
+
+    const footer = bubble.footer as { backgroundColor?: string; paddingAll?: string; paddingTop?: string };
+    assert.equal(footer.backgroundColor, FLEX_CARD_THEME.surface, `${name}: footer bg`);
+    assert.equal(footer.paddingAll, '12px', `${name}: footer padding`);
+    assert.equal(footer.paddingTop, '4px', `${name}: footer paddingTop`);
+  }
 });

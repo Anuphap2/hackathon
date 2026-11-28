@@ -14,7 +14,7 @@
 │   ├── src/agents/
 │   │   ├── curriculumRouter.ts   # Safety Sentinel + VARK routing -> /play/matching|visual|read|audio
 │   │   ├── researcher.ts         # Researcher: Gemini Search Grounding (University OER) + OpenAlex API
-│   │   ├── tagFiller.ts          # Tag Filler: Gemini (gemini-flash-lite-latest) / Groq + Fallback Cache
+│   │   ├── tagFiller.ts          # Tag Filler: Gemini (gemini-3.5-flash-lite) / Groq + Fallback Cache
 │   │   ├── roadmapBuilder.ts     # Roadmap Builder: แผนการเรียน 4 ขั้น + ติดตามความคืบหน้า
 │   │   └── proofAuditor.ts       # Proof Auditor: PII redaction + Auditor feedback + LINE Flex bubble
 │   ├── src/auth.ts               # LIFF ID Token verification + server-side userHash resolution
@@ -61,7 +61,7 @@
 ดูตัวอย่างตัวแปรใน [`.env.example`](./.env.example):
 
 ### 1. Gemini API & Groq (Source-Grounded Content)
-ตั้งค่า `GEMINI_API_KEY` (default `GEMINI_MODEL=gemini-flash-lite-latest`, `GEMINI_SEARCH_MODEL=gemini-flash-latest`) และ `GROQ_API_KEY` (optional)
+ตั้งค่า `GEMINI_API_KEY` (default `GEMINI_MODEL=gemini-3.5-flash-lite`, `GEMINI_SEARCH_MODEL=gemini-3.5-flash`) และ `GROQ_API_KEY` (optional)
 - Researcher ค้นหาแหล่งอ้างอิงจาก University OER (Google Search Grounding) และ OpenAlex Academic API เพื่อสร้างเนื้อหาแบบ Source-Grounded
 - Tag Filler เรียก AI ด้วย `AbortController` 5,000ms timeout หาก timeout หรือ response ไม่ตรง JSON Schema จะ fallback ไปที่ `fallbackCache.ts` อัตโนมัติ
 
