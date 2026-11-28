@@ -394,6 +394,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       storage,
       env,
       isSimulator,
+      requestUrl: c.req.url,
       fetchImpl: options.fetchImpl,
       forceFallback: options.forceFallback
     });

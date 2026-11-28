@@ -330,6 +330,7 @@ export async function handleLineWebhook(params: {
   storage: StorageAdapter;
   env?: WorkerEnv;
   isSimulator: boolean;
+  requestUrl?: string;
   fetchImpl?: typeof fetch;
   forceFallback?: boolean;
 }): Promise<WebhookResult> {
@@ -372,7 +373,7 @@ export async function handleLineWebhook(params: {
     eventBundles.push(
       makeBotFlexMessage(
         'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)',
-        buildPdpaFlexMessage()
+        buildPdpaFlexMessage(params.env, params.requestUrl)
       )
     );
   };
@@ -390,7 +391,7 @@ export async function handleLineWebhook(params: {
     eventBundles.push(
       makeBotFlexMessage(
         '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
-        buildWelcomeIntroFlexMessage(),
+        buildWelcomeIntroFlexMessage(params.env, params.requestUrl),
         skipQuizQuickReplies()
       )
     );

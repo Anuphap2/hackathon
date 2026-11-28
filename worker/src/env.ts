@@ -10,7 +10,45 @@ export interface WorkerEnv {
   LINE_CHANNEL_SECRET?: string;
   LIFF_ID?: string;
   NEXT_PUBLIC_LIFF_ID?: string;
+  APP_BASE_URL?: string;
+  NEXT_PUBLIC_APP_URL?: string;
+  VERCEL_PROJECT_PRODUCTION_URL?: string;
+  VERCEL_URL?: string;
   LOCAL_DB_PATH?: string;
+}
+
+const FALLBACK_PUBLIC_ASSET_BASE =
+  'https://raw.githubusercontent.com/Anuphap2/hackathon/main/web/public';
+
+export function getPublicAssetUrl(
+  assetPath: string,
+  env?: WorkerEnv,
+  requestUrl?: string
+): string {
+  const normalizedPath = assetPath.startsWith('/') ? assetPath : `/${assetPath}`;
+  const explicitBase =
+    getEnvValue(env, 'APP_BASE_URL') || getEnvValue(env, 'NEXT_PUBLIC_APP_URL');
+  if (explicitBase && /^https:\/\//i.test(explicitBase)) {
+    return `${explicitBase.replace(/\/+$/, '')}${normalizedPath}`;
+  }
+
+  const vercelHost =
+    getEnvValue(env, 'VERCEL_PROJECT_PRODUCTION_URL') || getEnvValue(env, 'VERCEL_URL');
+  if (vercelHost) {
+    const cleanHost = vercelHost.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    return `https://${cleanHost}${normalizedPath}`;
+  }
+
+  if (requestUrl && /^https:\/\//i.test(requestUrl)) {
+    try {
+      const origin = new URL(requestUrl).origin;
+      return `${origin}${normalizedPath}`;
+    } catch {
+      // Fall through to raw GitHub fallback
+    }
+  }
+
+  return `${FALLBACK_PUBLIC_ASSET_BASE}${normalizedPath}`;
 }
 
 export function getLiffBaseUrl(env?: WorkerEnv): string | undefined {

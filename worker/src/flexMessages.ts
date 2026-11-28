@@ -6,7 +6,7 @@ import {
   type SimulatorQuickReply,
   type VarkMode
 } from '@sparkstep/shared';
-import { getLiffBaseUrl, type WorkerEnv } from './env.js';
+import { getLiffBaseUrl, getPublicAssetUrl, type WorkerEnv } from './env.js';
 
 const VARK_LABELS: Record<VarkMode, string> = {
   V: 'Visual (ภาพและแผนภาพ)',
@@ -113,546 +113,60 @@ export function makeBotFlexMessage(
   return { sim, line };
 }
 
-export function buildWelcomeIntroFlexMessage(): Record<string, unknown> {
-  const varkCard = (
-    emoji: string,
-    title: string,
-    desc: string,
-    accentBg: string
-  ): Record<string, unknown> => ({
-    type: 'box',
-    layout: 'vertical',
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    cornerRadius: '14px',
-    paddingAll: '10px',
-    borderWidth: '1px',
-    borderColor: '#E5E7F5',
-    spacing: 'xs',
-    contents: [
-      {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: accentBg,
-        cornerRadius: '10px',
-        paddingAll: '6px',
-        alignItems: 'center',
-        contents: [
-          {
-            type: 'text',
-            text: emoji,
-            size: 'xl',
-            align: 'center'
-          }
-        ]
-      },
-      {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#FFF839',
-        cornerRadius: '99px',
-        paddingTop: '3px',
-        paddingBottom: '3px',
-        paddingStart: '6px',
-        paddingEnd: '6px',
-        contents: [
-          {
-            type: 'text',
-            text: title,
-            size: 'xs',
-            weight: 'bold',
-            color: '#18181B',
-            align: 'center'
-          }
-        ]
-      },
-      {
-        type: 'text',
-        text: desc,
-        size: 'xxs',
-        color: '#232536',
-        wrap: true,
-        align: 'center'
-      }
-    ]
-  });
-
+export function buildWelcomeIntroFlexMessage(
+  env?: WorkerEnv,
+  requestUrl?: string
+): Record<string, unknown> {
+  const imageUrl = getPublicAssetUrl('/images/learning-guide.png', env, requestUrl);
   return {
     type: 'flex',
     altText: '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
     contents: {
       type: 'bubble',
       size: 'mega',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#3A00F8',
-        paddingAll: '18px',
-        spacing: 'sm',
-        contents: [
-          {
-            type: 'box',
-            layout: 'horizontal',
-            alignItems: 'center',
-            spacing: 'md',
-            contents: [
-              {
-                type: 'box',
-                layout: 'vertical',
-                flex: 3,
-                contents: [
-                  {
-                    type: 'text',
-                    text: '⭐ 1st-ep',
-                    size: 'xxl',
-                    weight: 'bold',
-                    color: '#FFFFFF'
-                  },
-                  {
-                    type: 'text',
-                    text: '(SparkStep)',
-                    size: 'sm',
-                    weight: 'bold',
-                    color: '#FFF839'
-                  }
-                ]
-              },
-              {
-                type: 'box',
-                layout: 'vertical',
-                flex: 4,
-                backgroundColor: '#F9F9F9',
-                cornerRadius: '14px',
-                paddingAll: '10px',
-                contents: [
-                  {
-                    type: 'text',
-                    text: 'เครื่องมือเรียนรู้สั้น ๆ ที่เหมาะกับสไตล์ของคุณ',
-                    size: 'xs',
-                    weight: 'bold',
-                    color: '#18181B',
-                    wrap: true,
-                    align: 'center'
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      body: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '16px',
-        spacing: 'md',
-        contents: [
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#FFF839',
-            cornerRadius: '99px',
-            paddingTop: '6px',
-            paddingBottom: '6px',
-            paddingStart: '14px',
-            paddingEnd: '14px',
-            contents: [
-              {
-                type: 'text',
-                text: '1st-ep ช่วยคุณทำอะไร?',
-                size: 'md',
-                weight: 'bold',
-                color: '#2500BD',
-                align: 'center'
-              }
-            ]
-          },
-          {
-            type: 'text',
-            text: 'ช่วยให้คุณเรียนรู้ทักษะหรือความรู้ใหม่ได้อย่างรวดเร็ว ใน 3 นาที พร้อมเนื้อหาและกิจกรรมที่ปรับตามสไตล์การเรียนรู้ (VARK) ของคุณ',
-            size: 'xs',
-            color: '#1E2030',
-            wrap: true
-          },
-          {
-            type: 'box',
-            layout: 'horizontal',
-            backgroundColor: '#F0EFFB',
-            cornerRadius: '14px',
-            paddingAll: '10px',
-            spacing: 'sm',
-            contents: [
-              {
-                type: 'box',
-                layout: 'vertical',
-                flex: 1,
-                contents: [
-                  {
-                    type: 'text',
-                    text: '⏱️ 3 นาที',
-                    size: 'xs',
-                    weight: 'bold',
-                    color: '#3A00F8',
-                    align: 'center'
-                  },
-                  {
-                    type: 'text',
-                    text: 'เรียนรู้สั้นกระชับ',
-                    size: 'xxs',
-                    color: '#18181B',
-                    wrap: true,
-                    align: 'center'
-                  }
-                ]
-              },
-              { type: 'separator', color: '#D3CFF4' },
-              {
-                type: 'box',
-                layout: 'vertical',
-                flex: 1,
-                contents: [
-                  {
-                    type: 'text',
-                    text: '🎯 VARK',
-                    size: 'xs',
-                    weight: 'bold',
-                    color: '#3A00F8',
-                    align: 'center'
-                  },
-                  {
-                    type: 'text',
-                    text: 'ปรับตามสไตล์คุณ',
-                    size: 'xxs',
-                    color: '#18181B',
-                    wrap: true,
-                    align: 'center'
-                  }
-                ]
-              },
-              { type: 'separator', color: '#D3CFF4' },
-              {
-                type: 'box',
-                layout: 'vertical',
-                flex: 1,
-                contents: [
-                  {
-                    type: 'text',
-                    text: '🏅 Proof',
-                    size: 'xs',
-                    weight: 'bold',
-                    color: '#3A00F8',
-                    align: 'center'
-                  },
-                  {
-                    type: 'text',
-                    text: 'สะสมผลงานได้',
-                    size: 'xxs',
-                    color: '#18181B',
-                    wrap: true,
-                    align: 'center'
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#FFF839',
-            cornerRadius: '99px',
-            paddingTop: '5px',
-            paddingBottom: '5px',
-            paddingStart: '12px',
-            paddingEnd: '12px',
-            contents: [
-              {
-                type: 'text',
-                text: 'รู้จักสไตล์การเรียนรู้ VARK',
-                size: 'sm',
-                weight: 'bold',
-                color: '#18181B',
-                align: 'center'
-              }
-            ]
-          },
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#F5F5FB',
-            cornerRadius: '16px',
-            paddingAll: '10px',
-            spacing: 'sm',
-            contents: [
-              {
-                type: 'box',
-                layout: 'horizontal',
-                spacing: 'sm',
-                contents: [
-                  varkCard('🖼️', 'Visual', 'เรียนรู้จากภาพ แผนภาพ สี และสื่อแบบ Visual', '#FFE4F0'),
-                  varkCard('🎧', 'Auditory', 'เรียนรู้จากการฟัง เสียง บทสนทนา หรือจังหวะ', '#DCF7E0')
-                ]
-              },
-              {
-                type: 'box',
-                layout: 'horizontal',
-                spacing: 'sm',
-                contents: [
-                  varkCard('📖', 'Read / Write', 'เรียนรู้จากการอ่าน สรุป และการเขียนจดโน้ต', '#E0E4FF'),
-                  varkCard('✏️', 'Kinesthetic', 'เรียนรู้จากการลงมือทำ ทดลอง เล่นเกม', '#FFEBD6')
-                ]
-              }
-            ]
-          }
-        ]
+      hero: {
+        type: 'image',
+        url: imageUrl,
+        size: 'full',
+        aspectRatio: '477:523',
+        aspectMode: 'cover'
       },
       footer: {
         type: 'box',
         layout: 'vertical',
-        paddingAll: '12px',
-        paddingTop: '4px',
+        backgroundColor: '#FFFFFF',
+        paddingAll: '14px',
+        spacing: 'sm',
         contents: [
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#3A00F8',
-            cornerRadius: '99px',
-            paddingAll: '12px',
-            action: {
-              type: 'postback',
-              label: 'เริ่มแบบทดสอบ',
-              data: 'action=start_vark_quiz',
-              displayText: 'เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้'
-            },
-            contents: [
-              {
-                type: 'text',
-                text: '📋 เริ่มแบบทดสอบ  ›',
-                size: 'md',
-                weight: 'bold',
-                color: '#FFFFFF',
-                align: 'center'
-              },
-              {
-                type: 'text',
-                text: 'ค้นหาสไตล์การเรียนรู้ของคุณ',
-                size: 'xs',
-                weight: 'bold',
-                color: '#FFF839',
-                align: 'center'
-              }
-            ]
-          }
+          postbackButton(
+            'เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้',
+            'action=start_vark_quiz',
+            'primary',
+            '#3A00F8'
+          )
         ]
       }
     }
   };
 }
 
-export function buildPdpaFlexMessage(): Record<string, unknown> {
-  const pillHeader = (label: string): Record<string, unknown> => ({
-    type: 'box',
-    layout: 'vertical',
-    backgroundColor: '#FFF839',
-    cornerRadius: '99px',
-    paddingTop: '4px',
-    paddingBottom: '4px',
-    paddingStart: '12px',
-    paddingEnd: '12px',
-    contents: [
-      {
-        type: 'text',
-        text: label,
-        size: 'xs',
-        weight: 'bold',
-        color: '#18181B',
-        align: 'center'
-      }
-    ]
-  });
-
-  const infoColumn = (
-    emoji: string,
-    line1: string,
-    line2: string
-  ): Record<string, unknown> => ({
-    type: 'box',
-    layout: 'vertical',
-    flex: 1,
-    spacing: 'xs',
-    contents: [
-      {
-        type: 'text',
-        text: emoji,
-        size: 'lg',
-        align: 'center'
-      },
-      {
-        type: 'text',
-        text: line1,
-        size: 'xxs',
-        weight: 'bold',
-        color: '#18181B',
-        wrap: true,
-        align: 'center'
-      },
-      {
-        type: 'text',
-        text: line2,
-        size: 'xxs',
-        color: '#52525B',
-        wrap: true,
-        align: 'center'
-      }
-    ]
-  });
-
+export function buildPdpaFlexMessage(
+  env?: WorkerEnv,
+  requestUrl?: string
+): Record<string, unknown> {
+  const imageUrl = getPublicAssetUrl('/images/pdpa-consent.png', env, requestUrl);
   return {
     type: 'flex',
     altText: 'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)',
     contents: {
       type: 'bubble',
       size: 'mega',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#3A00F8',
-        paddingAll: '18px',
-        spacing: 'sm',
-        contents: [
-          {
-            type: 'box',
-            layout: 'horizontal',
-            alignItems: 'center',
-            spacing: 'md',
-            contents: [
-              {
-                type: 'text',
-                text: '⭐🛡️',
-                size: 'xxl',
-                flex: 0
-              },
-              {
-                type: 'box',
-                layout: 'vertical',
-                flex: 1,
-                spacing: 'xs',
-                contents: [
-                  {
-                    type: 'text',
-                    text: 'ขอความยินยอม',
-                    color: '#FFFFFF',
-                    weight: 'bold',
-                    size: 'lg'
-                  },
-                  {
-                    type: 'text',
-                    text: 'การใช้ข้อมูลส่วนบุคคล',
-                    color: '#FFFFFF',
-                    weight: 'bold',
-                    size: 'md',
-                    wrap: true
-                  },
-                  {
-                    type: 'box',
-                    layout: 'vertical',
-                    backgroundColor: '#FFF839',
-                    cornerRadius: '99px',
-                    paddingTop: '3px',
-                    paddingBottom: '3px',
-                    paddingStart: '12px',
-                    paddingEnd: '12px',
-                    margin: 'xs',
-                    contents: [
-                      {
-                        type: 'text',
-                        text: '(PDPA)',
-                        color: '#18181B',
-                        weight: 'bold',
-                        size: 'sm',
-                        align: 'center'
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      body: {
-        type: 'box',
-        layout: 'vertical',
-        spacing: 'md',
-        backgroundColor: '#FFFFFF',
-        paddingAll: '16px',
-        contents: [
-          {
-            type: 'text',
-            text: 'เพื่อให้ 1st-ep (SparkStep) ให้บริการการเรียนรู้แบบเฉพาะบุคคล และบันทึกผลงาน (Skill Proof) เราขอความยินยอมในการเก็บและใช้ข้อมูลของคุณ',
-            size: 'xs',
-            color: '#18181B',
-            weight: 'bold',
-            align: 'center',
-            wrap: true
-          },
-          pillHeader('ข้อมูลที่เก็บ'),
-          {
-            type: 'box',
-            layout: 'horizontal',
-            backgroundColor: '#F0EFFB',
-            cornerRadius: '14px',
-            paddingAll: '10px',
-            spacing: 'xs',
-            contents: [
-              infoColumn('💬', 'ข้อมูลบัญชี LINE', '(เช่น User ID)'),
-              { type: 'separator', color: '#D3CFF4' },
-              infoColumn('📋', 'ผลแบบทดสอบ', 'สไตล์การเรียนรู้ (VARK)'),
-              { type: 'separator', color: '#D3CFF4' },
-              infoColumn('🎓', 'ข้อมูลการเรียนรู้', 'และผลงาน (Skill Proof)')
-            ]
-          },
-          pillHeader('วัตถุประสงค์ในการใช้ข้อมูล'),
-          {
-            type: 'box',
-            layout: 'horizontal',
-            backgroundColor: '#F0EFFB',
-            cornerRadius: '14px',
-            paddingAll: '10px',
-            spacing: 'xs',
-            contents: [
-              infoColumn('🎯', 'ปรับรูปแบบการเรียนรู้', 'ให้เหมาะกับคุณ'),
-              { type: 'separator', color: '#D3CFF4' },
-              infoColumn('📊', 'ติดตามความก้าวหน้า', 'และสะสมผลงาน'),
-              { type: 'separator', color: '#D3CFF4' },
-              infoColumn('✨', 'พัฒนาคุณภาพ', 'การให้บริการ')
-            ]
-          },
-          {
-            type: 'box',
-            layout: 'vertical',
-            backgroundColor: '#FEF9DC',
-            cornerRadius: '14px',
-            paddingAll: '12px',
-            spacing: 'xs',
-            contents: [
-              {
-                type: 'text',
-                text: '📅 เราจะเก็บข้อมูลของคุณไว้สูงสุด 90 วัน',
-                size: 'xs',
-                weight: 'bold',
-                color: '#3A00F8',
-                wrap: true
-              },
-              {
-                type: 'text',
-                text: 'คุณสามารถดูรายละเอียดนโยบายความเป็นส่วนตัวและจัดการหรือลบข้อมูลได้ทุกเมื่อ (PDPA ม.33)',
-                size: 'xxs',
-                color: '#232536',
-                wrap: true
-              }
-            ]
-          }
-        ]
+      hero: {
+        type: 'image',
+        url: imageUrl,
+        size: 'full',
+        aspectRatio: '477:523',
+        aspectMode: 'cover'
       },
       footer: {
         type: 'box',
@@ -660,7 +174,6 @@ export function buildPdpaFlexMessage(): Record<string, unknown> {
         spacing: 'sm',
         backgroundColor: '#FFFFFF',
         paddingAll: '14px',
-        paddingTop: '4px',
         contents: [
           postbackButton('ยินยอมและดำเนินการต่อ', 'action=pdpa_accept', 'primary', '#3A00F8'),
           postbackButton('อ่านนโยบายความเป็นส่วนตัว', 'action=pdpa_policy', 'secondary')
