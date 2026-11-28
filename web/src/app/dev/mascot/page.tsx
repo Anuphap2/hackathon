@@ -13,6 +13,8 @@ const MOODS: { mood: StarMood; use: string; speech: string }[] = [
   { mood: 'idle', use: 'ค่าเริ่มต้น / รอผู้ใช้', speech: 'เลือกหัวข้อแล้ว กดเริ่มได้เลย' },
   { mood: 'thinking', use: 'กำลังโหลด / AI กำลังเตรียมภารกิจ', speech: 'กำลังเตรียมภารกิจให้นะ รอแป๊บเดียว' },
   { mood: 'celebrate', use: 'ทำภารกิจสำเร็จ / ตอบถูก', speech: 'เย้! ทำสำเร็จแล้ว เก่งมาก' },
+  { mood: 'encourage', use: 'ตอบผิด / เกิด error (ปลอบ ไม่เศร้า)', speech: 'ไม่เป็นไร ลองใหม่อีกครั้งนะ' },
+  { mood: 'sleepy', use: 'streak หลุด / หายไปนาน / หน้าว่าง', speech: 'น้องดาวคิดถึงนะ มาเรียนต่อกัน' },
 ];
 
 const ACTS: StarAct[] = [1, 2, 3];

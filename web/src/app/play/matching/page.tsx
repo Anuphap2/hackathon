@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -66,7 +66,16 @@ export default function MatchingPlayPage() {
   const [maxStreak, setMaxStreak] = useState<number>(0);
   const [score, setScore] = useState<number>(0);
   const [mistakes, setMistakes] = useState<number>(0);
+  // mascot switches to "encourage" for a moment after a wrong match
+  const [oops, setOops] = useState(false);
+  const oopsTimer = useRef<number | null>(null);
   const [lastMatchedTime, setLastMatchedTime] = useState<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (oopsTimer.current) window.clearTimeout(oopsTimer.current);
+    };
+  }, []);
 
   // Stage 2 Boss Challenges
   const [challengeIndex, setChallengeIndex] = useState<number>(0);
@@ -223,6 +232,9 @@ export default function MatchingPlayPage() {
       // Mismatch: reset streak & trigger shake
       setStreak(0);
       setMistakes((prev) => prev + 1);
+      setOops(true);
+      if (oopsTimer.current) window.clearTimeout(oopsTimer.current);
+      oopsTimer.current = window.setTimeout(() => setOops(false), 2600);
       setShakeTermId(term.id);
       setShakeMeaningId(meaning.id);
       setTimeout(() => {
@@ -438,6 +450,17 @@ export default function MatchingPlayPage() {
         {/* STAGE 1: Interactive Matching Game Arena */}
         {playTab === 'matching' && !isStage1Finished && (
           <div className="space-y-3">
+            <div className="px-1">
+              <StarCharacter
+                mood={oops ? 'encourage' : 'idle'}
+                size="sm"
+                speech={
+                  oops
+                    ? 'ไม่เป็นไร คู่นี้ยังไม่ใช่ ลองอ่านคำอธิบายอีกทีแล้วจับคู่ใหม่นะ'
+                    : 'แตะคำศัพท์ทางซ้าย แล้วแตะคำอธิบายทางขวาที่คู่กัน'
+                }
+              />
+            </div>
             <div className="bg-surface border border-line rounded-xl px-3.5 py-2 text-xs text-muted flex items-center justify-between">
               <span>แตะคำศัพท์ซ้าย แล้วแตะคำอธิบายขวาที่คู่กัน</span>
               <button
@@ -585,29 +608,44 @@ export default function MatchingPlayPage() {
                 </div>
 
                 {/* Explanation feedback */}
-                {selectedOptions[challengeIndex] !== undefined && (
-                  <div className="p-3 rounded-xl bg-surface border border-line text-xs space-y-1 animate-in fade-in">
-                    <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">
-                      เฉลย & คำอธิบาย
-                    </span>
-                    <p className="text-xs text-ink-hover leading-relaxed">
-                      {currentChallenge.explanation}
-                    </p>
-
-                    {challengeIndex < totalChallenges - 1 && (
-                      <div className="pt-2 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setChallengeIndex((prev) => prev + 1)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-[11px] font-bold hover:bg-brand-strong cursor-pointer"
-                        >
-                          <span>ข้อถัดไป</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
+                {selectedOptions[challengeIndex] !== undefined && (() => {
+                  const isChallengeCorrect =
+                    selectedOptions[challengeIndex] === currentChallenge.correctIndex;
+                  return (
+                    <div className="p-3 rounded-xl bg-surface border border-line text-xs space-y-2.5 animate-in fade-in">
+                      <StarCharacter
+                        mood={isChallengeCorrect ? 'celebrate' : 'encourage'}
+                        size="sm"
+                        speech={
+                          isChallengeCorrect
+                            ? 'ตอบถูกเป๊ะ! เก็บหลักการนี้ไปใช้จริงได้เลย'
+                            : 'ไม่เป็นไรเลย มาดูเหตุผลของข้อนี้กันนะ'
+                        }
+                      />
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">
+                          เฉลย & คำอธิบาย
+                        </span>
+                        <p className="text-xs text-ink-hover leading-relaxed">
+                          {currentChallenge.explanation}
+                        </p>
                       </div>
-                    )}
-                  </div>
-                )}
+
+                      {challengeIndex < totalChallenges - 1 && (
+                        <div className="pt-1 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setChallengeIndex((prev) => prev + 1)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-[11px] font-bold hover:bg-brand-strong cursor-pointer"
+                          >
+                            <span>ข้อถัดไป</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

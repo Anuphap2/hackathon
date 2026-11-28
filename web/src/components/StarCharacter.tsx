@@ -6,7 +6,7 @@ import { type StarAct, type StarMood } from './starActs';
 
 export type { StarAct, StarMood } from './starActs';
 
-const LOOPS_PER_ACT: Record<StarMood, number> = { idle: 2, celebrate: 3, thinking: 2 };
+const LOOPS_PER_ACT: Record<StarMood, number> = { idle: 2, celebrate: 3, thinking: 2, encourage: 2, sleepy: 1 };
 
 export interface StarCharacterProps {
   mood?: StarMood;
@@ -77,12 +77,7 @@ export function StarCharacter({
   const sizeClass =
     size === 'sm' ? 'w-16 h-16' : size === 'lg' ? 'w-32 h-32' : 'w-24 h-24';
 
-  const animClass =
-    mood === 'celebrate'
-      ? 'anim-celebrate'
-      : mood === 'thinking'
-        ? 'anim-thinking'
-        : 'anim-idle';
+  const animClass = `anim-${mood}`;
 
   const growthBadge = getGrowthBadge(streakCount);
 
@@ -161,6 +156,20 @@ export function StarCharacter({
                   ?
                 </text>
                 <circle cx="286" cy="136" r="6" fill="#3A00F8" />
+              </g>
+            )}
+            {mood === 'encourage' && (
+              <g id="fx-encourage" className="fx-float">
+                <path
+                  d="M 318 120 C 318 108 334 104 338 116 C 342 104 358 108 358 120 C 358 134 338 144 338 148 C 338 144 318 134 318 120 Z"
+                  fill="#3A00F8"
+                />
+              </g>
+            )}
+            {mood === 'sleepy' && (
+              <g id="fx-sleepy" fontWeight="900" fill="#3A00F8">
+                <text className="fx-zz" x="300" y="122" fontSize="30">Z</text>
+                <text className="fx-zz fx-zz-2" x="328" y="92" fontSize="22">z</text>
               </g>
             )}
           </g>
@@ -266,6 +275,12 @@ export function StarCharacter({
                         </g>
                       </g>
                     )}
+                    {mood === 'sleepy' && (
+                      <g className="star-lid">
+                        <rect x="114" y="148" width="76" height="40" fill="#FFF839" />
+                        <line x1="114" y1="188" x2="190" y2="188" stroke="#18181B" strokeWidth="5" strokeLinecap="round" />
+                      </g>
+                    )}
                   </g>
 
                   <g clipPath={`url(#clip-r-${uid})`}>
@@ -280,10 +295,22 @@ export function StarCharacter({
                         </g>
                       </g>
                     )}
+                    {mood === 'sleepy' && (
+                      <g className="star-lid">
+                        <rect x="210" y="148" width="76" height="40" fill="#FFF839" />
+                        <line x1="210" y1="188" x2="286" y2="188" stroke="#18181B" strokeWidth="5" strokeLinecap="round" />
+                      </g>
+                    )}
                   </g>
 
                   <circle cx="152" cy="186" r="35.5" fill="none" stroke="#18181B" strokeWidth="5.5" />
                   <circle cx="248" cy="186" r="35.5" fill="none" stroke="#18181B" strokeWidth="5.5" />
+                  {mood === 'encourage' && (
+                    <g fill="none" stroke="#18181B" strokeWidth="5" strokeLinecap="round">
+                      <path d="M 130 140 Q 146 134 164 138" />
+                      <path d="M 236 138 Q 254 134 270 140" />
+                    </g>
+                  )}
 
                   <ellipse cx="122" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
                   <ellipse cx="278" cy="224" rx="10" ry="5.5" fill="#FF9E66" opacity="0.55" />
@@ -301,6 +328,10 @@ export function StarCharacter({
                     </g>
                   ) : mood === 'thinking' ? (
                     <circle cx="204" cy="208" r="5.5" fill="#18181B" />
+                  ) : mood === 'encourage' ? (
+                    <path d="M 188 204 Q 200 216 212 204" fill="none" stroke="#18181B" strokeWidth="5" strokeLinecap="round" />
+                  ) : mood === 'sleepy' ? (
+                    <ellipse className="star-mouth" cx="200" cy="210" rx="6" ry="4" fill="#18181B" />
                   ) : (
                     <ellipse cx="200" cy="206" rx="8.5" ry="6.5" fill="#FFB800" stroke="#18181B" strokeWidth="4" />
                   )}

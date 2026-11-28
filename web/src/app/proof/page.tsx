@@ -240,8 +240,17 @@ export default function ProofPage() {
               </div>
 
               {errorMsg && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-medium">
-                  {errorMsg}
+                <div className="space-y-2">
+                  <div className="px-1">
+                    <StarCharacter
+                      mood="encourage"
+                      size="sm"
+                      speech="ไม่เป็นไร ปรับข้อความนิดเดียวแล้วส่งใหม่ได้เลย"
+                    />
+                  </div>
+                  <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-medium">
+                    {errorMsg}
+                  </div>
                 </div>
               )}
 
@@ -291,9 +300,17 @@ export default function ProofPage() {
 
             <div className="px-1">
               <StarCharacter
-                mood="celebrate"
+                mood={errorMsg ? 'encourage' : 'celebrate'}
                 size="md"
-                speech={artifact.auditorFeedback || 'เยี่ยมมาก! ไปต่อขั้นถัดไปบน Roadmap กันเลย'}
+                speech={
+                  errorMsg
+                    ? 'ส่งเข้าแชท LINE ยังไม่สำเร็จ ไม่เป็นไรนะ การ์ดถูกเก็บไว้ในคลังแล้ว ลองส่งใหม่ได้เลย'
+                    : artifact.redactedPiiTypes && artifact.redactedPiiTypes.length > 0
+                      ? artifact.auditorFeedback
+                        ? `น้องดาวช่วยซ่อนข้อมูลส่วนตัวให้เรียบร้อยแล้วนะ — ${artifact.auditorFeedback}`
+                        : 'เยี่ยมมาก! น้องดาวช่วยซ่อนข้อมูลส่วนตัวให้เรียบร้อยแล้ว ไปต่อขั้นถัดไปบน Roadmap กันเลย'
+                      : artifact.auditorFeedback || 'เยี่ยมมาก! ไปต่อขั้นถัดไปบน Roadmap กันเลย'
+                }
               />
             </div>
 

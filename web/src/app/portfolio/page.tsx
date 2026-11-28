@@ -103,13 +103,27 @@ export default function PortfolioPage() {
         {/* Star Character & Growth */}
         <div className="px-1 space-y-2">
           <StarCharacter
-            mood={stats.streakCount > 0 ? 'celebrate' : 'idle'}
+            mood={
+              loading
+                ? 'thinking'
+                : error
+                  ? 'encourage'
+                  : stats.streakCount > 0
+                    ? 'celebrate'
+                    : 'sleepy'
+            }
             streakCount={stats.streakCount}
             size="md"
             speech={
-              stats.totalProofs > 0
-                ? `คุณสะสมบันทึกการเรียนไปแล้ว ${stats.totalProofs} ชิ้น! ไปต่อขั้นถัดไปบน Roadmap กันไหม?`
-                : 'มาเริ่มภารกิจแรก 3 นาทีเพื่อปลดล็อกเลเวลของน้องดาวกัน!'
+              loading
+                ? 'กำลังเปิดคลังบันทึกการเรียนให้อยู่นะ รอแป๊บเดียว...'
+                : error
+                  ? 'ไม่เป็นไรนะ โหลดคลังไม่ขึ้นชั่วคราว ลองรีเฟรชหรือเริ่มภารกิจใหม่ดูก่อนได้'
+                  : stats.streakCount > 0
+                    ? `คุณสะสมบันทึกการเรียนไปแล้ว ${stats.totalProofs} ชิ้น! ไปต่อขั้นถัดไปบน Roadmap กันไหม?`
+                    : stats.totalProofs > 0
+                      ? `น้องดาวคิดถึงนะ เก็บบันทึกไว้แล้ว ${stats.totalProofs} ชิ้น มาต่ออีก 3 นาทีกันไหม?`
+                      : 'คลังยังว่างอยู่เลย น้องดาวรออยู่นะ มาเริ่มภารกิจแรก 3 นาทีกัน'
             }
           />
           <div className="flex justify-end">

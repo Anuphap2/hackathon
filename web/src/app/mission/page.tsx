@@ -190,11 +190,13 @@ export default function MissionPage() {
         {/* Companion Character & Streak */}
         <div className="px-1">
           <StarCharacter
-            mood={generating ? 'thinking' : 'idle'}
+            mood={generating ? 'thinking' : error ? 'encourage' : 'idle'}
             streakCount={streakCount}
             size="md"
             speech={
-              streakCount > 0
+              error && !generating
+                ? 'ไม่เป็นไรนะ ระบบสะดุดนิดหน่อย ลองกดเริ่มอีกครั้งได้เลย'
+                : streakCount > 0
                 ? `สุดยอด! คุณเรียนต่อเนื่องมา ${streakCount} วันแล้ว วันนี้มาต่อยอดอีก 3 นาทีกัน!`
                 : 'สวัสดี! เลือกหัวข้อที่สนใจด้านล่าง แล้วมาเริ่มก้าวแรกใน 3 นาทีกันเลย'
             }

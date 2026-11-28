@@ -81,7 +81,10 @@ body {
  *   idle      base: everything at 0
  *   celebrate base: arms up (left 120deg, right -120deg)
  *   thinking  base: right hand at chin (-72deg, -6px), head 8deg, left arm -12deg
+ *   encourage base: everything at 0 (soft smile + raised brows come from the face)
+ *   sleepy    base: head 6deg, eyelids half closed (scaleY 1), Zz floating
  * Within an act, all parts share one duration so they stay in sync.
+ * Every act MUST animate #character-root: its animationiteration event drives act switching.
  */
 .star-svg #character-root {
   transform-origin: 200px 345px;
@@ -100,7 +103,10 @@ body {
 
 /* blink runs in every act of idle + thinking */
 .star-svg.anim-idle .star-pupils,
-.star-svg.anim-thinking .star-pupils { animation: starBlink 4.4s ease-in-out infinite; }
+.star-svg.anim-thinking .star-pupils,
+.star-svg.anim-encourage .star-pupils { animation: starBlink 4.4s ease-in-out infinite; }
+.star-svg .star-lid { transform-box: fill-box; transform-origin: center top; }
+.star-svg .star-mouth { transform-box: fill-box; transform-origin: center; }
 
 /* ---------- IDLE ---------- */
 /* act 1: breathe + glance around */
@@ -159,6 +165,44 @@ body {
 .star-svg.anim-thinking.act-3 #left-foot { animation: thinkStepL 3.2s ease-in-out infinite; }
 .star-svg.anim-thinking.act-3 #right-foot { animation: thinkStepR 3.2s ease-in-out infinite; }
 .star-svg.anim-thinking.act-3 #ground-shadow { animation: thinkPaceShadow 3.2s ease-in-out infinite; }
+
+/* ---------- ENCOURAGE (wrong answer, errors: kind, never sad) ---------- */
+/* act 1: tilt head + gentle nods ("it's ok") */
+.star-svg.anim-encourage.act-1 #character-root { animation: encSway 2.6s ease-in-out infinite; }
+.star-svg.anim-encourage.act-1 #star-head-group { animation: encNod 2.6s ease-in-out infinite; }
+.star-svg.anim-encourage.act-1 #left-arm { animation: idleArmLeft 2.6s ease-in-out infinite; }
+.star-svg.anim-encourage.act-1 #right-arm { animation: idleArmRight 2.6s ease-in-out infinite; }
+/* act 2: thumbs up */
+.star-svg.anim-encourage.act-2 #character-root { animation: encBounceSoft 2.4s ease-in-out infinite; }
+.star-svg.anim-encourage.act-2 #right-arm { animation: encThumb 2.4s ease-in-out infinite; }
+.star-svg.anim-encourage.act-2 #star-head-group { animation: encHeadThumb 2.4s ease-in-out infinite; }
+/* act 3: both fists in front, "su su" */
+.star-svg.anim-encourage.act-3 #character-root { animation: encFistBody 1.6s ease-in-out infinite; }
+.star-svg.anim-encourage.act-3 #left-arm { animation: encFistL 1.6s ease-in-out infinite; }
+.star-svg.anim-encourage.act-3 #right-arm { animation: encFistR 1.6s ease-in-out infinite; }
+.star-svg.anim-encourage.act-3 #star-head-group { animation: celebrateNod 1.6s ease-in-out infinite; }
+
+/* ---------- SLEEPY (streak lost, long absence, empty states) ---------- */
+.star-svg.anim-sleepy #star-head-group { transform: rotate(6deg); }
+.star-svg.anim-sleepy .fx-zz { transform-box: fill-box; transform-origin: center; animation: zzFloat 2.4s ease-in-out infinite; }
+.star-svg.anim-sleepy .fx-zz-2 { animation-delay: 0.8s; }
+/* act 1: yawn + rub eye */
+.star-svg.anim-sleepy.act-1 #character-root { animation: slpBreath 3.6s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-1 .star-mouth { animation: slpYawnMouth 3.6s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-1 .star-lid { animation: slpYawnLid 3.6s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-1 #star-head-group { animation: slpYawnHead 3.6s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-1 #left-arm { animation: slpRub 3.6s ease-in-out infinite; }
+/* act 2: doze off and catch yourself */
+.star-svg.anim-sleepy.act-2 #character-root { animation: slpSway 4s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-2 #star-head-group { animation: slpDozeHead 4s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-2 .star-lid { animation: slpDozeLid 4s ease-in-out infinite; }
+/* act 3: wake up, hop, wave */
+.star-svg.anim-sleepy.act-3 #character-root { animation: slpWakeBody 3.2s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-3 .star-lid { animation: slpWakeLid 3.2s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-3 #star-head-group { animation: slpWakeHead 3.2s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-3 #right-arm { animation: slpWakeWave 3.2s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-3 .star-mouth { animation: slpWakeMouth 3.2s ease-in-out infinite; }
+.star-svg.anim-sleepy.act-3 .fx-zz { animation: zzHide 3.2s ease-in-out infinite; }
 
 .star-bubble { animation: bubbleIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; transform-origin: left center; }
 .star-svg.boop-active #character-root { animation: boopElastic 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
@@ -351,6 +395,135 @@ body {
   0%, 50%, 100% { transform: translateX(0); }
   25% { transform: translateX(-14px); }
   75% { transform: translateX(14px); }
+}
+
+/* encourage keyframes (base 0) */
+@keyframes encSway {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(-1.5deg); }
+}
+@keyframes encNod {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  20% { transform: rotate(-10deg) translateY(0); }
+  32% { transform: rotate(-10deg) translateY(5px); }
+  44% { transform: rotate(-10deg) translateY(0); }
+  56% { transform: rotate(-10deg) translateY(5px); }
+  70% { transform: rotate(-10deg) translateY(0); }
+}
+@keyframes encBounceSoft {
+  0%, 100% { transform: translateY(0); }
+  30%, 70% { transform: translateY(-6px); }
+}
+@keyframes encThumb {
+  0%, 100% { transform: rotate(0deg); }
+  22% { transform: rotate(-98deg); }
+  34% { transform: rotate(-86deg); }
+  46% { transform: rotate(-98deg); }
+  58% { transform: rotate(-86deg); }
+  70% { transform: rotate(-98deg); }
+  88% { transform: rotate(-8deg); }
+}
+@keyframes encHeadThumb {
+  0%, 100% { transform: rotate(0deg); }
+  25%, 75% { transform: rotate(6deg); }
+}
+@keyframes encFistBody {
+  0%, 50%, 100% { transform: translateY(0) scale(1, 1); }
+  25%, 75% { transform: translateY(-7px) scale(0.98, 1.02); }
+}
+@keyframes encFistL {
+  0%, 100% { transform: rotate(0deg); }
+  20%, 45% { transform: rotate(-38deg) translateY(-6px); }
+  32% { transform: rotate(-30deg) translateY(-2px); }
+  70%, 80% { transform: rotate(-38deg) translateY(-6px); }
+}
+@keyframes encFistR {
+  0%, 100% { transform: rotate(0deg); }
+  20%, 45% { transform: rotate(38deg) translateY(-6px); }
+  32% { transform: rotate(30deg) translateY(-2px); }
+  70%, 80% { transform: rotate(38deg) translateY(-6px); }
+}
+
+/* sleepy keyframes (base: head 6deg, lids scaleY 1) */
+@keyframes zzFloat {
+  0% { transform: translate(0, 6px) scale(0.8); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translate(10px, -16px) scale(1.1); opacity: 0; }
+}
+@keyframes zzHide {
+  0%, 100% { opacity: 1; }
+  10%, 90% { opacity: 0; }
+}
+@keyframes slpBreath {
+  0%, 100% { transform: scale(1, 1); }
+  30% { transform: scale(1.02, 1.03) translateY(-3px); }
+}
+@keyframes slpYawnMouth {
+  0%, 60%, 100% { transform: scale(1, 1); }
+  20%, 42% { transform: scale(1.5, 3.2); }
+}
+@keyframes slpYawnLid {
+  0%, 100% { transform: scaleY(1); }
+  20%, 42% { transform: scaleY(1.75); }
+  60% { transform: scaleY(1.2); }
+}
+@keyframes slpYawnHead {
+  0%, 100% { transform: rotate(6deg); }
+  20%, 42% { transform: rotate(-5deg) translateY(-3px); }
+  60% { transform: rotate(6deg); }
+}
+@keyframes slpRub {
+  0%, 45%, 100% { transform: rotate(0deg); }
+  58% { transform: rotate(82deg); }
+  64% { transform: rotate(94deg); }
+  70% { transform: rotate(82deg); }
+  76% { transform: rotate(94deg); }
+  88% { transform: rotate(10deg); }
+}
+@keyframes slpSway {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-3deg); }
+  65% { transform: rotate(3deg) translateY(2px); }
+}
+@keyframes slpDozeHead {
+  0%, 100% { transform: rotate(6deg); }
+  65% { transform: rotate(20deg) translateY(4px); }
+  72% { transform: rotate(-2deg) translateY(-3px); }
+  82% { transform: rotate(6deg); }
+}
+@keyframes slpDozeLid {
+  0%, 100% { transform: scaleY(1); }
+  62% { transform: scaleY(1.8); }
+  72% { transform: scaleY(0.4); }
+  85% { transform: scaleY(1); }
+}
+@keyframes slpWakeBody {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  8% { transform: translateY(0) scale(1.08, 0.92); }
+  18% { transform: translateY(-20px) scale(0.96, 1.04); }
+  28% { transform: translateY(0) scale(1.04, 0.96); }
+  36% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes slpWakeLid {
+  0%, 100% { transform: scaleY(1); }
+  12%, 82% { transform: scaleY(0); }
+}
+@keyframes slpWakeHead {
+  0%, 100% { transform: rotate(6deg); }
+  15%, 80% { transform: rotate(0deg); }
+}
+@keyframes slpWakeWave {
+  0%, 28%, 100% { transform: rotate(0deg); }
+  40% { transform: rotate(-125deg); }
+  50% { transform: rotate(-152deg); }
+  60% { transform: rotate(-125deg); }
+  70% { transform: rotate(-152deg); }
+  86% { transform: rotate(-10deg); }
+}
+@keyframes slpWakeMouth {
+  0%, 100% { transform: scale(1, 1); }
+  12%, 30% { transform: scale(1.4, 2.2); }
+  45%, 80% { transform: scale(1.6, 1.2); }
 }
 
 /* shared */
