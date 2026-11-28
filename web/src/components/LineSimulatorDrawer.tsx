@@ -142,12 +142,12 @@ function renderFlexBubble(
   const headerBg =
     typeof headerObj?.backgroundColor === 'string'
       ? headerObj.backgroundColor
-      : '#06C755';
+      : '#3A00F8';
 
   return (
     <div
       key={keyPrefix}
-      className={`rounded-2xl border border-[#D8E8DD] bg-white shadow-sm overflow-hidden flex flex-col justify-between ${
+      className={`rounded-2xl border border-[#E5E7F5] bg-white shadow-sm overflow-hidden flex flex-col justify-between ${
         opts.compact ? 'w-[232px] shrink-0 snap-start' : 'w-full'
       }`}
     >
@@ -202,10 +202,10 @@ function renderFlexBubble(
                   opts.onOpenUri(btn.uri);
                 }
               }}
-              className={`w-full inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`w-full inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                 btn.style === 'primary'
-                  ? 'bg-[#06C755] text-white hover:bg-[#05A847]'
-                  : 'bg-[#FAF8F5] border border-[#E7E1D4] text-[#18181B] hover:border-[#06C755] hover:text-[#05A847]'
+                  ? 'bg-[#3A00F8] text-white hover:bg-[#2900CC]'
+                  : 'bg-[#F4F5FB] border border-[#D3CFF4] text-[#18181B] hover:border-[#3A00F8] hover:text-[#3A00F8]'
               }`}
             >
               <span className="truncate">{btn.label}</span>
@@ -216,7 +216,7 @@ function renderFlexBubble(
           <button
             type="button"
             onClick={opts.onOpenPortfolio}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FAF8F5] border border-[#E7E1D4] px-3 py-2 text-xs font-semibold text-[#18181B] hover:border-[#06C755] hover:text-[#05A847] transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F4F5FB] border border-[#D3CFF4] px-3 py-2 text-xs font-semibold text-[#3A00F8] hover:border-[#3A00F8] hover:bg-[#ECEAF8] transition-colors cursor-pointer"
           >
             <span>เปิดคลัง Skill Proof</span>
             <ExternalLink className="w-3.5 h-3.5" />

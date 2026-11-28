@@ -127,13 +127,13 @@ export function buildVerifiedArtifactFlex(params: {
       header: {
         type: 'box',
         layout: 'vertical',
-        backgroundColor: '#06C755',
+        backgroundColor: '#3A00F8',
         paddingAll: '14px',
         contents: [
           {
             type: 'text',
             text: 'VERIFIED MICRO-ARTIFACT',
-            color: '#FFFFFF',
+            color: '#FFF839',
             weight: 'bold',
             size: 'xs'
           },
@@ -152,7 +152,7 @@ export function buildVerifiedArtifactFlex(params: {
         type: 'box',
         layout: 'vertical',
         spacing: 'sm',
-        backgroundColor: '#FAF8F5',
+        backgroundColor: '#FFFFFF',
         paddingAll: '14px',
         contents: [
           {
@@ -164,7 +164,7 @@ export function buildVerifiedArtifactFlex(params: {
                 type: 'text',
                 text: `VARK: ${params.varkMode}`,
                 size: 'xs',
-                color: '#06C755',
+                color: '#3A00F8',
                 weight: 'bold',
                 flex: 1
               },
@@ -172,7 +172,7 @@ export function buildVerifiedArtifactFlex(params: {
                 type: 'text',
                 text: TEMPLATE_LABEL[params.templateType],
                 size: 'xs',
-                color: '#71717A',
+                color: '#52525B',
                 align: 'end',
                 flex: 2
               }
@@ -180,13 +180,14 @@ export function buildVerifiedArtifactFlex(params: {
           },
           {
             type: 'separator',
+            color: '#D3CFF4',
             margin: 'sm'
           },
           {
             type: 'text',
             text: 'สรุป 1 บรรทัดของคุณ',
             size: 'xs',
-            color: '#71717A',
+            color: '#3A00F8',
             weight: 'bold',
             margin: 'sm'
           },
@@ -200,8 +201,8 @@ export function buildVerifiedArtifactFlex(params: {
           {
             type: 'box',
             layout: 'vertical',
-            backgroundColor: '#FFFBEB',
-            cornerRadius: '8px',
+            backgroundColor: '#FEF9DC',
+            cornerRadius: '10px',
             paddingAll: '10px',
             margin: 'sm',
             contents: [
@@ -209,7 +210,7 @@ export function buildVerifiedArtifactFlex(params: {
                 type: 'text',
                 text: params.auditorFeedback,
                 size: 'xs',
-                color: '#92400E',
+                color: '#18181B',
                 wrap: true
               }
             ]
@@ -219,21 +220,21 @@ export function buildVerifiedArtifactFlex(params: {
       footer: {
         type: 'box',
         layout: 'horizontal',
-        backgroundColor: '#FAF8F5',
+        backgroundColor: '#F0EFFB',
         paddingAll: '10px',
         contents: [
           {
             type: 'text',
-            text: `SparkStep 1st-ep • ${dateLabel}`,
+            text: `1st-ep • ${dateLabel}`,
             size: 'xxs',
-            color: '#A1A1AA',
+            color: '#52525B',
             flex: 1
           },
           {
             type: 'text',
             text: 'Reply-Only ฿0',
             size: 'xxs',
-            color: '#06C755',
+            color: '#3A00F8',
             weight: 'bold',
             align: 'end'
           }
