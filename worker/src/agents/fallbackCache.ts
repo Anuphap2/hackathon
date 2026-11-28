@@ -10,6 +10,7 @@ import type {
   ReadSheet,
   TemplateType,
   VarkMode,
+  VisualDiagram,
   VisualPreset
 } from '@sparkstep/shared';
 
@@ -21,6 +22,7 @@ interface TopicFallbackTemplates {
   hookQuestion: string;
   experienceBeats: ExperienceBeat[];
   nextCuriosity: NextCuriosityBlock;
+  visualDiagram: VisualDiagram;
   eli12Analogy: string;
   audioScript: AudioScript;
   animationSteps: AnimationStep[];
@@ -102,6 +104,41 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
           question: 'หยุดมื้อหนัก 3 ชม. หยุดงาน 2 ชม. หยุดหน้าจอ 1 ชม. ก่อนนอน',
           searchQuery: '3-2-1 sleep rule routine'
         }
+      ]
+    },
+    visualDiagram: {
+      diagramType: 'cause-effect',
+      title: 'แผนภาพวงจรการหลับลึก (Circadian & Sleep Drive)',
+      nodes: [
+        {
+          id: 'n1',
+          label: 'แสงแดดเช้า 10 นาที',
+          role: 'trigger',
+          detail: 'หยุดฮอร์โมนง่วงและตั้งเวลานับถอยหลังให้นาฬิกาชีวภาพง่วงตรงเวลาในคืนนั้น'
+        },
+        {
+          id: 'n2',
+          label: 'งดคาเฟอีนหลังบ่าย 2',
+          role: 'process',
+          detail: 'เปิดทางให้สารง่วง (Adenosine) สะสมตามธรรมชาติ ไม่ถูกคาเฟอีนบล็อก'
+        },
+        {
+          id: 'n3',
+          label: 'วางจอก่อนนอน 30 นาที',
+          role: 'core',
+          detail: 'ลดแสงสีฟ้าเพื่อให้สมองหลั่งเมลาโทนินส่งสัญญาณเข้าสู่โหมดพักผ่อน'
+        },
+        {
+          id: 'n4',
+          label: 'หลับลึก ตื่นสดชื่น',
+          role: 'outcome',
+          detail: 'เข้าสู่ช่วง Deep Sleep ซ่อมแซมร่างกายได้เต็มที่ ไม่มึนตอนเช้า'
+        }
+      ],
+      edges: [
+        { from: 'n1', to: 'n2', label: 'ตั้งเวลาชีวิต' },
+        { from: 'n2', to: 'n3', label: 'สะสมสารง่วง' },
+        { from: 'n3', to: 'n4', label: 'หลั่งเมลาโทนิน' }
       ]
     },
     eli12Analogy:
@@ -321,6 +358,41 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
         }
       ]
     },
+    visualDiagram: {
+      diagramType: 'flow',
+      title: 'แผนภาพกระแสเงิน 50 / 30 / 20 (เรียงลำดับก่อน-หลัง)',
+      nodes: [
+        {
+          id: 'n1',
+          label: 'เงินเข้าบัญชี 100%',
+          role: 'trigger',
+          detail: 'ทันทีที่เงินเข้า อย่าเพิ่งสแกนจ่าย — ให้แยกเงินออกเป็น 3 กองตามลำดับ'
+        },
+        {
+          id: 'n2',
+          label: '20% ออมก่อนใช้ (Pay Yourself First)',
+          role: 'core',
+          detail: 'โอน 20% ไปอีกบัญชีทันที เพื่อการันตีเงินเก็บและเงินสำรองฉุกเฉินทุกเดือน'
+        },
+        {
+          id: 'n3',
+          label: '50% รายจ่ายจำเป็น + 30% ความสุข',
+          role: 'process',
+          detail: 'คุมค่าเช่า/ค่ากินอยู่ไม่เกิน 50% และใช้ 30% เป็นรางวัลตัวเองได้ไม่รู้สึกผิด'
+        },
+        {
+          id: 'n4',
+          label: 'มีเงินเก็บโตต่อเนื่อง',
+          role: 'outcome',
+          detail: 'ชีวิตคล่องตัว มีเงินสำรองอุ่นใจ โดยไม่ต้องอดความสุขในปัจจุบัน'
+        }
+      ],
+      edges: [
+        { from: 'n1', to: 'n2', label: 'หักเก็บก่อนทันที' },
+        { from: 'n2', to: 'n3', label: 'แบ่งเงินที่เหลือ' },
+        { from: 'n3', to: 'n4', label: 'สมดุลระยะยาว' }
+      ]
+    },
     eli12Analogy:
       'คิดซะว่าเงินเดือนคือ "ถาดข้าว 3 ช่อง": ช่องใหญ่สุด 50% ไว้เติมพลังชีวิต (ค่าห้อง-ข้าว), ช่องกลาง 30% เป็นขนมที่ชอบกินได้ไม่รู้สึกผิด และช่อง 20% คือเมล็ดพันธุ์ที่รีบเก็บใส่กระปุกตั้งแต่วันแรกก่อนใครจะมากินหมด!',
     audioScript: {
@@ -538,6 +610,42 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
         }
       ]
     },
+    visualDiagram: {
+      diagramType: 'hub',
+      title: 'แผนภาพแก่นของการฟังให้คนเปิดใจ (Active Listening Hub)',
+      centerLabel: 'ฟังอย่างตั้งใจ',
+      nodes: [
+        {
+          id: 'n1',
+          label: 'วางใจ ไม่ด่วนตัดสิน',
+          role: 'trigger',
+          detail: 'หยุดคิดคำตอบหรือคำสั่งสอนไว้ชั่วคราว ให้เวลาอีกฝ่ายเล่าจนจบ'
+        },
+        {
+          id: 'n2',
+          label: 'ทวนความรู้สึกสั้นๆ',
+          role: 'core',
+          detail: 'เช่น "ฟังดูเรื่องนี้ทำให้เหนื่อยมากเลยนะ" เพื่อยืนยันว่าเราเข้าใจอารมณ์เขา'
+        },
+        {
+          id: 'n3',
+          label: 'ถามคำถามปลายเปิด',
+          role: 'process',
+          detail: 'ถาม "ตรงไหนที่ติดใจที่สุด?" แทนคำถามที่ตอบได้แค่ใช่หรือไม่ใช่'
+        },
+        {
+          id: 'n4',
+          label: 'รู้สึกปลอดภัย & เปิดใจ',
+          role: 'outcome',
+          detail: 'คู่สนทนาไว้ใจ กล้าเล่าลึกขึ้น และมักคิดทางออกได้เอง'
+        }
+      ],
+      edges: [
+        { from: 'n1', to: 'n2', label: 'รับฟัง' },
+        { from: 'n2', to: 'n3', label: 'สะท้อนใจ' },
+        { from: 'n3', to: 'n4', label: 'ต่อยอด' }
+      ]
+    },
     eli12Analogy:
       'การฟังอย่างตั้งใจก็เหมือนการ "ถือกระจกใสให้เพื่อนส่องใจตัวเอง": แทนที่จะรีบแย่งพูดหรือสั่งสอน เราแค่ตั้งใจฟังและสะท้อนสิ่งที่ได้ยินกลับไปเบาๆ เพื่อให้เขารู้สึกปลอดภัยและคิดออกเองว่าต้องการอะไร',
     audioScript: {
@@ -753,6 +861,41 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
           question: 'จังหวะพลังงานขึ้นลงของสมองใน 1 วันทำงานยังไง?',
           searchQuery: 'Ultradian rhythm productivity focus'
         }
+      ]
+    },
+    visualDiagram: {
+      diagramType: 'flow',
+      title: 'แผนภาพวงจรโฟกัส 25+5 และ Active Recall',
+      nodes: [
+        {
+          id: 'n1',
+          label: 'เลือก 1 งาน + จับเวลา 25 นาที',
+          role: 'trigger',
+          detail: 'ปิดแจ้งเตือนมือถือ วางกระดาษโน้ตไว้ข้างตัวสำหรับจดเรื่องที่แวบเข้ามา'
+        },
+        {
+          id: 'n2',
+          label: 'โฟกัสเต็มที่ 1 รอบ',
+          role: 'core',
+          detail: 'ทำงานเดียวจนครบ 25 นาที สมองไม่ต้องเสียพลังสลับบริบทไปมา'
+        },
+        {
+          id: 'n3',
+          label: 'พักสายตา 5 นาที (ห้ามไถฟีด)',
+          role: 'process',
+          detail: 'ลุกเดิน ดื่มน้ำ มองไกล เพื่อให้สมองรีเซ็ตพลังงานก่อนรอบถัดไป'
+        },
+        {
+          id: 'n4',
+          label: 'Active Recall ทวนจากความจำ',
+          role: 'outcome',
+          detail: 'ปิดหนังสือแล้วลองสรุป 1 บรรทัดด้วยตัวเอง ช่วยล็อกความจำระยะยาว'
+        }
+      ],
+      edges: [
+        { from: 'n1', to: 'n2', label: 'เริ่มรอบ' },
+        { from: 'n2', to: 'n3', label: 'พักเบรก' },
+        { from: 'n3', to: 'n4', label: 'ดึงความจำ' }
       ]
     },
     eli12Analogy:
@@ -1092,6 +1235,43 @@ function buildCustomTopicFallback(
     }
   ];
 
+  const visualDiagram: VisualDiagram = {
+    diagramType: 'flow',
+    title: `แผนภาพแก่นเรื่อง "${shortTitle}"`,
+    centerLabel: shortTitle.slice(0, 28),
+    nodes: [
+      {
+        id: 'n1',
+        label: 'ปัญหา / จุดเริ่มต้น',
+        role: 'trigger',
+        detail: `มองให้ออกว่า "${shortTitle}" เข้ามาช่วยแก้ปัญหาหรือปลดล็อกอะไรในชีวิตจริง`
+      },
+      {
+        id: 'n2',
+        label: 'แก่นสำคัญ 20% แรก',
+        role: 'core',
+        detail: 'จับหลักการสำคัญที่สุดที่สร้างผลลัพธ์ส่วนใหญ่ก่อนลงรายละเอียดลึก'
+      },
+      {
+        id: 'n3',
+        label: 'ทดลองขั้นเล็ก 3 นาที',
+        role: 'process',
+        detail: 'หยิบตัวอย่างจริง 1 เคสแล้วลองลงมือทำทันทีเพื่อเห็นผลลัพธ์ด้วยตาตัวเอง'
+      },
+      {
+        id: 'n4',
+        label: 'ต่อยอดได้ด้วยตัวเอง',
+        role: 'outcome',
+        detail: 'เข้าใจภาพรวมพร้อมคำถามใหม่ที่อยากไปค้นคว้าต่อในชีวิตจริง'
+      }
+    ],
+    edges: [
+      { from: 'n1', to: 'n2', label: 'ตั้งโจทย์' },
+      { from: 'n2', to: 'n3', label: 'ลงมือลอง' },
+      { from: 'n3', to: 'n4', label: 'เห็นภาพรวม' }
+    ]
+  };
+
   const base: MissionTags = {
     '[[TOPIC_TITLE]]': shortTitle,
     '[[TOPIC_SUBTITLE]]': topicSubtitle,
@@ -1100,6 +1280,7 @@ function buildCustomTopicFallback(
     '[[HOOK_QUESTION]]': curiosity.hookQuestion,
     '[[EXPERIENCE_BEATS]]': curiosity.experienceBeats,
     '[[NEXT_CURIOSITY]]': curiosity.nextCuriosity,
+    '[[VISUAL_DIAGRAM]]': visualDiagram,
     '[[ELI12_ANALOGY]]': eli12Analogy,
     '[[AUDIO_SCRIPT]]': audioScript,
     '[[QUIZ_PROMPT]]': `สรุปความเข้าใจหลักของ "${shortTitle}" ที่คุณเพิ่งค้นพบ หรือคำถามที่อยากรู้ต่อ 1 ประโยค`,
@@ -1185,6 +1366,7 @@ export function getFallbackTags(params: {
     '[[HOOK_QUESTION]]': curated.hookQuestion,
     '[[EXPERIENCE_BEATS]]': curated.experienceBeats,
     '[[NEXT_CURIOSITY]]': curated.nextCuriosity,
+    '[[VISUAL_DIAGRAM]]': curated.visualDiagram,
     '[[ELI12_ANALOGY]]': curated.eli12Analogy,
     '[[AUDIO_SCRIPT]]': curated.audioScript,
     '[[QUIZ_PROMPT]]': curated[params.templateType].quizPrompt,

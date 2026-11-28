@@ -27,6 +27,7 @@ import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
 import { StarCharacter } from '@/components/StarCharacter';
+import { VisualDiagramCard } from '@/components/VisualDiagramCard';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
 import {
   generateMission,
@@ -303,6 +304,9 @@ export default function VisualPlayPage() {
           defaultCollapsed={true}
           label="ฟังเสียงเพื่อนคู่เรียนอธิบายภาพ"
         />
+
+        {/* FEATURE 0: Interactive Concept Diagram & Mind Map */}
+        <VisualDiagramCard mission={mission} animationSteps={animationSteps} />
 
         {/* FEATURE 1: Animated Step-by-Step Visual Explainer */}
         <div className="bg-white rounded-2xl p-4 border border-line shadow-xs space-y-3">

@@ -1600,6 +1600,9 @@ test('Curiosity Starter: EpisodeFormat routing, 4-beat Experience Director, and 
   assert.ok(sleepMission.nextCuriosity);
   assert.ok(sleepMission.nextCuriosity.teasingQuestion.length > 10);
   assert.equal(sleepMission.nextCuriosity.paths.length, 3);
+  assert.ok(sleepMission.tags['[[VISUAL_DIAGRAM]]']);
+  assert.ok((sleepMission.tags['[[VISUAL_DIAGRAM]]']?.nodes.length ?? 0) >= 3);
+  assert.ok((sleepMission.tags['[[VISUAL_DIAGRAM]]']?.edges.length ?? 0) >= 2);
   assert.ok(sleepMission.crewTrace?.some((t) => t.includes('Experience Director')));
   assert.ok(sleepMission.crewTrace?.some((t) => t.includes('Next Curiosity')));
 

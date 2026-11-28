@@ -3,6 +3,8 @@ import {
   type AnimationStep,
   type AudioScript,
   type AudioSegment,
+  type DiagramEdge,
+  type DiagramNode,
   type EpisodeFormat,
   type ExperienceBeat,
   type ExperienceBeatPhase,
@@ -15,6 +17,7 @@ import {
   type ReadSheet,
   type TemplateType,
   type VerifiedSource,
+  type VisualDiagram,
   type VisualPreset
 } from '@sparkstep/shared';
 import type { StorageAdapter } from '../db.js';
@@ -224,6 +227,65 @@ function validateNextCuriosity(val: unknown): NextCuriosityBlock | undefined {
   };
 }
 
+function validateVisualDiagram(val: unknown): VisualDiagram | undefined {
+  if (!val || typeof val !== 'object') return undefined;
+  const obj = val as Record<string, unknown>;
+  if (!isNonEmptyString(obj.title) || !Array.isArray(obj.nodes) || obj.nodes.length < 3) {
+    return undefined;
+  }
+  const validRoles: DiagramNode['role'][] = ['trigger', 'process', 'core', 'outcome'];
+  const nodes: DiagramNode[] = [];
+  for (let i = 0; i < Math.min(5, obj.nodes.length); i += 1) {
+    const n = obj.nodes[i] as Record<string, unknown> | null;
+    if (!n || typeof n !== 'object') continue;
+    if (!isNonEmptyString(n.label) || !isNonEmptyString(n.detail)) continue;
+    const role = validRoles.includes(n.role as DiagramNode['role'])
+      ? (n.role as DiagramNode['role'])
+      : validRoles[Math.min(i, validRoles.length - 1)] ?? 'process';
+    nodes.push({
+      id: isNonEmptyString(n.id) ? n.id.trim() : `n${i + 1}`,
+      label: n.label.trim(),
+      role,
+      detail: n.detail.trim()
+    });
+  }
+  if (nodes.length < 3) return undefined;
+
+  const nodeIds = new Set(nodes.map((n) => n.id));
+  const edges: DiagramEdge[] = [];
+  if (Array.isArray(obj.edges)) {
+    for (const rawEdge of obj.edges.slice(0, 6)) {
+      if (!rawEdge || typeof rawEdge !== 'object') continue;
+      const e = rawEdge as Record<string, unknown>;
+      if (!isNonEmptyString(e.from) || !isNonEmptyString(e.to)) continue;
+      if (!nodeIds.has(e.from.trim()) || !nodeIds.has(e.to.trim())) continue;
+      edges.push({
+        from: e.from.trim(),
+        to: e.to.trim(),
+        ...(isNonEmptyString(e.label) ? { label: e.label.trim() } : {})
+      });
+    }
+  }
+  if (edges.length === 0) {
+    for (let i = 0; i < nodes.length - 1; i += 1) {
+      edges.push({ from: nodes[i].id, to: nodes[i + 1].id });
+    }
+  }
+
+  const diagramType: VisualDiagram['diagramType'] =
+    obj.diagramType === 'hub' || obj.diagramType === 'cause-effect' || obj.diagramType === 'flow'
+      ? obj.diagramType
+      : 'flow';
+
+  return {
+    diagramType,
+    title: obj.title.trim(),
+    ...(isNonEmptyString(obj.centerLabel) ? { centerLabel: obj.centerLabel.trim() } : {}),
+    nodes,
+    edges
+  };
+}
+
 function validateSynthesizedTags(
   raw: unknown,
   templateType: TemplateType
@@ -304,6 +366,10 @@ function validateSynthesizedTags(
     if (steps) {
       result['[[ANIMATION_STEPS]]'] = steps;
     }
+    const diagram = validateVisualDiagram(obj['[[VISUAL_DIAGRAM]]']);
+    if (diagram) {
+      result['[[VISUAL_DIAGRAM]]'] = diagram;
+    }
   } else if (templateType === 'read' || templateType === 'audio') {
     if (!isValidReadSheet(obj['[[CHEAT_SHEET]]'])) {
       return null;
@@ -330,6 +396,22 @@ function buildSynthesizerPrompt(
   ],`
       : route.templateType === 'visual'
         ? `"[[VISUAL_PRESET]]": {"presetId":"custom","mode":"slider","leftLabel":"...","rightLabel":"...","paramName":"...","paramUnit":"...","min":1,"max":10,"defaultValue":5,"takeaways":["...","...","..."]},
+  "[[VISUAL_DIAGRAM]]": {
+    "diagramType": "flow",
+    "title": "concise Thai diagram title",
+    "centerLabel": "short central concept (optional for hub)",
+    "nodes": [
+      {"id":"n1","label":"short 2-5 word Thai label","role":"trigger","detail":"1-sentence clear explanation"},
+      {"id":"n2","label":"short 2-5 word Thai label","role":"core","detail":"1-sentence clear explanation"},
+      {"id":"n3","label":"short 2-5 word Thai label","role":"process","detail":"1-sentence clear explanation"},
+      {"id":"n4","label":"short 2-5 word Thai label","role":"outcome","detail":"1-sentence clear explanation"}
+    ],
+    "edges": [
+      {"from":"n1","to":"n2","label":"short verb"},
+      {"from":"n2","to":"n3","label":"short verb"},
+      {"from":"n3","to":"n4","label":"short verb"}
+    ]
+  },
   "[[ANIMATION_STEPS]]": [
     {"step":1,"title":"...","caption":"...","leftNode":"...","actionLabel":"...","rightNode":"...","highlightRatio":25,"badge":"Step 1"},
     {"step":2,"title":"...","caption":"...","leftNode":"...","actionLabel":"...","rightNode":"...","highlightRatio":55,"badge":"Step 2"},
@@ -689,6 +771,9 @@ function backfillRichOptionalTags(
   }
   if (templateType === 'visual' && !merged['[[ANIMATION_STEPS]]'] && fallback['[[ANIMATION_STEPS]]']) {
     merged['[[ANIMATION_STEPS]]'] = fallback['[[ANIMATION_STEPS]]'];
+  }
+  if (!merged['[[VISUAL_DIAGRAM]]'] && fallback['[[VISUAL_DIAGRAM]]']) {
+    merged['[[VISUAL_DIAGRAM]]'] = fallback['[[VISUAL_DIAGRAM]]'];
   }
   return merged;
 }

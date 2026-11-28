@@ -65,6 +65,27 @@ export interface AnimationStep {
   badge: string;
 }
 
+export interface DiagramNode {
+  id: string;
+  label: string;
+  role: 'trigger' | 'process' | 'core' | 'outcome';
+  detail: string;
+}
+
+export interface DiagramEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface VisualDiagram {
+  diagramType: 'flow' | 'hub' | 'cause-effect';
+  title: string;
+  centerLabel?: string;
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+}
+
 export interface GameChallenge {
   id: string;
   scenario: string;
@@ -126,6 +147,7 @@ export interface MissionTags {
   '[[GAME_CHALLENGES]]'?: GameChallenge[];
   '[[VISUAL_PRESET]]'?: VisualPreset;
   '[[ANIMATION_STEPS]]'?: AnimationStep[];
+  '[[VISUAL_DIAGRAM]]'?: VisualDiagram;
   '[[CHEAT_SHEET]]'?: ReadSheet;
   '[[AUDIO_SCRIPT]]'?: AudioScript;
   '[[QUIZ_PROMPT]]': string;

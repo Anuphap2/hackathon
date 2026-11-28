@@ -12,6 +12,8 @@ export type {
   AnimationStep,
   AudioScript,
   AudioSegment,
+  DiagramEdge,
+  DiagramNode,
   EpisodeFormat,
   ExperienceBeat,
   ExperienceBeatPhase,
@@ -34,6 +36,7 @@ export type {
   UserProfile,
   VarkMode,
   VerifiedSource,
+  VisualDiagram,
   VisualPreset,
 } from '@sparkstep/shared';
 
