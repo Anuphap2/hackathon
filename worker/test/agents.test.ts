@@ -545,16 +545,19 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     postback: { data: 'action=quiz&q=3&ans=R' }
   });
   assert.equal(quizDone.updatedVarkMode, 'R');
-  assert.equal(quizDone.replies.length, 2);
+  assert.equal(quizDone.replies.length, 3);
   assert.equal(quizDone.replies[1]?.type, 'flex');
-  const carouselContents = quizDone.replies[1]?.flexMessage?.contents as {
+  assert.ok(quizDone.replies[1]?.text?.includes('3 ขั้นตอน'));
+  const carouselReply = quizDone.replies[2];
+  assert.equal(carouselReply?.type, 'flex');
+  const carouselContents = carouselReply?.flexMessage?.contents as {
     type?: string;
     contents?: unknown[];
   };
   assert.equal(carouselContents?.type, 'carousel');
   assert.equal(carouselContents?.contents?.length, 4);
   assert.ok(
-    quizDone.replies[1]?.quickReplies?.some((q) => q.actionData.startsWith('action=pick_topic'))
+    carouselReply?.quickReplies?.some((q) => q.actionData.startsWith('action=pick_topic'))
   );
 
   // Verify user_hash normalized identically to LIFF (u_line_<16 hex>)

@@ -493,6 +493,28 @@ export function buildVarkQuizCarouselFlexMessage(
   );
 }
 
+export function buildHowToLearnGuideFlexMessage(
+  env?: WorkerEnv,
+  requestUrl?: string
+): Record<string, unknown> {
+  const imageUrl = getPublicAssetUrl('/images/how-to-learn-guide.png?v=1', env, requestUrl);
+  return {
+    type: 'flex',
+    altText: 'เริ่มเรียนต่อยังไง? ทำตาม 3 ขั้นตอนนี้ได้เลย! · 1st-ep',
+    contents: {
+      type: 'bubble',
+      size: 'giga',
+      hero: {
+        type: 'image',
+        url: imageUrl,
+        size: 'full',
+        aspectRatio: '16:9',
+        aspectMode: 'cover'
+      }
+    }
+  };
+}
+
 export function buildTopicCarouselFlexMessage(varkMode: VarkMode): Record<string, unknown> {
   const bubbles = PRESET_TOPICS.map((topic) => {
     const formatMeta = topic.episodeFormat ? EPISODE_FORMAT_META[topic.episodeFormat] : null;
