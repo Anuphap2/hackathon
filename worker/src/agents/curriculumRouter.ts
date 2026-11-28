@@ -96,7 +96,7 @@ function slugifyTopic(text: string): string {
     .replace(/[^a-z0-9\u0E00-\u0E7F]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
-  return ascii || 'custom-skill';
+  return ascii || 'topic-skill';
 }
 
 function matchesKeyword(customTopic: string, lower: string, keyword: string): boolean {
@@ -149,7 +149,7 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
   }
 
   const preset = findMatchingPreset(input.topicId, input.customTopic);
-  const topicId = preset ? preset.id : `custom-${slugifyTopic(rawTopic)}`;
+  const topicId = preset ? preset.id : slugifyTopic(rawTopic);
   const topicTitle = preset ? preset.title : rawTopic;
   const topicSubtitle = preset
     ? preset.subtitle

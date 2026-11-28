@@ -184,7 +184,7 @@ export async function buildLearningRoadmap(
   const preset = options.topicId
     ? PRESET_TOPICS.find((p) => p.id === options.topicId)
     : undefined;
-  const topicId = preset?.id || options.topicId?.trim() || 'custom-topic';
+  const topicId = preset?.id || options.topicId?.trim() || 'topic';
   const topicTitle = (options.topicTitle?.trim() || preset?.title || 'AI Prompting 101').slice(
     0,
     120
@@ -227,7 +227,7 @@ export async function buildLearningRoadmap(
       (p) =>
         p.topicTitle.toLowerCase().includes(normalizedTopic) ||
         normalizedTopic.includes(p.topicTitle.toLowerCase()) ||
-        (topicId !== 'custom-topic' && p.missionId.includes(topicId))
+        (topicId !== 'topic' && p.missionId.includes(topicId))
     ).length;
   }
 

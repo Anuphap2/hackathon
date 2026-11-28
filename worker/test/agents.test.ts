@@ -55,7 +55,7 @@ test('Agent 1: routes VARK modes and preferredTemplate to the 3 fixed play route
     varkMode: 'V'
   });
   assert.notEqual(noFalsePositive.topicId, 'ai-prompting');
-  assert.ok(noFalsePositive.topicId.startsWith('custom-'));
+  assert.equal(noFalsePositive.matchedPreset, undefined);
 });
 
 test('Agent 2: fills [[TAG]] payloads from Fallback Cache when Gemini key is absent and renders templates', async () => {
