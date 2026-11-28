@@ -427,7 +427,7 @@ export async function handleLineWebhook(params: {
     }
     eventBundles.push(
       makeBotFlexMessage(
-        'เริ่มเรียนต่อยังไง? ทำตาม 3 ขั้นตอนนี้ได้เลย! · 1st-ep',
+        'เริ่มเรียนต่อยังไง? ทำตาม 3 ขั้นตอนนี้ได้เลย',
         buildHowToLearnGuideFlexMessage(params.env, params.requestUrl)
       )
     );

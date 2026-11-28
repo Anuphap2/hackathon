@@ -1,5 +1,4 @@
 import {
-  EPISODE_FORMAT_META,
   PRESET_TOPICS,
   type MissionTagPayload,
   type ProofArtifact,
@@ -500,7 +499,7 @@ export function buildHowToLearnGuideFlexMessage(
   const imageUrl = getPublicAssetUrl('/images/how-to-learn-guide.png?v=1', env, requestUrl);
   return {
     type: 'flex',
-    altText: 'เริ่มเรียนต่อยังไง? ทำตาม 3 ขั้นตอนนี้ได้เลย! · 1st-ep',
+    altText: 'เริ่มเรียนต่อยังไง? ทำตาม 3 ขั้นตอนนี้ได้เลย: 1) เลือกบทเรียน 2) พิมพ์หัวข้อที่อยากเรียน 3) เริ่มเรียนได้เลย',
     contents: {
       type: 'bubble',
       size: 'giga',
@@ -516,30 +515,27 @@ export function buildHowToLearnGuideFlexMessage(
 }
 
 export function buildTopicCarouselFlexMessage(varkMode: VarkMode): Record<string, unknown> {
-  const bubbles = PRESET_TOPICS.map((topic) => {
-    const formatMeta = topic.episodeFormat ? EPISODE_FORMAT_META[topic.episodeFormat] : null;
-    return buildStandardFlexBubble({
-      eyebrow: formatMeta
-        ? `${formatMeta.label} · ~${topic.estimatedMin} นาที`
-        : `${topic.category} · ~${topic.estimatedMin} นาที`,
+  const bubbles = PRESET_TOPICS.map((topic) =>
+    buildStandardFlexBubble({
+      eyebrow: `${topic.category} · ~${topic.estimatedMin} นาที`,
       title: topic.title,
-      subtitle: topic.hookQuestion || topic.subtitle,
+      subtitle: topic.subtitle,
       callout: {
-        lines: [`3 นาทีจุดประกาย (${VARK_LABELS[varkMode]})`]
+        lines: [`จัดบทเรียนสำหรับ${VARK_LABELS[varkMode]}`]
       },
       actions: [
         postbackButton(
-          'เริ่ม Episode นี้',
+          'เริ่มบทเรียนนี้',
           `action=pick_topic&topicId=${topic.id}`,
           'primary',
           FLEX_CARD_THEME.primary
         )
       ]
-    });
-  });
+    })
+  );
 
   return buildStandardFlexCarousel(
-    `เลือก Episode 3 นาที (${VARK_LABELS[varkMode]}) หรือพิมพ์เรื่องที่อยากรู้`,
+    `เลือกบทเรียน 3 นาที (${VARK_LABELS[varkMode]}) หรือพิมพ์หัวข้อที่อยากเรียน`,
     bubbles
   );
 }
