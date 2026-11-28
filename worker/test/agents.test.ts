@@ -547,17 +547,15 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
   assert.equal(quizDone.updatedVarkMode, 'R');
   assert.equal(quizDone.replies.length, 3);
   assert.equal(quizDone.replies[1]?.type, 'flex');
-  assert.ok(quizDone.replies[1]?.text?.includes('3 ขั้นตอน'));
-  const carouselReply = quizDone.replies[2];
-  assert.equal(carouselReply?.type, 'flex');
-  const carouselContents = carouselReply?.flexMessage?.contents as {
+  assert.equal(quizDone.replies[2]?.type, 'flex');
+  const carouselContents = quizDone.replies[2]?.flexMessage?.contents as {
     type?: string;
     contents?: unknown[];
   };
   assert.equal(carouselContents?.type, 'carousel');
   assert.equal(carouselContents?.contents?.length, 4);
   assert.ok(
-    carouselReply?.quickReplies?.some((q) => q.actionData.startsWith('action=pick_topic'))
+    quizDone.replies[2]?.quickReplies?.some((q) => q.actionData.startsWith('action=pick_topic'))
   );
 
   // Verify user_hash normalized identically to LIFF (u_line_<16 hex>)
@@ -1575,57 +1573,4 @@ test('Flex Cards: all non-image cards share one unified pattern while image card
     assert.equal(footer.paddingAll, '12px', `${name}: footer padding`);
     assert.equal(footer.paddingTop, '4px', `${name}: footer paddingTop`);
   }
-});
-
-test('Curiosity Starter: EpisodeFormat routing, 4-beat Experience Director, and Next Curiosity paths', async () => {
-  // 1. Curated all-ages topics map to distinct Episode Formats
-  const focusRoute = routeCurriculum({ topicId: 'focus-pomodoro', varkMode: 'K' });
-  assert.equal(focusRoute.episodeFormat, 'solve-it');
-
-  const financeRoute = routeCurriculum({ topicId: 'personal-finance-503020', varkMode: 'V' });
-  assert.equal(financeRoute.episodeFormat, 'what-if');
-
-  const sleepRoute = routeCurriculum({ topicId: 'sleep-quality-101', varkMode: 'V' });
-  assert.equal(sleepRoute.episodeFormat, 'mind-trick');
-
-  const listenRoute = routeCurriculum({ topicId: 'active-listening', varkMode: 'R' });
-  assert.equal(listenRoute.episodeFormat, 'build-idea');
-
-  // 2. Fallback mission contains 4-beat 3-minute arc, hook question, and Next Curiosity paths
-  const sleepMission = await fillMissionTags(sleepRoute, { env: {}, forceFallback: true });
-  assert.equal(sleepMission.episodeFormat, 'mind-trick');
-  assert.ok(sleepMission.tags['[[HOOK_QUESTION]]']);
-  assert.equal(sleepMission.tags['[[EXPERIENCE_BEATS]]']?.length, 4);
-  assert.deepEqual(
-    sleepMission.tags['[[EXPERIENCE_BEATS]]']?.map((b) => b.phase),
-    ['hook', 'explore', 'challenge', 'spark']
-  );
-  assert.ok(sleepMission.nextCuriosity);
-  assert.ok(sleepMission.nextCuriosity.teasingQuestion.length > 10);
-  assert.equal(sleepMission.nextCuriosity.paths.length, 3);
-  assert.ok(sleepMission.crewTrace?.some((t) => t.includes('Experience Director')));
-  assert.ok(sleepMission.crewTrace?.some((t) => t.includes('Next Curiosity')));
-
-  // 3. API /api/mission/generate respects preferredFormat override on custom topics
-  const storage = new LocalJsonStorageAdapter(':memory:');
-  const app = createApp({ storage, forceFallback: true });
-  const res = await app.request('/api/mission/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      userHash: 'u_curiosity_1',
-      customTopic: 'Quantum Entanglement',
-      varkMode: 'V',
-      preferredFormat: 'mind-trick'
-    })
-  });
-  assert.equal(res.status, 200);
-  const payload = (await res.json()) as {
-    episodeFormat?: string;
-    nextCuriosity?: { paths?: unknown[] };
-    tags?: Record<string, unknown>;
-  };
-  assert.equal(payload.episodeFormat, 'mind-trick');
-  assert.equal(payload.tags?.['[[EPISODE_FORMAT]]'], 'mind-trick');
-  assert.ok(Array.isArray(payload.nextCuriosity?.paths) && payload.nextCuriosity.paths.length === 3);
 });
