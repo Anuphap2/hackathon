@@ -14,6 +14,7 @@ import {
   Play,
   RefreshCw,
 } from 'lucide-react';
+import { BottomNavBar } from '@/components/BottomNavBar';
 import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
 import { StarCharacter } from '@/components/StarCharacter';
 import {
@@ -274,7 +275,7 @@ function RoadmapPageContent() {
         </svg>
       </div>
 
-      <div className="relative z-10 max-w-[430px] mx-auto min-h-dvh flex flex-col px-4 pt-3 pb-6 gap-3.5">
+      <div className="relative z-10 max-w-[430px] mx-auto min-h-dvh flex flex-col px-4 pt-3 pb-28 gap-3.5">
         {/* A. Compact Game-Style Header */}
         <header className="flex items-center justify-between gap-2 pt-1">
           <button
@@ -843,6 +844,8 @@ function RoadmapPageContent() {
           </div>
         )}
       </div>
+
+      <BottomNavBar />
     </main>
   );
 }
