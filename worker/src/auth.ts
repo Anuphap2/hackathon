@@ -9,9 +9,86 @@ interface CachedIdToken {
 }
 
 const VERIFIED_ID_TOKEN_CACHE = new Map<string, CachedIdToken>();
+const VERIFIED_ACCESS_TOKEN_CACHE = new Map<string, CachedIdToken>();
 
 export function clearIdTokenCache(): void {
   VERIFIED_ID_TOKEN_CACHE.clear();
+  VERIFIED_ACCESS_TOKEN_CACHE.clear();
+}
+
+function getCandidateClientIds(env: WorkerEnv | undefined): string[] {
+  const liffId = getEnvValue(env, 'LIFF_ID') || getEnvValue(env, 'NEXT_PUBLIC_LIFF_ID');
+  const liffChannelId = liffId?.includes('-') ? liffId.split('-')[0]?.trim() : undefined;
+  const messagingChannelId = getEnvValue(env, 'LINE_CHANNEL_ID');
+  return Array.from(
+    new Set([liffChannelId, messagingChannelId].filter((v): v is string => Boolean(v)))
+  );
+}
+
+export async function verifyLiffAccessToken(
+  accessToken: string,
+  env: WorkerEnv | undefined,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ ok: true; userHash: string } | { ok: false; error: string }> {
+  const token = accessToken.trim();
+  if (!token) {
+    return { ok: false, error: 'Missing LIFF access token' };
+  }
+
+  const cached = VERIFIED_ACCESS_TOKEN_CACHE.get(token);
+  if (cached && Date.now() < cached.expiresAt) {
+    return { ok: true, userHash: cached.userHash };
+  }
+
+  const candidateClientIds = getCandidateClientIds(env);
+  if (candidateClientIds.length === 0) {
+    return { ok: false, error: 'LINE_CHANNEL_ID or LIFF_ID is not configured for token verification' };
+  }
+
+  try {
+    const verifyRes = await fetchImpl(
+      `https://api.line.me/oauth2/v2.1/verify?access_token=${encodeURIComponent(token)}`,
+      { method: 'GET' }
+    );
+    if (!verifyRes.ok) {
+      return { ok: false, error: `LINE access token verification failed (${verifyRes.status})` };
+    }
+
+    const verifyData = (await verifyRes.json()) as { client_id?: string; expires_in?: number };
+    if (
+      !verifyData.client_id ||
+      !candidateClientIds.includes(verifyData.client_id) ||
+      (typeof verifyData.expires_in === 'number' && verifyData.expires_in <= 0)
+    ) {
+      return { ok: false, error: 'LINE access token client_id mismatch or expired' };
+    }
+
+    const profileRes = await fetchImpl('https://api.line.me/v2/profile', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!profileRes.ok) {
+      return { ok: false, error: `LINE profile lookup failed (${profileRes.status})` };
+    }
+
+    const profileData = (await profileRes.json()) as { userId?: string };
+    if (!profileData.userId) {
+      return { ok: false, error: 'Missing userId in LINE profile response' };
+    }
+
+    const userHash = await normalizeWebhookUserHash(profileData.userId);
+    const ttlMs =
+      typeof verifyData.expires_in === 'number'
+        ? Math.min(verifyData.expires_in * 1000, 10 * 60 * 1000)
+        : 5 * 60 * 1000;
+    VERIFIED_ACCESS_TOKEN_CACHE.set(token, { userHash, expiresAt: Date.now() + ttlMs });
+    return { ok: true, userHash };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Access token verification error'
+    };
+  }
 }
 
 export async function verifyLiffIdToken(
@@ -29,12 +106,7 @@ export async function verifyLiffIdToken(
     return { ok: true, userHash: cached.userHash };
   }
 
-  const liffId = getEnvValue(env, 'LIFF_ID') || getEnvValue(env, 'NEXT_PUBLIC_LIFF_ID');
-  const liffChannelId = liffId?.includes('-') ? liffId.split('-')[0]?.trim() : undefined;
-  const messagingChannelId = getEnvValue(env, 'LINE_CHANNEL_ID');
-  const candidateClientIds = Array.from(
-    new Set([liffChannelId, messagingChannelId].filter((v): v is string => Boolean(v)))
-  );
+  const candidateClientIds = getCandidateClientIds(env);
 
   if (candidateClientIds.length === 0) {
     return { ok: false, error: 'LINE_CHANNEL_ID or LIFF_ID is not configured for token verification' };
@@ -108,13 +180,29 @@ export async function resolveAuthenticatedUserHash(
   fetchImpl: typeof fetch = fetch
 ): Promise<AuthResolution> {
   const authHeader = c.req.header('authorization') || c.req.header('Authorization');
+  const accessHeader = c.req.header('x-line-access-token');
+
   if (authHeader && authHeader.toLowerCase().startsWith('bearer ')) {
     const token = authHeader.slice(7).trim();
     const verified = await verifyLiffIdToken(token, env, fetchImpl);
-    if (!verified.ok) {
-      return { ok: false, status: 401, error: verified.error };
+    if (verified.ok) {
+      return { ok: true, userHash: verified.userHash, authenticated: true };
     }
-    return { ok: true, userHash: verified.userHash, authenticated: true };
+    if (accessHeader) {
+      const accessVerified = await verifyLiffAccessToken(accessHeader, env, fetchImpl);
+      if (accessVerified.ok) {
+        return { ok: true, userHash: accessVerified.userHash, authenticated: true };
+      }
+    }
+    return { ok: false, status: 401, error: verified.error };
+  }
+
+  if (accessHeader) {
+    const accessVerified = await verifyLiffAccessToken(accessHeader, env, fetchImpl);
+    if (!accessVerified.ok) {
+      return { ok: false, status: 401, error: accessVerified.error };
+    }
+    return { ok: true, userHash: accessVerified.userHash, authenticated: true };
   }
 
   const trimmed = requestedUserHash?.trim() || '';

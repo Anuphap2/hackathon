@@ -128,11 +128,15 @@ export class ApiError extends Error {
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  let authHeader: Record<string, string> = {};
+  let authHeaders: Record<string, string> = {};
   if (typeof window !== 'undefined') {
     const idToken = window.sessionStorage.getItem('sparkstep_liff_id_token');
+    const accessToken = window.sessionStorage.getItem('sparkstep_liff_access_token');
     if (idToken) {
-      authHeader = { Authorization: `Bearer ${idToken}` };
+      authHeaders.Authorization = `Bearer ${idToken}`;
+    }
+    if (accessToken) {
+      authHeaders['x-line-access-token'] = accessToken;
     }
   }
 
@@ -140,14 +144,19 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      ...authHeader,
+      ...authHeaders,
       ...(init?.headers || {}),
     },
     cache: 'no-store',
   });
 
-  if (res.status === 401 && typeof window !== 'undefined' && authHeader.Authorization) {
-    window.sessionStorage.removeItem('sparkstep_liff_id_token');
+  if (res.status === 401 && typeof window !== 'undefined') {
+    if (authHeaders.Authorization) {
+      window.sessionStorage.removeItem('sparkstep_liff_id_token');
+    }
+    if (authHeaders['x-line-access-token']) {
+      window.sessionStorage.removeItem('sparkstep_liff_access_token');
+    }
   }
 
   const text = await res.text();

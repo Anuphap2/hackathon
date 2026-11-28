@@ -71,7 +71,8 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
         'Authorization',
         'x-simulator',
         'x-line-signature',
-        'x-purge-secret'
+        'x-purge-secret',
+        'x-line-access-token'
       ]
     })
   );
