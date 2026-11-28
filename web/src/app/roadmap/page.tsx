@@ -130,19 +130,21 @@ function RoadmapPageContent() {
           </div>
         ) : (
           <>
-            <section className="rounded-2xl border border-line bg-white p-4 shadow-xs space-y-4">
+            <div className="px-1">
               <StarCharacter
                 mood={doneCount >= totalSteps ? 'celebrate' : 'idle'}
                 streakCount={streakCount}
-                size="sm"
+                size="md"
                 speech={
                   currentStepObj
                     ? `ขั้นที่ ${currentStepObj.step}/${totalSteps}: ${currentStepObj.title} — ${currentStepObj.goal}`
                     : `สุดยอด! คุณเรียนครบทุกขั้นของ "${roadmap.topicTitle}" แล้ว`
                 }
               />
+            </div>
 
-              <div className="space-y-2 pt-2 border-t border-line/70">
+            <section className="rounded-2xl border border-line bg-white p-4 shadow-xs">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
                     <Compass className="w-4 h-4 text-brand" aria-hidden="true" />

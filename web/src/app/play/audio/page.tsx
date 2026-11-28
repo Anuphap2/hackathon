@@ -241,7 +241,10 @@ export default function AudioPlayPage() {
               </p>
             </div>
           </div>
-          <StarCharacter mood="celebrate" size="sm" speech={cheerText} />
+        </div>
+
+        <div className="px-1">
+          <StarCharacter mood="idle" size="sm" speech={cheerText} />
         </div>
 
         <MissionSourcesCard mission={mission} />

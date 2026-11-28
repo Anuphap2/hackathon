@@ -268,7 +268,7 @@ export default function ProofPage() {
           /* Learning record card view */
           <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200">
             {/* Header Badge & Celebrating Character */}
-            <div className="bg-brand/10 border border-brand/30 rounded-2xl p-4 shadow-xs space-y-3">
+            <div className="bg-brand/10 border border-brand/30 rounded-2xl p-4 shadow-xs">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-brand text-white flex items-center justify-center font-bold shadow-xs">
@@ -287,9 +287,12 @@ export default function ProofPage() {
                   ID: {artifact.id.slice(-6)}
                 </span>
               </div>
+            </div>
+
+            <div className="px-1">
               <StarCharacter
                 mood="celebrate"
-                size="sm"
+                size="md"
                 speech={artifact.auditorFeedback || 'เยี่ยมมาก! ไปต่อขั้นถัดไปบน Roadmap กันเลย'}
               />
             </div>

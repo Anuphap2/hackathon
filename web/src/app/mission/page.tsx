@@ -188,18 +188,18 @@ export default function MissionPage() {
     >
       <div className="space-y-5">
         {/* Companion Character & Streak */}
-        <section className="rounded-2xl border border-line bg-white p-4 shadow-xs">
+        <div className="px-1">
           <StarCharacter
             mood={generating ? 'thinking' : 'idle'}
             streakCount={streakCount}
-            size="sm"
+            size="md"
             speech={
               streakCount > 0
                 ? `สุดยอด! คุณเรียนต่อเนื่องมา ${streakCount} วันแล้ว วันนี้มาต่อยอดอีก 3 นาทีกัน!`
                 : 'สวัสดี! เลือกหัวข้อที่สนใจด้านล่าง แล้วมาเริ่มก้าวแรกใน 3 นาทีกันเลย'
             }
           />
-        </section>
+        </div>
 
         {/* Active VARK Mode Switcher */}
         <section className="rounded-2xl border border-line bg-white p-4 space-y-3">

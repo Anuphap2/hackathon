@@ -52,7 +52,7 @@ export function StarCharacter({
         type="button"
         onClick={handleBoop}
         aria-label="แตะน้องดาวเพื่อนคู่เรียน"
-        className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06C755] cursor-pointer"
+        className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
       >
         <svg
           className={`star-svg ${sizeClass} ${animClass} ${booping ? 'boop-active' : ''}`}
@@ -211,10 +211,12 @@ export function StarCharacter({
                     {mood === 'celebrate' ? (
                       <path d="M 134 192 Q 152 168 170 192" fill="none" stroke="#18181B" strokeWidth="7.5" strokeLinecap="round" />
                     ) : (
-                      <g>
-                        <ellipse cx="158" cy="188" rx="17" ry="20" fill="#18181B" />
-                        <circle cx="152" cy="179" r="6" fill="#F9F9F9" />
-                        <circle cx="164" cy="195" r="2.8" fill="#F9F9F9" />
+                      <g className="star-look">
+                        <g className="star-pupils">
+                          <ellipse cx="158" cy="188" rx="17" ry="20" fill="#18181B" />
+                          <circle cx="152" cy="179" r="6" fill="#F9F9F9" />
+                          <circle cx="164" cy="195" r="2.8" fill="#F9F9F9" />
+                        </g>
                       </g>
                     )}
                   </g>
@@ -223,10 +225,12 @@ export function StarCharacter({
                     {mood === 'celebrate' ? (
                       <path d="M 230 192 Q 248 168 266 192" fill="none" stroke="#18181B" strokeWidth="7.5" strokeLinecap="round" />
                     ) : (
-                      <g>
-                        <ellipse cx="242" cy="188" rx="17" ry="20" fill="#18181B" />
-                        <circle cx="236" cy="179" r="6" fill="#F9F9F9" />
-                        <circle cx="248" cy="195" r="2.8" fill="#F9F9F9" />
+                      <g className="star-look">
+                        <g className="star-pupils">
+                          <ellipse cx="242" cy="188" rx="17" ry="20" fill="#18181B" />
+                          <circle cx="236" cy="179" r="6" fill="#F9F9F9" />
+                          <circle cx="248" cy="195" r="2.8" fill="#F9F9F9" />
+                        </g>
                       </g>
                     )}
                   </g>
@@ -261,14 +265,21 @@ export function StarCharacter({
       </button>
 
       {(speech || growthBadge) && (
-        <div className="min-w-0 flex-1 space-y-1">
+        <div
+          key={speech}
+          className="star-bubble relative min-w-0 flex-1 rounded-2xl border border-line bg-white px-3.5 py-2.5 shadow-sm space-y-1"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute -left-[7px] top-1/2 -translate-y-1/2 h-3 w-3 rotate-45 border-b border-l border-line bg-white"
+          />
           {growthBadge && (
-            <span className="inline-block rounded-full bg-[#3A00F8]/10 text-[#3A00F8] px-2.5 py-0.5 text-[10px] font-bold">
+            <span className="relative inline-block rounded-full bg-brand/10 text-brand px-2.5 py-0.5 text-[10px] font-bold">
               {growthBadge}
             </span>
           )}
           {speech && (
-            <p className="text-xs text-[#18181B] leading-relaxed font-medium">
+            <p className="relative text-xs text-ink leading-relaxed font-medium">
               {speech}
             </p>
           )}

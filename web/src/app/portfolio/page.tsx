@@ -101,18 +101,18 @@ export default function PortfolioPage() {
     >
       <div className="space-y-5">
         {/* Star Character & Growth */}
-        <section className="rounded-2xl border border-line bg-white p-4 shadow-xs">
+        <div className="px-1 space-y-2">
           <StarCharacter
             mood={stats.streakCount > 0 ? 'celebrate' : 'idle'}
             streakCount={stats.streakCount}
-            size="sm"
+            size="md"
             speech={
               stats.totalProofs > 0
                 ? `คุณสะสมบันทึกการเรียนไปแล้ว ${stats.totalProofs} ชิ้น! ไปต่อขั้นถัดไปบน Roadmap กันไหม?`
                 : 'มาเริ่มภารกิจแรก 3 นาทีเพื่อปลดล็อกเลเวลของน้องดาวกัน!'
             }
           />
-          <div className="mt-3 pt-3 border-t border-line/70 flex justify-end">
+          <div className="flex justify-end">
             <Link
               href="/roadmap"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-strong hover:underline"
@@ -121,7 +121,7 @@ export default function PortfolioPage() {
               <span>ไปภารกิจถัดไปบน Roadmap</span>
             </Link>
           </div>
-        </section>
+        </div>
 
         {/* Summary Stats */}
         <section className="grid grid-cols-3 gap-2.5">
