@@ -32,10 +32,10 @@ interface AppShellProps {
 }
 
 const VARK_BADGE_TEXT: Record<VarkMode, string> = {
-  V: 'V · ภาพ',
-  A: 'A · ฟัง',
-  R: 'R · อ่าน',
-  K: 'K · ลงมือ',
+  V: 'สายดูภาพ',
+  A: 'สายฟังเล่า',
+  R: 'สายอ่านสรุป',
+  K: 'สายลองทำจริง',
 };
 
 export function AppShell({
@@ -151,7 +151,7 @@ export function AppShell({
                 <p className="text-[11px] text-[#71717A] truncate">{subtitle}</p>
               ) : (
                 <p className="text-[11px] text-[#71717A] truncate">
-                  เพื่อนคู่เรียน 3 นาทีใน LINE OA
+                  เพื่อนคู่เรียน 3 นาทีใน LINE
                 </p>
               )}
             </div>
@@ -166,7 +166,7 @@ export function AppShell({
                     setDrawerOpen(true);
                     setHasUnreadSim(false);
                   }}
-                  title="โหมดการเรียนรู้ VARK ปัจจุบัน"
+                  title="สไตล์การเรียนปัจจุบัน"
                   className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 px-2.5 py-1 text-[11px] font-bold text-[#92400E] hover:bg-[#F59E0B]/25 transition-colors cursor-pointer"
                 >
                   <span>{VARK_BADGE_TEXT[activeVark]}</span>
@@ -178,11 +178,11 @@ export function AppShell({
                     setDrawerOpen(true);
                     setHasUnreadSim(false);
                   }}
-                  aria-label="เปิด LINE OA Simulator"
+                  aria-label="เปิดแชท LINE จำลอง"
                   className="relative inline-flex items-center gap-1.5 rounded-full bg-[#18181B] text-white px-2.5 py-1 text-[11px] font-semibold hover:bg-[#27272A] transition-colors cursor-pointer"
                 >
                   <MessageSquare className="w-3.5 h-3.5 text-[#06C755]" />
-                  <span>LINE OA</span>
+                  <span>แชท LINE</span>
                   {hasUnreadSim && (
                     <span className="w-2 h-2 rounded-full bg-[#06C755]" />
                   )}
@@ -190,7 +190,7 @@ export function AppShell({
               </>
             ) : (
               <span
-                title="โหมดการเรียนรู้ VARK ปัจจุบัน"
+                title="สไตล์การเรียนปัจจุบัน"
                 className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 px-2.5 py-1 text-[11px] font-bold text-[#92400E]"
               >
                 <span>{VARK_BADGE_TEXT[activeVark]}</span>
@@ -205,16 +205,26 @@ export function AppShell({
         <div className="mx-4 mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 space-y-1.5">
           <div className="flex items-center gap-1.5 font-bold text-rose-800">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>เชื่อมต่อ LINE LIFF จริงไม่สำเร็จ</span>
+            <span>เชื่อมต่อ LINE ไม่สำเร็จ</span>
           </div>
-          <p className="text-[11px] text-rose-700 break-words">{liffError}</p>
-          <p className="text-[11px] text-rose-800 leading-relaxed">
-            หากทดสอบบนเครื่อง ให้เปิด HTTPS tunnel เช่น{' '}
-            <code className="bg-white/80 px-1 py-0.5 rounded border border-rose-200">
-              cloudflared tunnel --url http://localhost:3000
-            </code>{' '}
-            แล้วนำ URL ไปตั้งเป็น Endpoint URL ใน LINE Developers Console
+          <p className="text-[11px] text-rose-700 leading-relaxed">
+            กรุณาลองเปิดผ่านแอป LINE อีกครั้ง หรือรีเฟรชหน้านี้
           </p>
+          <details className="text-[11px] text-rose-800 pt-0.5">
+            <summary className="cursor-pointer font-semibold select-none">
+              รายละเอียดทางเทคนิคเพิ่มเติม
+            </summary>
+            <div className="mt-1.5 space-y-1">
+              <p className="text-rose-700 break-words">{liffError}</p>
+              <p className="leading-relaxed">
+                หากทดสอบบนเครื่อง ให้เปิด HTTPS tunnel เช่น{' '}
+                <code className="bg-white/80 px-1 py-0.5 rounded border border-rose-200">
+                  cloudflared tunnel --url http://localhost:3000
+                </code>{' '}
+                แล้วนำ URL ไปตั้งเป็น Endpoint URL ใน LINE Developers Console
+              </p>
+            </div>
+          </details>
         </div>
       )}
 
@@ -259,7 +269,7 @@ export function AppShell({
             }`}
           >
             <Award className="w-4 h-4" />
-            <span>คลัง Skill Proof</span>
+            <span>คลังสรุปการเรียน</span>
           </Link>
         </nav>
       )}

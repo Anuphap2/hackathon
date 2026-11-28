@@ -101,14 +101,14 @@ export default function AudioPlayPage() {
 
   if (!mission) {
     return (
-      <AppShell title="ภารกิจฟังแทนอ่าน · Voice Buddy" backHref="/mission">
+      <AppShell title="ฟังแทนอ่าน" backHref="/mission">
         <div className="space-y-6 pt-6">
           <div className="bg-white rounded-2xl p-6 border border-[#E7E1D4] text-center shadow-xs">
             <div className="w-12 h-12 rounded-2xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center mx-auto mb-3">
               <Headphones className="w-6 h-6" />
             </div>
             <h2 className="text-base font-bold text-[#18181B] mb-1">
-              กำลังเตรียม Voice Buddy...
+              กำลังเตรียมเสียงเพื่อนคู่เรียน...
             </h2>
             <p className="text-xs text-[#71717A] leading-relaxed mb-5">
               คุณสามารถโหลดตัวอย่างบทเรียนเสียงสำหรับสายฟัง หรือกลับไปเลือกหัวข้อที่ต้องการ
@@ -125,7 +125,7 @@ export default function AudioPlayPage() {
                 ) : (
                   <Sparkles className="w-4 h-4" />
                 )}
-                <span>โหลดภารกิจตัวอย่าง (AI Prompting · Voice)</span>
+                <span>โหลดตัวอย่างแบบฟัง (การสั่งงาน AI)</span>
               </button>
               <Link
                 href="/mission"
@@ -157,7 +157,7 @@ export default function AudioPlayPage() {
           <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
             <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
               <Volume2 className="w-4 h-4 text-[#06C755]" />
-              ฟังแทนอ่าน (Listen-First Voice Buddy)
+              ฟังแทนอ่าน
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
               <Clock className="w-3 h-3 text-[#F59E0B]" />
@@ -175,7 +175,7 @@ export default function AudioPlayPage() {
               <Lightbulb className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E] block">
-                  เข้าใจง่ายๆ ใน 10 วิ (ELI12)
+                  เปรียบเทียบให้เห็นภาพใน 10 วิ
                 </span>
                 <p className="text-xs text-[#78350F] font-medium leading-relaxed mt-0.5">
                   &ldquo;{analogyText}&rdquo;
@@ -196,7 +196,7 @@ export default function AudioPlayPage() {
             topicTitle
           }
           defaultCollapsed={false}
-          label="กดเพื่อฟังเสียงคู่เรียน (Gemini TTS / Voice Buddy)"
+          label="กดเพื่อฟังเสียงเพื่อนคู่เรียน"
         />
 
         {/* Key Takeaways Card (from Cheat Sheet if present) */}
@@ -235,7 +235,7 @@ export default function AudioPlayPage() {
           <div className="flex items-start gap-2.5">
             <HelpCircle className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
             <div>
-              <div className="text-xs font-bold text-[#92400E]">คำถามทบทวนจากการฟัง (Micro-Check)</div>
+              <div className="text-xs font-bold text-[#92400E]">คำถามทบทวนจากการฟัง</div>
               <p className="text-xs text-[#78350F] mt-1 leading-relaxed font-medium">
                 {quizPrompt}
               </p>
@@ -252,7 +252,7 @@ export default function AudioPlayPage() {
             href="/proof"
             className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] text-white py-3.5 px-4 text-xs font-bold hover:bg-[#27272A] transition-all cursor-pointer shadow-sm"
           >
-            <span>ฟังเข้าใจแล้ว ไปสรุป 1 บรรทัดรับ Skill Proof</span>
+            <span>ฟังเข้าใจแล้ว ไปเขียนสรุป 1 บรรทัดรับการ์ดสรุปการเรียน</span>
             <ArrowRight className="w-4 h-4 text-[#06C755]" />
           </Link>
         </div>

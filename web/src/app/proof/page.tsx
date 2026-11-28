@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   Clock,
   ArrowRight,
-  ExternalLink,
   MessageSquare,
   HelpCircle,
   FileCheck2,
@@ -33,7 +32,23 @@ import {
   generateMission,
   type MissionTagPayload,
   type ProofArtifact,
+  type TemplateType,
+  type VarkMode,
 } from '@/lib/api';
+
+const VARK_LABELS: Record<VarkMode, string> = {
+  V: 'สายดูภาพ',
+  A: 'สายฟังเล่า',
+  R: 'สายอ่านสรุป',
+  K: 'สายลองทำจริง',
+};
+
+const TEMPLATE_LABELS: Record<TemplateType, string> = {
+  matching: 'เกมจับคู่',
+  visual: 'ภาพเคลื่อนไหว',
+  read: 'สรุปอ่านง่าย',
+  audio: 'ฟังเล่าเรื่อง',
+};
 
 export default function ProofPage() {
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
@@ -137,8 +152,8 @@ export default function ProofPage() {
       }
       setSentSuccessToast(
         res.mode === 'liff'
-          ? 'ส่งการ์ดเข้าแชท LINE สำเร็จแล้ว!'
-          : 'ส่งการ์ดเข้า LINE OA Simulator แล้ว (0 Push Quota)'
+          ? 'ส่งการ์ดเก็บไว้ในแชท LINE เรียบร้อยแล้ว!'
+          : 'ส่งการ์ดเก็บไว้ในแชท LINE จำลองเรียบร้อยแล้ว!'
       );
       setTimeout(() => {
         closeLiffWindow();
@@ -151,21 +166,21 @@ export default function ProofPage() {
     }
   };
 
-  const topicTitle = mission?.tags?.['[[TOPIC_TITLE]]'] || 'สรุปความเข้าใจ (Skill Proof)';
+  const topicTitle = mission?.tags?.['[[TOPIC_TITLE]]'] || 'สรุปความเข้าใจ 1 บรรทัด';
   const topicSubtitle = mission?.tags?.['[[TOPIC_SUBTITLE]]'] || '';
   const quizPrompt =
     mission?.tags?.['[[QUIZ_PROMPT]]'] ||
     'เขียนสรุปใจความสำคัญ 1 บรรทัด หรือสิ่งที่คุณจะนำไปลงมือทำจริง';
 
   return (
-    <AppShell title="สรุป 1 บรรทัด (Skill Proof)" backHref="/mission">
+    <AppShell title="สรุป 1 บรรทัดของคุณ" backHref="/mission">
       <div className="space-y-4">
         {/* Mission Context Bar */}
         <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs">
           <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
             <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-[#06C755]" />
-              Agent 3: Proof Auditor & PII Guard
+              ตรวจสรุป 1 บรรทัดของคุณ
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
               <Clock className="w-3 h-3 text-[#F59E0B]" />
@@ -222,7 +237,7 @@ export default function ProofPage() {
                   maxLength={200}
                   value={summaryText}
                   onChange={(e) => setSummaryText(e.target.value)}
-                  placeholder="เช่น ต้องกำหนด Role + Task ให้ชัดเจนก่อน จึงจะลดการแก้ไขผลลัพธ์ซ้ำซ้อน"
+                  placeholder="เช่น ต้องกำหนดบทบาทและเป้าหมายให้ชัดก่อน จะได้ไม่ต้องแก้คำตอบหลายรอบ"
                   className="w-full rounded-xl border border-[#E7E1D4] p-3 text-xs text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#06C755] focus:outline-none focus:ring-2 focus:ring-[#06C755]/20 bg-[#FAF8F5]/50 leading-relaxed resize-none"
                   required
                 />
@@ -232,9 +247,9 @@ export default function ProofPage() {
               <div className="rounded-xl bg-amber-50/70 border border-[#F59E0B]/25 p-3 flex items-start gap-2.5 text-[11px] text-[#92400E]">
                 <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <span className="font-bold block">ระบบตรวจจับและเซ็นเซอร์ข้อมูลส่วนบุคคล (PII Redaction)</span>
+                  <span className="font-bold block">ซ่อนเบอร์โทร/อีเมลให้อัตโนมัติเพื่อความปลอดภัย</span>
                   <span className="text-[#B45309] leading-relaxed block">
-                    หากมีเบอร์โทร (เช่น 0812345678), อีเมล หรือเลขบัตรประชาชน ระบบจะตัดออกอัตโนมัติก่อนบันทึกตามมาตรฐาน PDPA
+                    หากเผลอพิมพ์เบอร์โทร (เช่น 0812345678), อีเมล หรือเลขบัตรประชาชน ระบบจะซ่อนให้อัตโนมัติก่อนบันทึก
                   </span>
                 </div>
               </div>
@@ -253,7 +268,7 @@ export default function ProofPage() {
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Agent 3 กำลังตรวจสอบและตรวจ PII...</span>
+                    <span>กำลังตรวจสรุป 1 บรรทัดของคุณ...</span>
                   </>
                 ) : (
                   <>
@@ -284,13 +299,13 @@ export default function ProofPage() {
                   </div>
                 </div>
                 <span className="text-[10px] font-mono bg-white px-2 py-1 rounded-md border border-[#E7E1D4] text-[#71717A]">
-                  ID: {artifact.id.slice(-6)}
+                  #{artifact.id.slice(-6)}
                 </span>
               </div>
               <StarCharacter
                 mood="celebrate"
                 size="sm"
-                speech={artifact.auditorFeedback || 'เยี่ยมมาก! ไปต่อขั้นถัดไปบน Roadmap กันเลย'}
+                speech={artifact.auditorFeedback || 'เยี่ยมมาก! ไปต่อขั้นถัดไปบนแผนการเรียนกันเลย'}
               />
             </div>
 
@@ -298,13 +313,21 @@ export default function ProofPage() {
             {artifact.redactedPiiTypes && artifact.redactedPiiTypes.length > 0 && (
               <div className="rounded-xl bg-amber-50 border border-[#F59E0B]/40 p-3 flex items-start gap-2.5 text-xs text-[#92400E]">
                 <ShieldCheck className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
-                <div>
+                <div className="space-y-1">
                   <span className="font-bold block">
-                    ตรวจพบและเซ็นเซอร์ข้อมูลระบุตัวตน (PII): {artifact.redactedPiiTypes.join(', ')}
+                    ซ่อนเบอร์โทร/อีเมลให้อัตโนมัติเพื่อความปลอดภัย
                   </span>
-                  <span className="text-[11px] text-[#B45309] block mt-0.5">
-                    ข้อความของคุณได้รับการปกป้องตามมาตรา 33 พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)
+                  <span className="text-[11px] text-[#B45309] block">
+                    ระบบตรวจพบข้อมูลส่วนตัวในข้อความและซ่อนออกให้เรียบร้อยก่อนบันทึก
                   </span>
+                  <details className="text-[11px] text-[#92400E]/90">
+                    <summary className="cursor-pointer font-semibold select-none">
+                      รายละเอียดเพิ่มเติมด้านความปลอดภัย (PDPA)
+                    </summary>
+                    <p className="mt-1">
+                      รายการที่ซ่อนอัตโนมัติ: {artifact.redactedPiiTypes.join(', ')} (ปกป้องข้อมูลตาม PDPA มาตรา 33)
+                    </p>
+                  </details>
                 </div>
               </div>
             )}
@@ -312,8 +335,8 @@ export default function ProofPage() {
             {/* Sanitized Summary & Auditor Feedback */}
             <div className="bg-white rounded-2xl p-4.5 border border-[#E7E1D4] shadow-xs space-y-3.5">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#71717A] block mb-1">
-                  ข้อความสรุปที่ผ่านการตรวจสอบ
+                <span className="text-[11px] font-bold tracking-wider text-[#71717A] block mb-1">
+                  สรุป 1 บรรทัดที่บันทึกไว้
                 </span>
                 <p className="text-xs font-semibold text-[#18181B] bg-[#FAF8F5] p-3 rounded-xl border border-[#E7E1D4] leading-relaxed">
                   &ldquo;{artifact.sanitizedSummary}&rdquo;
@@ -322,9 +345,9 @@ export default function ProofPage() {
 
               {artifact.auditorFeedback && (
                 <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#06C755] block mb-1 flex items-center gap-1">
+                  <span className="text-[11px] font-bold tracking-wider text-[#06C755] block mb-1 flex items-center gap-1">
                     <FileCheck2 className="w-3.5 h-3.5" />
-                    ข้อเสนอแนะจาก AI Auditor
+                    คำแนะนำจากเพื่อนคู่เรียน
                   </span>
                   <p className="text-xs text-[#27272A] leading-relaxed bg-[#06C755]/5 p-3 rounded-xl border border-[#06C755]/20">
                     {artifact.auditorFeedback}
@@ -338,16 +361,16 @@ export default function ProofPage() {
               <div className="flex items-center justify-between text-xs border-b border-zinc-800 pb-2.5">
                 <span className="font-bold flex items-center gap-1.5 text-[#06C755]">
                   <MessageSquare className="w-4 h-4" />
-                  LINE Flex Message Card Preview
+                  ตัวอย่างการ์ดที่จะส่งเข้า LINE
                 </span>
-                <span className="text-[10px] text-zinc-400">Bubble Payload</span>
+                <span className="text-[10px] text-zinc-400">การ์ดสรุปการเรียน</span>
               </div>
 
               {/* Unified Standard Flex Bubble Preview */}
               <div className="bg-white text-[#18181B] rounded-2xl overflow-hidden shadow-sm border border-[#E5E7F5]">
                 <div className="bg-[#3A00F8] px-3.5 py-3 space-y-0.5">
                   <p className="text-[11px] font-bold text-[#FFF839]">
-                    VERIFIED MICRO-ARTIFACT
+                    การ์ดสรุปการเรียน
                   </p>
                   <h4 className="text-sm font-bold text-white leading-snug">
                     {artifact.topicTitle}
@@ -355,7 +378,8 @@ export default function ProofPage() {
                 </div>
                 <div className="p-3.5 space-y-2">
                   <p className="text-[11px] text-[#52525B]">
-                    VARK: {artifact.varkMode} · {artifact.templateType}
+                    {VARK_LABELS[artifact.varkMode] || artifact.varkMode} ·{' '}
+                    {TEMPLATE_LABELS[artifact.templateType] || artifact.templateType}
                   </p>
                   <div className="rounded-[10px] bg-[#F0EFFB] p-2.5 space-y-1">
                     <p className="text-[11px] font-bold text-[#3A00F8]">
@@ -368,7 +392,7 @@ export default function ProofPage() {
                   {artifact.auditorFeedback && (
                     <div className="rounded-[10px] bg-[#FEF9DC] p-2.5 space-y-1">
                       <p className="text-[11px] font-bold text-[#3A00F8]">
-                        คำแนะนำเพื่อนคู่เรียน
+                        คำแนะนำจากเพื่อนคู่เรียน
                       </p>
                       <p className="text-[11px] text-[#18181B] leading-relaxed">
                         {artifact.auditorFeedback}
@@ -378,7 +402,7 @@ export default function ProofPage() {
                 </div>
                 <div className="px-3 pb-3 pt-1">
                   <p className="text-[10px] text-[#52525B] text-center border-t border-[#D3CFF4] pt-2">
-                    1st-ep • {artifact.createdAt.slice(0, 10)} · Reply-Only ฿0
+                    1st-ep • {artifact.createdAt.slice(0, 10)}
                   </p>
                 </div>
               </div>
@@ -402,14 +426,14 @@ export default function ProofPage() {
                 ) : (
                   <Send className="w-4 h-4" />
                 )}
-                <span>ส่งการ์ดเข้าแชท LINE OA (0 Push Quota)</span>
+                <span>ส่งการ์ดเก็บไว้ในแชท LINE</span>
               </button>
 
               <Link
                 href={`/roadmap?topicTitle=${encodeURIComponent(artifact.topicTitle)}`}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] text-white py-3 px-4 text-xs font-bold hover:bg-zinc-800 transition-colors min-h-[44px]"
               >
-                <span>ทำภารกิจถัดไปบน Roadmap</span>
+                <span>ไปขั้นถัดไปบนแผนการเรียน</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
 
@@ -419,7 +443,7 @@ export default function ProofPage() {
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7E1D4] bg-white text-[#18181B] py-2.5 px-3 text-xs font-semibold hover:border-[#18181B] transition-colors min-h-[44px]"
                 >
                   <Award className="w-4 h-4 text-[#F59E0B]" />
-                  <span>ดูคลังการเรียน</span>
+                  <span>ดูคลังสรุปการเรียน</span>
                 </Link>
 
                 <Link

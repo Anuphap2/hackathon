@@ -272,7 +272,7 @@ export default function MatchingPlayPage() {
 
   if (!mission) {
     return (
-      <AppShell title="ภารกิจจับคู่คำศัพท์ & Mini-Game" backHref="/mission">
+      <AppShell title="เกมจับคู่คำศัพท์และทายโจทย์" backHref="/mission">
         <div className="space-y-6 pt-6">
           <div className="bg-white rounded-2xl p-6 border border-[#E7E1D4] text-center shadow-xs">
             <div className="w-12 h-12 rounded-2xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center mx-auto mb-3">
@@ -296,7 +296,7 @@ export default function MatchingPlayPage() {
                 ) : (
                   <Sparkles className="w-4 h-4" />
                 )}
-                <span>โหลดภารกิจตัวอย่าง (AI Prompting)</span>
+                <span>ลองเล่นตัวอย่าง (การสั่งงาน AI)</span>
               </button>
               <Link
                 href="/mission"
@@ -329,7 +329,7 @@ export default function MatchingPlayPage() {
           <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
             <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
               <Swords className="w-4 h-4 text-[#06C755]" />
-              2-Stage Mini-Game (จับคู่ + Boss Challenge)
+              เกม 2 ด่าน (จับคู่ + ทายโจทย์จริง)
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
               <Clock className="w-3 h-3 text-[#F59E0B]" />
@@ -347,7 +347,7 @@ export default function MatchingPlayPage() {
               <Lightbulb className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E] block">
-                  เข้าใจง่ายๆ ใน 10 วิ (ELI12)
+                  เปรียบเทียบให้เห็นภาพใน 10 วิ
                 </span>
                 <p className="text-xs text-[#78350F] font-medium leading-relaxed mt-0.5">
                   &ldquo;{analogyText}&rdquo;
@@ -360,11 +360,11 @@ export default function MatchingPlayPage() {
           <div className="mt-3 pt-2.5 border-t border-[#E7E1D4]/70">
             <div className="flex items-center justify-between text-[11px] mb-1">
               <div className="flex items-center gap-1.5">
-                <span className="text-[#71717A] font-medium">Stage 1: จับคู่คำศัพท์</span>
+                <span className="text-[#71717A] font-medium">ด่าน 1: จับคู่คำศัพท์</span>
                 {streak >= 2 && (
                   <span className="inline-flex items-center gap-1 font-bold text-[#D97706] bg-amber-100/80 px-1.5 py-0.2 rounded-md text-[10px] animate-pulse">
                     <Zap className="w-3 h-3 fill-amber-500 text-amber-500" />
-                    Combo x{streak}!
+                    ต่อเนื่อง x{streak}!
                   </span>
                 )}
               </div>
@@ -388,7 +388,7 @@ export default function MatchingPlayPage() {
           audioScript={audioScript}
           fallbackText={analogyText || topicSubtitle || topicTitle}
           defaultCollapsed={true}
-          label="ฟังเสียงประกอบเกม · Voice Buddy"
+          label="ฟังเสียงเพื่อนคู่เรียนประกอบเกม"
         />
 
         {/* Mode Switcher: Flashcard vs Matching Game */}
@@ -409,7 +409,7 @@ export default function MatchingPlayPage() {
             }`}
           >
             <Layers className="w-3.5 h-3.5 text-[#06C755]" />
-            <span>1. Flashcard ท่องจำ</span>
+            <span>1. การ์ดคำศัพท์</span>
           </button>
           <button
             type="button"
@@ -423,7 +423,7 @@ export default function MatchingPlayPage() {
             }`}
           >
             <Swords className="w-3.5 h-3.5 text-[#F59E0B]" />
-            <span>2. เกมจับคู่ + Boss</span>
+            <span>2. เกมจับคู่ + ทายโจทย์</span>
           </button>
         </div>
 
@@ -530,9 +530,9 @@ export default function MatchingPlayPage() {
                   <Trophy className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold text-[#18181B]">Stage 2: Boss Challenge</h3>
+                  <h3 className="text-xs font-bold text-[#18181B]">ด่าน 2: ทายโจทย์สถานการณ์จริง</h3>
                   <span className="text-[10px] text-[#71717A]">
-                    โจทย์สถานการณ์จริง ({challengeIndex + 1}/{totalChallenges})
+                    ข้อที่ {challengeIndex + 1} จาก {totalChallenges}
                   </span>
                 </div>
               </div>
@@ -588,7 +588,7 @@ export default function MatchingPlayPage() {
                 {selectedOptions[challengeIndex] !== undefined && (
                   <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E7E1D4] text-xs space-y-1 animate-in fade-in">
                     <span className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider block">
-                      เฉลย & คำอธิบาย
+                      เฉลยและคำอธิบาย
                     </span>
                     <p className="text-xs text-[#27272A] leading-relaxed">
                       {currentChallenge.explanation}
@@ -626,7 +626,7 @@ export default function MatchingPlayPage() {
                 คะแนนรวม: {score}
               </span>
               <span className="text-[10px] font-bold text-[#92400E] bg-[#F59E0B]/20 px-2.5 py-0.5 rounded-full">
-                Max Combo: x{Math.max(1, maxStreak)}
+                ถูกต่อเนื่องสูงสุด: x{Math.max(1, maxStreak)}
               </span>
               <span className="text-[10px] font-bold text-[#18181B] bg-white border border-[#E7E1D4] px-2.5 py-0.5 rounded-full">
                 แม่นยำ {Math.round((totalPairs / Math.max(totalPairs, totalPairs + mistakes)) * 100)}%
@@ -638,7 +638,7 @@ export default function MatchingPlayPage() {
                 href="/proof"
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] text-white py-3 px-4 text-xs font-bold hover:bg-[#27272A] transition-all cursor-pointer shadow-sm"
               >
-                <span>ไปสรุป 1 บรรทัดรับ Skill Proof</span>
+                <span>ไปเขียนสรุป 1 บรรทัดรับการ์ดสรุปการเรียน</span>
                 <ArrowRight className="w-4 h-4 text-[#06C755]" />
               </Link>
             </div>

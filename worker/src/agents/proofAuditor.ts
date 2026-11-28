@@ -74,10 +74,10 @@ export function redactPii(text: string): PiiRedactionResult {
 }
 
 const TEMPLATE_LABEL: Record<TemplateType, string> = {
-  matching: 'Matching Sprint',
-  visual: 'Visual Canvas',
-  read: '1-Card Cheat Sheet',
-  audio: 'Listen-First Audio'
+  matching: 'เกมจับคู่',
+  visual: 'ภาพประกอบ',
+  read: 'สรุป 1 หน้า',
+  audio: 'ฟังเสียงเล่า'
 };
 
 function buildAuditorFeedback(
@@ -92,11 +92,11 @@ function buildAuditorFeedback(
 
   const piiNotice =
     redactedPiiTypes.length > 0
-      ? `ระบบตรวจพบและซ่อนข้อมูลส่วนบุคคล (${redactedPiiTypes.join(', ')}) เพื่อความปลอดภัย PDPA ให้แล้ว `
+      ? `ซ่อนข้อมูลส่วนตัวให้อัตโนมัติ (${redactedPiiTypes.join(', ')}) เพื่อความปลอดภัยของคุณแล้ว `
       : '';
 
   if (cleanWordCount < 12) {
-    return `${piiNotice}บันทึกหลักฐานเรื่อง "${topicTitle}" แล้ว! คราวหน้าลองขยายตัวอย่างสั้นๆ อีก 1 วลี เพื่อให้กลับมาทบทวนในโหมด ${varkMode} ได้ชัดขึ้นนะ`;
+    return `${piiNotice}บันทึกสรุปเรื่อง "${topicTitle}" แล้ว! คราวหน้าลองขยายตัวอย่างสั้นๆ อีกสักนิด เพื่อเวลากลับมาทบทวนจะยิ่งเข้าใจง่ายขึ้นนะ`;
   }
 
   const varkPraise: Record<VarkMode, string> = {
@@ -106,7 +106,7 @@ function buildAuditorFeedback(
     K: 'เชื่อมโยงสู่การลงมือทำจริงได้ชัดเจนพร้อมนำไปใช้ทันที'
   };
 
-  return `${piiNotice}ผ่านการตรวจสอบ Micro-Artifact! ${varkPraise[varkMode]} (+1 Streak)`;
+  return `${piiNotice}บันทึกการ์ดสรุปการเรียนเรียบร้อย! ${varkPraise[varkMode]} (+1 วันต่อเนื่อง)`;
 }
 
 export function buildVerifiedArtifactFlex(params: {
@@ -119,10 +119,10 @@ export function buildVerifiedArtifactFlex(params: {
 }): Record<string, unknown> {
   const dateLabel = params.createdAt.slice(0, 10);
 
-  return buildStandardFlexMessage(`Verified Micro-Artifact: ${params.topicTitle}`, {
+  return buildStandardFlexMessage(`การ์ดสรุปการเรียน: ${params.topicTitle}`, {
     eyebrow: 'VERIFIED MICRO-ARTIFACT',
     title: params.topicTitle,
-    subtitle: `VARK: ${params.varkMode} · ${TEMPLATE_LABEL[params.templateType]}`,
+    subtitle: `รูปแบบ: ${TEMPLATE_LABEL[params.templateType]} (${params.varkMode})`,
     callout: {
       label: 'สรุป 1 บรรทัดของคุณ',
       lines: [params.sanitizedSummary]
@@ -131,7 +131,7 @@ export function buildVerifiedArtifactFlex(params: {
       label: 'คำแนะนำเพื่อนคู่เรียน',
       text: params.auditorFeedback
     },
-    footerNote: `1st-ep • ${dateLabel} · Reply-Only ฿0`
+    footerNote: `1st-ep • ${dateLabel}`
   });
 }
 
@@ -331,7 +331,7 @@ export async function auditProofSubmissionAsync(
 
   const piiNotice =
     redactedPiiTypes.length > 0
-      ? `ระบบตรวจพบและซ่อนข้อมูลส่วนบุคคล (${redactedPiiTypes.join(', ')}) เพื่อความปลอดภัย PDPA ให้แล้ว `
+      ? `ซ่อนข้อมูลส่วนตัวให้อัตโนมัติ (${redactedPiiTypes.join(', ')}) เพื่อความปลอดภัยของคุณแล้ว `
       : '';
 
   const auditorFeedback = llmFeedback

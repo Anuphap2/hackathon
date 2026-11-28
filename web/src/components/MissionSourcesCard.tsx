@@ -19,22 +19,20 @@ export function MissionSourcesCard({ mission }: MissionSourcesCardProps) {
 
   const engineBadge =
     mission.source === 'crew_grounded'
-      ? 'ค้นคว้าจากแหล่งจริง'
-      : mission.source === 'groq'
-        ? 'Groq AI'
-        : mission.source === 'gemini'
-          ? 'Gemini AI'
-          : 'เนื้อหาคัดสรร';
+      ? 'อ้างอิงจากแหล่งจริง'
+      : mission.source === 'groq' || mission.source === 'gemini'
+        ? 'สรุปเนื้อหาอัตโนมัติ'
+        : 'เนื้อหาคัดสรร';
 
   return (
     <section
-      aria-label="แหล่งอ้างอิงบทเรียน"
+      aria-label="แหล่งข้อมูลอ้างอิงที่เชื่อถือได้"
       className="rounded-2xl border border-[#E7E1D4] bg-[#FAF8F5] p-4 space-y-2.5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-bold text-[#18181B]">
           <BookOpen className="w-4 h-4 text-[#06C755]" aria-hidden="true" />
-          <span>แหล่งอ้างอิงการเรียนรู้</span>
+          <span>แหล่งข้อมูลอ้างอิงที่เชื่อถือได้</span>
         </div>
         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#E7E1D4] text-[#52525B]">
           {engineBadge}

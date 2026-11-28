@@ -37,7 +37,7 @@ export function AudioStoryPlayer({
   audioScript,
   fallbackText,
   defaultCollapsed = false,
-  label = 'ฟังแทนอ่าน · Voice Buddy',
+  label = 'ฟังแทนอ่าน',
 }: AudioStoryPlayerProps) {
   const [expanded, setExpanded] = useState(!defaultCollapsed);
   const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'paused'>('idle');
@@ -112,7 +112,7 @@ export function AudioStoryPlayer({
       };
       audio.onerror = () => {
         setStatus('idle');
-        setErrorMsg('ไม่สามารถเล่นไฟล์เสียง Edge TTS ได้ กรุณาลองกดฟังใหม่อีกครั้ง');
+        setErrorMsg('ไม่สามารถเล่นเสียงได้ในขณะนี้ กรุณาลองกดฟังใหม่อีกครั้ง');
       };
     };
 
@@ -132,7 +132,7 @@ export function AudioStoryPlayer({
         return;
       } catch {
         setStatus('idle');
-        setErrorMsg('ไม่สามารถเล่นเสียง Edge TTS บนเบราว์เซอร์นี้ได้ กรุณาลองกดฟังใหม่อีกครั้ง');
+        setErrorMsg('ไม่สามารถเล่นเสียงบนเบราว์เซอร์นี้ได้ กรุณาลองกดฟังใหม่อีกครั้ง');
         return;
       }
     }
@@ -161,7 +161,7 @@ export function AudioStoryPlayer({
     }
 
     setStatus('idle');
-    setErrorMsg('ไม่สามารถโหลดเสียง Edge TTS ได้ กรุณาลองกดฟังใหม่อีกครั้ง');
+    setErrorMsg('ไม่สามารถโหลดเสียงได้ในขณะนี้ กรุณาลองกดฟังใหม่อีกครั้ง');
   };
 
   const toggleSpeed = () => {
@@ -188,7 +188,7 @@ export function AudioStoryPlayer({
               {status === 'loading'
                 ? 'กำลังเตรียมเสียง...'
                 : status === 'playing'
-                  ? 'กำลังเล่นเสียง Edge TTS'
+                  ? 'กำลังเล่าให้ฟัง...'
                   : 'กดฟังสรุปสไตล์เพื่อนเล่าให้ฟัง'}
             </p>
           </div>

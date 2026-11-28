@@ -113,7 +113,7 @@ function RoadmapPageContent() {
             <span>ภารกิจ</span>
           </Link>
           <span className="text-xs font-bold tracking-wide text-[#06C755]">
-            แผนการเรียน (Roadmap)
+            แผนการเรียนทีละขั้น
           </span>
           <div className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-1 text-xs font-bold">
             <Flame className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
@@ -126,7 +126,7 @@ function RoadmapPageContent() {
         {loading || !roadmap ? (
           <div className="rounded-2xl border border-[#E7E1D4] bg-white p-8 flex flex-col items-center gap-3 text-xs text-[#71717A]">
             <Loader2 className="w-6 h-6 animate-spin text-[#06C755]" />
-            <span>กำลังจัดเตรียมแผนการเรียนหลายขั้น...</span>
+            <span>กำลังจัดเตรียมแผนการเรียนทีละขั้น...</span>
           </div>
         ) : (
           <>
@@ -270,7 +270,7 @@ function RoadmapPageContent() {
                 href="/portfolio"
                 className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7E1D4] bg-white hover:border-[#06C755] px-4 py-3 min-h-[44px] text-xs font-bold text-[#18181B] transition-colors"
               >
-                <span>คลังการเรียน</span>
+                <span>คลังสรุปการเรียน</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
             </div>

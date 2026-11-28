@@ -113,11 +113,11 @@ export default function VisualPlayPage() {
       step: 1,
       title: 'เริ่มต้นการวิเคราะห์',
       caption: 'กำหนดตัวแปรต้นเพื่อสังเกตแนวโน้มของระบบ',
-      leftNode: 'จุดเริ่มต้น (Input)',
+      leftNode: 'จุดเริ่มต้น',
       actionLabel: 'ส่งสัญญาณประมวลผล',
       rightNode: 'ระบบประเมินผล',
       highlightRatio: 25,
-      badge: 'Step 1: Input',
+      badge: 'ขั้นที่ 1: เริ่มต้น',
     },
     {
       step: 2,
@@ -127,7 +127,7 @@ export default function VisualPlayPage() {
       actionLabel: 'กระจายสัดส่วนตามสูตร',
       rightNode: 'โครงสร้างหลัก',
       highlightRatio: 50,
-      badge: 'Step 2: Balance',
+      badge: 'ขั้นที่ 2: ปรับสมดุล',
     },
     {
       step: 3,
@@ -137,7 +137,7 @@ export default function VisualPlayPage() {
       actionLabel: 'ตรวจวัดประสิทธิภาพ',
       rightNode: 'จุดวิกฤต/โอกาส',
       highlightRatio: 75,
-      badge: 'Step 3: Evaluate',
+      badge: 'ขั้นที่ 3: ตรวจสอบ',
     },
     {
       step: 4,
@@ -145,9 +145,9 @@ export default function VisualPlayPage() {
       caption: 'ระบบพร้อมทำงานได้อย่างมีเสถียรภาพและยั่งยืน',
       leftNode: 'แผนการที่เลือก',
       actionLabel: 'บันทึกเป็นแนวปฏิบัติ',
-      rightNode: 'เป้าหมายสำเร็จ (Success)',
+      rightNode: 'เป้าหมายสำเร็จ',
       highlightRatio: 100,
-      badge: 'Step 4: Output',
+      badge: 'ขั้นที่ 4: ผลลัพธ์',
     },
   ];
 
@@ -183,17 +183,17 @@ export default function VisualPlayPage() {
 
   if (!mission) {
     return (
-      <AppShell title="ภารกิจแผนภาพ Interactive & Animation" backHref="/mission">
+      <AppShell title="ดูภาพประกอบและลองปรับค่า" backHref="/mission">
         <div className="space-y-6 pt-6">
           <div className="bg-white rounded-2xl p-6 border border-[#E7E1D4] text-center shadow-xs">
             <div className="w-12 h-12 rounded-2xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center mx-auto mb-3">
               <Eye className="w-6 h-6" />
             </div>
             <h2 className="text-base font-bold text-[#18181B] mb-1">
-              กำลังเตรียมแอนิเมชัน...
+              กำลังเตรียมภาพประกอบ...
             </h2>
             <p className="text-xs text-[#71717A] leading-relaxed mb-5">
-              คุณสามารถโหลดตัวอย่างแผนภาพ Interactive สำหรับสายภาพ หรือกลับไปเลือกหัวข้อที่ต้องการ
+              คุณสามารถโหลดตัวอย่างภาพประกอบแบบลองปรับค่าได้ หรือกลับไปเลือกหัวข้อที่ต้องการ
             </p>
             <div className="space-y-2.5">
               <button
@@ -207,7 +207,7 @@ export default function VisualPlayPage() {
                 ) : (
                   <Sparkles className="w-4 h-4" />
                 )}
-                <span>โหลดภารกิจตัวอย่าง (Personal Finance 50/30/20)</span>
+                <span>โหลดตัวอย่าง (การแบ่งเงิน 50/30/20)</span>
               </button>
               <Link
                 href="/mission"
@@ -222,7 +222,7 @@ export default function VisualPlayPage() {
     );
   }
 
-  const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'ภารกิจแผนภาพ Interactive & Animation';
+  const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'ดูภาพประกอบและลองปรับค่า';
   const topicSubtitle = mission.tags?.['[[TOPIC_SUBTITLE]]'] || '';
   const estimatedMin = mission.tags?.['[[ESTIMATED_MIN]]'] || 3;
   const analogyText = mission.tags?.['[[ELI12_ANALOGY]]'] || '';
@@ -265,7 +265,7 @@ export default function VisualPlayPage() {
           <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
             <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
               <Activity className="w-4 h-4 text-[#06C755]" />
-              Animation Explainer & Live Lab
+              ดูภาพประกอบและลองปรับค่า
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
               <Clock className="w-3 h-3 text-[#F59E0B]" />
@@ -283,7 +283,7 @@ export default function VisualPlayPage() {
               <Lightbulb className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E] block">
-                  เปรียบเทียบให้เห็นภาพใน 10 วิ (ELI12)
+                  เปรียบเทียบให้เห็นภาพใน 10 วิ
                 </span>
                 <p className="text-xs text-[#78350F] font-medium leading-relaxed mt-0.5">
                   &ldquo;{analogyText}&rdquo;
@@ -300,7 +300,7 @@ export default function VisualPlayPage() {
           audioScript={audioScript}
           fallbackText={analogyText || topicSubtitle || topicTitle}
           defaultCollapsed={true}
-          label="ฟังคำอธิบายประกอบแอนิเมชัน · Voice Buddy"
+          label="ฟังเสียงเพื่อนคู่เรียนอธิบายภาพ"
         />
 
         {/* FEATURE 1: Animated Step-by-Step Visual Explainer */}
@@ -308,7 +308,7 @@ export default function VisualPlayPage() {
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-[#18181B] flex items-center gap-1.5">
               <Eye className="w-4 h-4 text-[#06C755]" />
-              แอนิเมชันจำลองลำดับขั้นตอน (Animated Flow)
+              ภาพจำลองลำดับขั้นตอน
             </span>
             <div className="flex items-center gap-1.5">
               <button
@@ -429,7 +429,7 @@ export default function VisualPlayPage() {
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-[#18181B] flex items-center gap-1.5">
               <Sliders className="w-4 h-4 text-[#F59E0B]" />
-              ห้องทดลองปรับค่าจริง: {preset.paramName}
+              ลองปรับค่าดูผลลัพธ์: {preset.paramName}
             </span>
             <span className="font-bold text-[#06C755] bg-[#06C755]/10 px-2.5 py-0.5 rounded-full">
               {sliderValue} {preset.paramUnit}
@@ -574,7 +574,7 @@ export default function VisualPlayPage() {
         <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs space-y-3">
           <div className="text-xs font-bold text-[#18181B] flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-[#06C755]" />
-            3 ประเด็นสำคัญจากภาพ (Takeaways)
+            3 ประเด็นสำคัญจากภาพ
           </div>
 
           <div className="space-y-2">
@@ -597,7 +597,7 @@ export default function VisualPlayPage() {
           <div className="flex items-start gap-2.5">
             <HelpCircle className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
             <div>
-              <div className="text-xs font-bold text-[#92400E]">คำถามชวนคิดก่อนสรุป (Micro-Check)</div>
+              <div className="text-xs font-bold text-[#92400E]">คำถามชวนคิดก่อนสรุป</div>
               <p className="text-xs text-[#78350F] mt-1 leading-relaxed font-medium">
                 {quizPrompt}
               </p>
@@ -614,7 +614,7 @@ export default function VisualPlayPage() {
             href="/proof"
             className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] text-white py-3.5 px-4 text-xs font-bold hover:bg-[#27272A] transition-all cursor-pointer shadow-sm"
           >
-            <span>เข้าใจแล้ว ไปสรุป 1 บรรทัดรับ Skill Proof</span>
+            <span>เข้าใจแล้ว ไปเขียนสรุป 1 บรรทัดรับการ์ดสรุปการเรียน</span>
             <ArrowRight className="w-4 h-4 text-[#06C755]" />
           </Link>
         </div>

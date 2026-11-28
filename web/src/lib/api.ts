@@ -38,14 +38,13 @@ export function formatMissionSourceLabel(
 ): string {
   switch (source) {
     case 'crew_grounded':
-      return 'AI Crew · แหล่งข้อมูลจริง';
+      return 'สรุปจากแหล่งอ้างอิงจริง';
     case 'groq':
-      return 'Groq AI';
     case 'gemini':
-      return 'Gemini AI';
+      return 'สรุปย่อยเข้าใจง่าย';
     case 'fallback_cache':
     default:
-      return 'Curated Cache';
+      return 'บทเรียนพร้อมเรียน';
   }
 }
 

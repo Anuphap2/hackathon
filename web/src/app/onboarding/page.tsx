@@ -33,30 +33,30 @@ const VARK_QUESTIONS: QuizQuestion[] = [
     id: 'q1',
     prompt: '1. เวลาอยากเข้าใจเรื่องใหม่ใน 3 นาที คุณชอบเริ่มจากอะไร?',
     options: [
-      { mode: 'V', label: 'ดูแผนภาพหรือกราฟเทียบให้เห็นภาพ', hint: 'Visual' },
-      { mode: 'A', label: 'ฟังสรุปสั้นๆ เหมือนมีคนเล่าให้ฟัง', hint: 'Aural' },
-      { mode: 'R', label: 'อ่านชีตสรุป 3 บรรทัด + ตัวอย่างชัดๆ', hint: 'Read/Write' },
-      { mode: 'K', label: 'ลองกดเล่น จับคู่ หรือทดลองทำจริงทันที', hint: 'Kinesthetic' },
+      { mode: 'V', label: 'ดูแผนภาพหรือกราฟเทียบให้เห็นภาพ', hint: 'สายดูภาพ' },
+      { mode: 'A', label: 'ฟังสรุปสั้นๆ เหมือนมีคนเล่าให้ฟัง', hint: 'สายฟังเล่า' },
+      { mode: 'R', label: 'อ่านสรุปสั้น 3 บรรทัด + ตัวอย่างชัดๆ', hint: 'สายอ่านสรุป' },
+      { mode: 'K', label: 'ลองกดเล่น จับคู่ หรือทดลองทำจริงทันที', hint: 'สายลองทำจริง' },
     ],
   },
   {
     id: 'q2',
     prompt: '2. ถ้าต้องจำสูตรหรือขั้นตอนให้ไม่ลืม คุณถนัดแบบไหน?',
     options: [
-      { mode: 'V', label: 'จัดวางเป็นสัดส่วน สี หรือ Mind Map', hint: 'Visual' },
-      { mode: 'A', label: 'พูดทวนออกเสียงหรือเล่าให้เพื่อนฟัง', hint: 'Aural' },
-      { mode: 'R', label: 'พิมพ์สรุปสั้นๆ ด้วยภาษาของตัวเอง', hint: 'Read/Write' },
-      { mode: 'K', label: 'ทำแบบฝึกหัดโต้ตอบทีละขั้น', hint: 'Kinesthetic' },
+      { mode: 'V', label: 'จัดวางเป็นภาพ สี หรือแผนผังความคิด', hint: 'สายดูภาพ' },
+      { mode: 'A', label: 'พูดทวนออกเสียงหรือเล่าให้เพื่อนฟัง', hint: 'สายฟังเล่า' },
+      { mode: 'R', label: 'พิมพ์สรุปสั้นๆ ด้วยภาษาของตัวเอง', hint: 'สายอ่านสรุป' },
+      { mode: 'K', label: 'ทำแบบฝึกหัดโต้ตอบทีละขั้น', hint: 'สายลองทำจริง' },
     ],
   },
   {
     id: 'q3',
-    prompt: '3. ตอนเรียนจบ 1 ภารกิจ อยากให้เพื่อนคู่เรียนช่วยแบบใด?',
+    prompt: '3. ตอนเรียนจบ 1 บทเรียน อยากให้เพื่อนคู่เรียนช่วยแบบไหน?',
     options: [
-      { mode: 'V', label: 'โชว์การ์ดสรุปภาพสวยๆ ให้เซฟเก็บ', hint: 'Visual' },
-      { mode: 'A', label: 'ทักเชียร์ด้วยน้ำเสียงเป็นกันเอง', hint: 'Aural' },
-      { mode: 'R', label: 'ตรวจประโยคสรุป 1 บรรทัดที่เราเขียน', hint: 'Read/Write' },
-      { mode: 'K', label: 'ให้ลองปรับค่า/จับคู่เช็กว่าใช้เป็นจริง', hint: 'Kinesthetic' },
+      { mode: 'V', label: 'โชว์การ์ดสรุปภาพสวยๆ ให้เซฟเก็บ', hint: 'สายดูภาพ' },
+      { mode: 'A', label: 'ทักเชียร์ด้วยน้ำเสียงเป็นกันเอง', hint: 'สายฟังเล่า' },
+      { mode: 'R', label: 'ช่วยดูสรุป 1 บรรทัดที่เราเขียน', hint: 'สายอ่านสรุป' },
+      { mode: 'K', label: 'ให้ลองปรับค่า/จับคู่เช็กว่าใช้เป็นจริง', hint: 'สายลองทำจริง' },
     ],
   },
 ];
@@ -66,23 +66,23 @@ const VARK_META: Record<
   { title: string; desc: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   V: {
-    title: 'V · Visual (การมองเห็น)',
+    title: 'สายดูภาพ',
     desc: 'เน้นแผนภาพ ปรับค่าเห็นผลทันที และการ์ดเปรียบเทียบ',
     icon: Eye,
   },
   A: {
-    title: 'A · Aural (การฟังและเล่า)',
-    desc: 'เน้นบทสนทนา จับคู่แนวคิด และอธิบายแบบเพื่อนเล่าให้ฟัง',
+    title: 'สายฟังเล่า',
+    desc: 'เน้นการฟังสรุปสั้นๆ อธิบายสบายๆ เหมือนเพื่อนเล่าให้ฟัง',
     icon: Headphones,
   },
   R: {
-    title: 'R · Read/Write (การอ่าน-เขียน)',
-    desc: 'เน้น Cheat Sheet 3 บรรทัดที่คมชัดและสรุปกลับ 1 ประโยค',
+    title: 'สายอ่านสรุป',
+    desc: 'เน้นสรุปสั้น 3 บรรทัดที่เข้าใจง่าย และจดสรุปกลับ 1 ประโยค',
     icon: BookOpen,
   },
   K: {
-    title: 'K · Kinesthetic (ลงมือทำ)',
-    desc: 'เน้น Interactive Matching และทดลองปรับพารามิเตอร์จริง',
+    title: 'สายลองทำจริง',
+    desc: 'เน้นเกมจับคู่และทดลองปรับค่าด้วยตัวเอง',
     icon: Wrench,
   },
 };
@@ -133,11 +133,11 @@ export default function OnboardingPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userHash) {
-      setError('ยังไม่พบตัวระบุผู้ใช้จาก LINE LIFF กรุณากลับไปหน้าแรกเพื่อเชื่อมต่ออีกครั้ง');
+      setError('ยังไม่พบข้อมูลผู้ใช้จาก LINE กรุณากลับไปหน้าแรกเพื่อลองเชื่อมต่ออีกครั้ง');
       return;
     }
     if (!consentCore) {
-      setError('กรุณาให้ความยินยอมหลัก (ข้อ 1) เพื่อเริ่มใช้งานตามมาตรฐาน PDPA มาตรา 19');
+      setError('กรุณาติ๊กยินยอมข้อ 1 เพื่อเริ่มใช้งาน');
       return;
     }
 
@@ -172,7 +172,7 @@ export default function OnboardingPage() {
     return (
       <AppShell
         title="ยินดีต้อนรับสู่ 1st-ep"
-        subtitle="ตั้งค่าโปรไฟล์และ PDPA เรียบร้อยแล้ว"
+        subtitle="ตั้งค่าโปรไฟล์และความเป็นส่วนตัวเรียบร้อยแล้ว"
         varkMode={createdProfile.varkMode}
         showBottomNav={false}
       >
@@ -186,7 +186,7 @@ export default function OnboardingPage() {
                 พร้อมเริ่มภารกิจแรกแล้ว, {createdProfile.displayName}!
               </h1>
               <p className="text-xs text-[#52525B]">
-                สิทธิ์ PDPA ของคุณถูกบันทึกแบบแยกความยินยอมเรียบร้อย
+                บันทึกการตั้งค่าความเป็นส่วนตัวของคุณเรียบร้อยแล้ว
               </p>
             </div>
           </div>
@@ -194,23 +194,22 @@ export default function OnboardingPage() {
           <div className="rounded-2xl bg-[#FAF8F5] border border-[#E7E1D4] p-4 space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-[#92400E]">
               <MetaIcon className="w-4 h-4 text-[#F59E0B]" />
-              <span>โหมดแนะนำเริ่มต้น: {VARK_META[createdProfile.varkMode].title}</span>
+              <span>สไตล์ที่เหมาะกับคุณ: {VARK_META[createdProfile.varkMode].title}</span>
             </div>
             <p className="text-xs text-[#52525B] leading-relaxed">
-              {VARK_META[createdProfile.varkMode].desc} — คุณสามารถสลับเป็น V/A/R/K
-              อื่นได้ทุกเมื่อที่หน้า Mission หรือใน LINE Rich Menu
+              {VARK_META[createdProfile.varkMode].desc} — คุณเปลี่ยนสไตล์การเรียนได้ตลอดเวลาที่หน้าภารกิจหรือในเมนู LINE
             </p>
           </div>
 
           <div className="rounded-2xl border border-[#E7E1D4] p-4 space-y-1.5 text-xs text-[#52525B]">
-            <p className="font-semibold text-[#18181B]">สรุปความยินยอม PDPA:</p>
-            <p>• ระบบหลัก & คลัง Skill Proof (90 วัน): เปิดใช้งาน</p>
+            <p className="font-semibold text-[#18181B]">สรุปการตั้งค่าความเป็นส่วนตัว:</p>
+            <p>• ระบบหลัก & คลังสรุปการเรียน (เก็บสูงสุด 90 วัน): เปิดใช้งาน</p>
             <p>
-              • AI ปรับเนื้อหาอัตโนมัติ (Gemini Paid Tier):{' '}
-              {createdProfile.consentAi ? 'ยินยอม' : 'ใช้ชุดข้อมูลออฟไลน์แทน'}
+              • ช่วยจัดบทเรียน 3 นาทีตามหัวข้อที่คุณพิมพ์:{' '}
+              {createdProfile.consentAi ? 'ยินยอม (ไม่นำข้อมูลไปฝึก AI)' : 'ใช้บทเรียนที่มีอยู่แล้วแทน'}
             </p>
             <p>
-              • สถิติไม่ระบุตัวตน:{' '}
+              • สถิติภาพรวมแบบไม่ระบุตัวตน:{' '}
               {createdProfile.consentAnalytics ? 'ยินยอม' : 'ไม่เปิดใช้งาน'}
             </p>
           </div>
@@ -231,7 +230,7 @@ export default function OnboardingPage() {
   return (
     <AppShell
       title="เริ่มต้นใช้งาน · 1st-ep"
-      subtitle="PDPA มาตรา 19 & แบบเลือกสไตล์ VARK (15 วินาที)"
+      subtitle="ตั้งค่าความเป็นส่วนตัว & เลือกสไตล์ที่ชอบ (15 วินาที)"
       varkMode={previewMode}
       showBottomNav={false}
     >
@@ -263,10 +262,10 @@ export default function OnboardingPage() {
             </div>
             <div>
               <h2 className="text-sm font-bold text-[#18181B]">
-                ความยินยอมข้อมูลส่วนบุคคล (PDPA มาตรา 19)
+                ความเป็นส่วนตัวและความปลอดภัยของข้อมูล
               </h2>
               <p className="text-xs text-[#52525B] mt-0.5 leading-relaxed">
-                เลือกความยินยอมแยกเป็นรายวัตถุประสงค์อย่างเป็นอิสระ
+                คุณเลือกอนุญาตแต่ละข้อได้อย่างอิสระ
               </p>
             </div>
           </div>
@@ -281,11 +280,10 @@ export default function OnboardingPage() {
               />
               <div className="text-xs leading-relaxed">
                 <span className="font-bold text-[#18181B]">
-                  1. บริการหลักและคลัง Skill Proof (จำเป็น)
+                  1. บันทึกสไตล์และคลังสรุปการเรียน (จำเป็น)
                 </span>
                 <p className="text-[#52525B] mt-0.5">
-                  จัดเก็บตัวระบุแบบแฮช (<code className="text-[11px]">userHash</code>),
-                  โหมด VARK และสรุปการเรียน 1 บรรทัดโดยคัดกรอง PII ออกอัตโนมัติ
+                  เก็บข้อมูลแบบไม่ระบุตัวตนจริง และซ่อนเบอร์โทร/อีเมลให้อัตโนมัติเพื่อความปลอดภัย
                 </p>
               </div>
             </label>
@@ -299,10 +297,10 @@ export default function OnboardingPage() {
               />
               <div className="text-xs leading-relaxed">
                 <span className="font-bold text-[#18181B]">
-                  2. ปรับบทเรียนด้วย AI (เลือกได้ · Optional)
+                  2. ช่วยจัดบทเรียน 3 นาทีตามหัวข้อที่คุณพิมพ์ (เลือกได้)
                 </span>
                 <p className="text-[#52525B] mt-0.5">
-                  อนุญาตให้ส่งเฉพาะชื่อหัวข้อที่อยากเรียนไปยัง Gemini AI เพื่อจัดทำบทเรียน 3 นาที
+                  ส่งเฉพาะชื่อหัวข้อที่คุณอยากเรียนเพื่อจัดทำบทเรียนให้ โดยไม่นำข้อมูลไปฝึก AI
                 </p>
               </div>
             </label>
@@ -316,22 +314,32 @@ export default function OnboardingPage() {
               />
               <div className="text-xs leading-relaxed">
                 <span className="font-bold text-[#18181B]">
-                  3. สถิติภาพรวมแบบไม่ระบุตัวตน (เลือกได้ · Optional)
+                  3. สถิติภาพรวมแบบไม่ระบุตัวตน (เลือกได้)
                 </span>
                 <p className="text-[#52525B] mt-0.5">
-                  ช่วยวัดอัตราการเรียนจบ 3 นาทีเพื่อพัฒนาคุณภาพเทมเพลตการสอน
+                  ช่วยดูว่าบทเรียนไหนเรียนจบง่าย เพื่อนำไปพัฒนาเนื้อหาให้ดีขึ้น
                 </p>
               </div>
             </label>
           </div>
 
-          <div className="rounded-xl bg-[#FEF3C7]/60 border border-[#F59E0B]/30 p-3 flex items-start gap-2 text-[11px] text-[#78350F] leading-relaxed">
-            <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#D97706]" />
-            <span>
-              <strong>นโยบาย 90 วัน & Gemini Paid Tier:</strong> ข้อมูลมีอายุจัดเก็บสูงสุด 90 วัน
-              การประมวลผล AI ใช้ Paid Tier ที่ไม่นำข้อมูลไปฝึกสอนโมเดลสาธารณะ และคุณลบข้อมูลทั้งหมดได้ทันทีตาม{' '}
-              <strong>PDPA มาตรา 33</strong>
-            </span>
+          <div className="rounded-xl bg-[#FEF3C7]/60 border border-[#F59E0B]/30 p-3 space-y-2 text-[11px] text-[#78350F] leading-relaxed">
+            <div className="flex items-start gap-2">
+              <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#D97706]" />
+              <span>
+                เก็บข้อมูลแบบไม่ระบุตัวตนจริง สูงสุด 90 วัน ไม่นำข้อมูลไปฝึก AI และคุณลบข้อมูลทั้งหมดได้ทุกเมื่อ
+              </span>
+            </div>
+            <details className="pl-5 text-[11px] text-[#78350F]/90">
+              <summary className="cursor-pointer font-semibold select-none">
+                รายละเอียดเพิ่มเติมด้านความปลอดภัย (PDPA)
+              </summary>
+              <p className="mt-1 leading-relaxed">
+                ขอความยินยอมแยกตามวัตถุประสงค์ตาม PDPA มาตรา 19, จัดเก็บตัวระบุแบบแฮช (userHash),
+                ประมวลผลผ่าน Gemini Paid Tier ที่ไม่นำข้อมูลไปฝึกสอนโมเดลสาธารณะ, ซ่อนข้อมูลส่วนบุคคล (PII) อัตโนมัติ
+                และลบข้อมูลทั้งหมดได้ทันทีตาม PDPA มาตรา 33
+              </p>
+            </details>
           </div>
         </section>
 
@@ -340,15 +348,15 @@ export default function OnboardingPage() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-[#18181B]">
-                เลือกรูปแบบสื่อที่ชอบ (3 ข้อ · 15 วินาที)
+                เลือกสไตล์การเรียนที่ชอบ (3 ข้อ · 15 วินาที)
               </h2>
               <p className="text-[11px] text-[#52525B] mt-0.5">
-                ไม่ใช่การตัดสินตายตัว — สลับโหมด V/A/R/K ได้ตลอดเวลา
+                เปลี่ยนสไตล์ได้ตลอดเวลา ไม่ต้องกังวล
               </p>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/15 px-2.5 py-1 text-[11px] font-bold text-[#92400E] shrink-0">
               <PreviewIcon className="w-3.5 h-3.5 text-[#F59E0B]" />
-              <span>{previewMode}</span>
+              <span>{VARK_META[previewMode].title}</span>
             </span>
           </div>
 
@@ -380,7 +388,7 @@ export default function OnboardingPage() {
                               : 'bg-white text-[#71717A] border border-[#E7E1D4]'
                           }`}
                         >
-                          {opt.mode}
+                          {opt.hint}
                         </span>
                       </button>
                     );
@@ -406,7 +414,7 @@ export default function OnboardingPage() {
           <span>
             {submitting
               ? 'กำลังบันทึกโปรไฟล์...'
-              : 'บันทึกความยินยอม & เริ่มใช้งาน'}
+              : 'บันทึกและเริ่มใช้งาน'}
           </span>
         </button>
       </form>

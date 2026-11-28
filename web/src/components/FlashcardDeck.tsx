@@ -68,7 +68,7 @@ export function FlashcardDeck({ pairs, onStartMatchingGame }: FlashcardDeckProps
       {/* Progress Dots */}
       <div className="flex items-center justify-between gap-2 px-1">
         <span className="text-xs font-bold text-[#18181B]">
-          Flashcard {safeIndex + 1} / {pairs.length}
+          การ์ดคำศัพท์ {safeIndex + 1} / {pairs.length}
         </span>
         <div className="flex items-center gap-1.5">
           {pairs.map((p, idx) => {

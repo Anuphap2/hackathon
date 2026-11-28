@@ -17,13 +17,27 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StarCharacter } from '@/components/StarCharacter';
-import type { ProofArtifact, VarkMode } from '@/lib/api';
+import type { ProofArtifact, TemplateType, VarkMode } from '@/lib/api';
 import { deleteUser, getPortfolio } from '@/lib/api';
 import {
   clearAllLocalData,
   initLiff,
   sendLiffMessages,
 } from '@/lib/liff-client';
+
+const VARK_LABELS: Record<VarkMode, string> = {
+  V: 'สายดูภาพ',
+  A: 'สายฟังเล่า',
+  R: 'สายอ่านสรุป',
+  K: 'สายลองทำจริง',
+};
+
+const TEMPLATE_LABELS: Record<TemplateType, string> = {
+  matching: 'เกมจับคู่',
+  visual: 'ภาพเคลื่อนไหว',
+  read: 'สรุปอ่านง่าย',
+  audio: 'ฟังเล่าเรื่อง',
+};
 
 export default function PortfolioPage() {
   const router = useRouter();
@@ -52,7 +66,7 @@ export default function PortfolioPage() {
       setStats(data.stats);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'ไม่สามารถโหลดคลัง Skill Proof ได้'
+        err instanceof Error ? err.message : 'ไม่สามารถโหลดคลังสรุปการเรียนได้'
       );
     } finally {
       setLoading(false);
@@ -95,8 +109,8 @@ export default function PortfolioPage() {
 
   return (
     <AppShell
-      title="คลัง Skill Proof"
-      subtitle="หลักฐานความเข้าใจ 1 บรรทัด (PII-Redacted)"
+      title="คลังสรุปการเรียน"
+      subtitle="การ์ดสรุป 1 บรรทัดของคุณ ซ่อนข้อมูลส่วนตัวให้อัตโนมัติ"
       varkMode={stats.varkMode}
     >
       <div className="space-y-5">
@@ -108,7 +122,7 @@ export default function PortfolioPage() {
             size="sm"
             speech={
               stats.totalProofs > 0
-                ? `คุณสะสมบันทึกการเรียนไปแล้ว ${stats.totalProofs} ชิ้น! ไปต่อขั้นถัดไปบน Roadmap กันไหม?`
+                ? `คุณสะสมสรุปการเรียนไปแล้ว ${stats.totalProofs} ชิ้น! ไปต่อขั้นถัดไปบนแผนการเรียนกันไหม?`
                 : 'มาเริ่มภารกิจแรก 3 นาทีเพื่อปลดล็อกเลเวลของน้องดาวกัน!'
             }
           />
@@ -118,7 +132,7 @@ export default function PortfolioPage() {
               className="inline-flex items-center gap-1.5 text-xs font-bold text-[#05A847] hover:underline"
             >
               <Compass className="w-3.5 h-3.5" />
-              <span>ไปภารกิจถัดไปบน Roadmap</span>
+              <span>ไปขั้นถัดไปบนแผนการเรียน</span>
             </Link>
           </div>
         </section>
@@ -132,7 +146,7 @@ export default function PortfolioPage() {
             <p className="text-lg font-bold text-[#18181B]">
               {stats.totalProofs}
             </p>
-            <p className="text-[11px] text-[#71717A]">การ์ดผลงาน</p>
+            <p className="text-[11px] text-[#71717A]">การ์ดสรุป</p>
           </div>
 
           <div className="rounded-2xl border border-[#E7E1D4] bg-white p-3.5 text-center">
@@ -149,10 +163,10 @@ export default function PortfolioPage() {
             <div className="w-7 h-7 mx-auto mb-1.5 rounded-lg bg-[#18181B]/8 text-[#18181B] flex items-center justify-center">
               <Sparkles className="w-4 h-4" />
             </div>
-            <p className="text-lg font-bold text-[#18181B]">
-              {stats.varkMode}
+            <p className="text-xs font-bold text-[#18181B] leading-tight py-1">
+              {VARK_LABELS[stats.varkMode]}
             </p>
-            <p className="text-[11px] text-[#71717A]">โหมด VARK</p>
+            <p className="text-[11px] text-[#71717A]">สไตล์ที่ชอบ</p>
           </div>
         </section>
 
@@ -173,7 +187,7 @@ export default function PortfolioPage() {
             </div>
             <div className="space-y-1">
               <p className="text-sm font-bold text-[#18181B]">
-                ยังไม่มี Skill Proof ในคลังของคุณ
+                ยังไม่มีสรุปการเรียนในคลังของคุณ
               </p>
               <p className="text-xs text-[#52525B]">
                 ทำภารกิจ 3 นาทีแล้วสรุปความเข้าใจ 1 บรรทัดเพื่อรับการ์ดใบแรก
@@ -202,7 +216,8 @@ export default function PortfolioPage() {
                         สำเร็จแล้ว
                       </span>
                       <span className="rounded-full bg-[#FAF8F5] border border-[#E7E1D4] px-2 py-0.5 text-[10px] font-semibold text-[#52525B]">
-                        {art.templateType} · {art.varkMode}
+                        {TEMPLATE_LABELS[art.templateType] || art.templateType} ·{' '}
+                        {VARK_LABELS[art.varkMode] || art.varkMode}
                       </span>
                     </div>
                     <h3 className="text-sm font-bold text-[#18181B] leading-snug">
@@ -218,14 +233,12 @@ export default function PortfolioPage() {
                 {art.redactedPiiTypes && art.redactedPiiTypes.length > 0 && (
                   <div className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 text-[11px] font-medium text-amber-800">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#F59E0B]" />
-                    <span>
-                      ตัดข้อมูลส่วนบุคคลอัตโนมัติ: {art.redactedPiiTypes.join(', ')}
-                    </span>
+                    <span>ซ่อนเบอร์โทร/อีเมลให้อัตโนมัติเพื่อความปลอดภัย</span>
                   </div>
                 )}
 
                 <p className="text-xs text-[#52525B] leading-relaxed">
-                  <strong className="text-[#18181B]">คำแนะนำเพื่อนคู่เรียน:</strong>{' '}
+                  <strong className="text-[#18181B]">คำแนะนำจากเพื่อนคู่เรียน:</strong>{' '}
                   {art.auditorFeedback}
                 </p>
 
@@ -242,7 +255,7 @@ export default function PortfolioPage() {
                     className="inline-flex items-center gap-1 rounded-xl border border-[#E7E1D4] bg-[#FAF8F5] px-2.5 py-1.5 text-[11px] font-semibold text-[#18181B] hover:border-[#06C755] hover:text-[#05A847] transition-colors cursor-pointer"
                   >
                     <Send className="w-3 h-3" />
-                    <span>ส่งเข้าแชท LINE OA</span>
+                    <span>ส่งการ์ดเก็บไว้ในแชท LINE</span>
                   </button>
                 </div>
               </article>
@@ -256,13 +269,21 @@ export default function PortfolioPage() {
             <div className="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
               <ShieldAlert className="w-4 h-4" />
             </div>
-            <div>
+            <div className="space-y-1">
               <h2 className="text-xs font-bold text-[#18181B]">
-                สิทธิในการลบข้อมูล (PDPA มาตรา 33)
+                ลบข้อมูลทั้งหมดของคุณ
               </h2>
-              <p className="text-[11px] text-[#52525B] mt-0.5 leading-relaxed">
-                ข้อมูลทั้งหมดมีอายุอัตโนมัติ 90 วัน หรือกดลบข้อมูลทั้งหมดของคุณออกจากฐานข้อมูลและเบราว์เซอร์ได้ทันที
+              <p className="text-[11px] text-[#52525B] leading-relaxed">
+                ข้อมูลจะถูกลบอัตโนมัติใน 90 วัน หรือคุณสามารถกดลบข้อมูลทั้งหมดได้ทุกเมื่อ
               </p>
+              <details className="text-[11px] text-[#71717A]">
+                <summary className="cursor-pointer font-semibold select-none">
+                  รายละเอียดเพิ่มเติมด้านความปลอดภัย (PDPA)
+                </summary>
+                <p className="mt-1 leading-relaxed">
+                  ใช้สิทธิในการลบข้อมูลส่วนบุคคลตาม PDPA มาตรา 33 ระบบจะลบโปรไฟล์และคลังสรุปการเรียนทั้งหมดออกจากฐานข้อมูลและเบราว์เซอร์ของคุณทันที
+                </p>
+              </details>
             </div>
           </div>
 
@@ -295,7 +316,7 @@ export default function PortfolioPage() {
                   ยืนยันลบข้อมูลทั้งหมดทันที?
                 </h3>
                 <p className="text-xs text-[#52525B] mt-1 leading-relaxed">
-                  โปรไฟล์ VARK และการ์ด Skill Proof ทั้งหมดของคุณจะถูกลบถาวรตามสิทธิ PDPA มาตรา 33 และไม่สามารถกู้คืนได้
+                  โปรไฟล์ สไตล์การเรียน และการ์ดสรุปการเรียนทั้งหมดของคุณจะถูกลบถาวรและไม่สามารถกู้คืนได้
                 </p>
               </div>
             </div>

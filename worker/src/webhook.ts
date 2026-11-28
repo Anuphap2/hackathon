@@ -156,10 +156,10 @@ export interface WebhookResult {
 }
 
 const VARK_LABELS: Record<VarkMode, string> = {
-  V: 'Visual (ภาพและแผนภาพ)',
-  A: 'Aural (เสียงและการเล่าเรื่อง)',
-  R: 'Read/Write (สรุปสั้นและจดบันทึก)',
-  K: 'Kinesthetic (จับคู่และลงมือทำ)'
+  V: 'สายดูภาพ (V)',
+  A: 'สายฟังเล่า (A)',
+  R: 'สายอ่านสรุป (R)',
+  K: 'สายลองทำจริง (K)'
 };
 
 const PRESET_TOPIC_SHORT_LABELS: Record<string, string> = {
@@ -392,7 +392,7 @@ export async function handleLineWebhook(params: {
     });
     eventBundles.push(
       makeBotFlexMessage(
-        '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
+        '1st-ep (SparkStep) · บทเรียนสั้น 3 นาที ในรูปแบบที่เข้าใจง่ายสำหรับคุณ',
         buildWelcomeIntroFlexMessage(params.env, params.requestUrl),
         skipQuizQuickReplies()
       )
@@ -416,7 +416,7 @@ export async function handleLineWebhook(params: {
     }
     eventBundles.push(
       makeBotFlexMessage(
-        `เลือกภารกิจ 3 นาที (โหมด ${varkMode}) หรือพิมพ์หัวข้อที่อยากเรียน`,
+        `เลือกบทเรียน 3 นาที (${VARK_LABELS[varkMode]}) หรือพิมพ์หัวข้อที่อยากเรียน`,
         buildTopicCarouselFlexMessage(varkMode),
         topicQuickReplies()
       )
@@ -468,11 +468,11 @@ export async function handleLineWebhook(params: {
 
     paramsMission.eventBundles.push(
       makeBotFlexMessage(
-        `ภารกิจ ${mission.tags['[[ESTIMATED_MIN]]']} นาที: ${mission.tags['[[TOPIC_TITLE]]']}`,
+        `บทเรียน ${mission.tags['[[ESTIMATED_MIN]]']} นาที: ${mission.tags['[[TOPIC_TITLE]]']}`,
         buildMissionFlexMessage(mission, params.env),
         [
           { label: 'เปลี่ยนหัวข้อ', actionData: 'action=start_mission' },
-          { label: 'เปลี่ยนโหมด VARK', actionData: 'action=vark_menu' }
+          { label: 'เปลี่ยนสไตล์เรียน', actionData: 'action=vark_menu' }
         ]
       )
     );
@@ -509,7 +509,7 @@ export async function handleLineWebhook(params: {
       if (action === 'pdpa_policy') {
         eventBundles.push(
           makeBotTextMessage(
-            'นโยบาย PDPA 1st-ep: 1) เก็บข้อมูลเท่าที่จำเป็น 90 วัน 2) ลบ PII อัตโนมัติก่อนบันทึก 3) ใช้ Gemini Paid Tier ไม่เทรนโมเดล 4) ลบข้อมูลทันทีได้ทุกเมื่อ (มาตรา 33)',
+            'ความคุ้มครองข้อมูลของคุณ: 1) เก็บข้อมูลเท่าที่จำเป็นเพียง 90 วัน 2) ซ่อนข้อมูลส่วนตัวให้อัตโนมัติ (เช่น เบอร์โทร/อีเมล) ก่อนบันทึก 3) ไม่นำข้อมูลของคุณไปใช้ฝึกสอนระบบ 4) ลบข้อมูลทั้งหมดของคุณได้ทันทีทุกเมื่อ',
             [
               { label: 'ยินยอมและไปต่อ', actionData: 'action=pdpa_accept' },
               { label: 'ลบข้อมูลทั้งหมด', actionData: 'action=pdpa_delete' }
@@ -527,7 +527,7 @@ export async function handleLineWebhook(params: {
         });
         eventBundles.push(
           makeBotFlexMessage(
-            'แบบทดสอบ VARK (3 ข้อ) · ปัดซ้าย-ขวาเพื่อตอบให้ครบทั้ง 3 ข้อ',
+            'ค้นหาสไตล์การเรียน (3 ข้อ) · ปัดซ้าย-ขวาเพื่อตอบให้ครบทั้ง 3 ข้อ',
             buildVarkQuizCarouselFlexMessage(),
             skipQuizQuickReplies()
           )
@@ -587,7 +587,7 @@ export async function handleLineWebhook(params: {
           await sendTopicPicker(
             userHash,
             varkMode,
-            `วิเคราะห์สไตล์เรียบร้อย! โหมดของคุณคือ ${varkMode} — ${VARK_LABELS[varkMode]}\nเลือกภารกิจ 3 นาทีจากการ์ดด้านล่าง หรือพิมพ์หัวข้อที่อยากเรียนส่งมาได้เลย`,
+            `รู้สไตล์การเรียนของคุณแล้ว! คุณคือ ${VARK_LABELS[varkMode]}\nเลือกบทเรียน 3 นาทีจากการ์ดด้านล่าง หรือพิมพ์เรื่องที่อยากเรียนส่งมาได้เลย`,
             eventBundles
           );
         }
@@ -611,16 +611,16 @@ export async function handleLineWebhook(params: {
         if (proofs.length === 0) {
           eventBundles.push(
             makeBotTextMessage(
-              'ยังไม่มี Verified Micro-Artifact ในคลัง ลองทำภารกิจแรก 3 นาทีแล้วสรุป 1 บรรทัดดูสิ!',
+              'ยังไม่มีการ์ดสรุปการเรียนในคลัง ลองเริ่มบทเรียนแรก 3 นาทีแล้วสรุป 1 บรรทัดดูสิ!',
               [{ label: 'เริ่มภารกิจ 3 นาที', actionData: 'action=start_mission' }]
             )
           );
         } else {
           eventBundles.push(
             makeBotFlexMessage(
-              `คลัง Skill Proof (${proofs.length} ชิ้น)`,
+              `คลังสรุปการเรียน (${proofs.length} ชิ้น)`,
               buildPortfolioCarouselFlexMessage(proofs, params.env),
-              [{ label: 'ทำภารกิจถัดไป', actionData: 'action=start_mission' }]
+              [{ label: 'เรียนเรื่องถัดไป', actionData: 'action=start_mission' }]
             )
           );
         }
@@ -628,7 +628,7 @@ export async function handleLineWebhook(params: {
         const current = existingUser?.varkMode ?? 'V';
         eventBundles.push(
           makeBotFlexMessage(
-            `เปลี่ยนโหมด VARK (ปัจจุบัน: ${current})`,
+            `เปลี่ยนสไตล์การเรียน (ปัจจุบัน: ${VARK_LABELS[current]})`,
             buildVarkMenuFlexMessage(current)
           )
         );
@@ -639,17 +639,17 @@ export async function handleLineWebhook(params: {
           updatedVarkMode = rawMode;
           eventBundles.push(
             makeBotTextMessage(
-              `อัปเดตโหมดเป็น ${rawMode} (${VARK_LABELS[rawMode]}) เรียบร้อย! ภารกิจถัดไปจะจัด Template ให้เข้ากับสไตล์นี้ทันที`,
+              `เปลี่ยนเป็น ${VARK_LABELS[rawMode]} เรียบร้อย! บทเรียนถัดไปจะปรับรูปแบบให้เข้ากับคุณทันที`,
               [{ label: 'เริ่มภารกิจ 3 นาที', actionData: 'action=start_mission' }]
             )
           );
         } else {
-          eventBundles.push(makeBotTextMessage('โหมด VARK ไม่ถูกต้อง กรุณาเลือก V, A, R หรือ K'));
+          eventBundles.push(makeBotTextMessage('รูปแบบการเรียนไม่ถูกต้อง กรุณาเลือกใหม่อีกครั้ง'));
         }
       } else if (action === 'pdpa_menu') {
         eventBundles.push(
           makeBotFlexMessage(
-            'จัดการข้อมูลส่วนบุคคล & PDPA มาตรา 33',
+            'จัดการข้อมูลส่วนตัวของคุณ',
             buildPdpaMenuFlexMessage(params.env)
           )
         );
@@ -658,14 +658,14 @@ export async function handleLineWebhook(params: {
         deletedUser = true;
         eventBundles.push(
           makeBotTextMessage(
-            'ลบข้อมูลโปรไฟล์ ประวัติแชท และคลัง Micro-Artifacts ทั้งหมดของคุณออกจากระบบทันทีตาม PDPA มาตรา 33 เรียบร้อยแล้ว หากต้องการเริ่มต้นใหม่สามารถกดยินยอมอีกครั้งได้ทุกเมื่อ',
+            'ลบข้อมูลทั้งหมดของคุณได้ทันทีเรียบร้อยแล้ว (ทั้งโปรไฟล์ ประวัติแชท และคลังสรุปการเรียน) หากต้องการเริ่มต้นใหม่สามารถกดยินยอมอีกครั้งได้ทุกเมื่อ',
             [{ label: 'เริ่มใหม่อีกครั้ง', actionData: 'action=start_mission' }]
           )
         );
       } else {
         eventBundles.push(
           makeBotTextMessage(
-            'เลือกคำสั่งจาก Rich Menu ได้เลยครับ: เริ่มภารกิจ, คลัง Proof, โหมด VARK หรือ PDPA',
+            'เลือกเมนูด้านล่างได้เลยครับ: เริ่มบทเรียน, คลังสรุปการเรียน, เปลี่ยนสไตล์การเรียน หรือ จัดการข้อมูลของฉัน',
             [{ label: 'เริ่มภารกิจ 3 นาที', actionData: 'action=start_mission' }]
           )
         );
@@ -678,7 +678,7 @@ export async function handleLineWebhook(params: {
         const current = existingUser?.varkMode ?? 'V';
         eventBundles.push(
           makeBotFlexMessage(
-            `เปลี่ยนโหมด VARK (ปัจจุบัน: ${current})`,
+            `เปลี่ยนสไตล์การเรียน (ปัจจุบัน: ${VARK_LABELS[current]})`,
             buildVarkMenuFlexMessage(current)
           )
         );
@@ -689,7 +689,7 @@ export async function handleLineWebhook(params: {
       ) {
         eventBundles.push(
           makeBotFlexMessage(
-            'จัดการข้อมูลส่วนบุคคล & PDPA มาตรา 33',
+            'จัดการข้อมูลส่วนตัวของคุณ',
             buildPdpaMenuFlexMessage(params.env)
           )
         );
@@ -702,16 +702,16 @@ export async function handleLineWebhook(params: {
         if (proofs.length === 0) {
           eventBundles.push(
             makeBotTextMessage(
-              'ยังไม่มีบันทึกการเรียนในคลัง ลองทำภารกิจแรก 3 นาทีแล้วสรุป 1 บรรทัดดูสิ!',
+              'ยังไม่มีการ์ดสรุปการเรียนในคลัง ลองเริ่มบทเรียนแรก 3 นาทีแล้วสรุป 1 บรรทัดดูสิ!',
               [{ label: 'เริ่มภารกิจ 3 นาที', actionData: 'action=start_mission' }]
             )
           );
         } else {
           eventBundles.push(
             makeBotFlexMessage(
-              `คลัง Skill Proof (${proofs.length} ชิ้น)`,
+              `คลังสรุปการเรียน (${proofs.length} ชิ้น)`,
               buildPortfolioCarouselFlexMessage(proofs, params.env),
-              [{ label: 'ทำภารกิจถัดไป', actionData: 'action=start_mission' }]
+              [{ label: 'เรียนเรื่องถัดไป', actionData: 'action=start_mission' }]
             )
           );
         }
@@ -723,7 +723,7 @@ export async function handleLineWebhook(params: {
             session.state === 'quiz_1' ? 1 : session.state === 'quiz_2' ? 2 : 3;
           eventBundles.push(
             makeBotFlexMessage(
-              `แบบทดสอบ VARK (${step}/3): ${quizQuestionText(step)}`,
+              `ค้นหาสไตล์การเรียน (${step}/3): ${quizQuestionText(step)}`,
               buildVarkQuizFlexMessage(step),
               skipQuizQuickReplies()
             )
@@ -763,18 +763,18 @@ export async function handleLineWebhook(params: {
 
         const piiNote =
           artifact.redactedPiiTypes.length > 0
-            ? `ตรวจพบและซ่อน PII (${artifact.redactedPiiTypes.join(', ')}) เรียบร้อยแล้ว\n`
+            ? `ซ่อนข้อมูลส่วนตัวให้อัตโนมัติ (${artifact.redactedPiiTypes.join(', ')}) เรียบร้อยแล้ว\n`
             : '';
 
         eventBundles.push(makeBotTextMessage(`${piiNote}${artifact.auditorFeedback}`));
         eventBundles.push(
           makeBotFlexMessage(
-            `Verified Micro-Artifact: ${artifact.topicTitle}`,
+            `การ์ดสรุปการเรียน: ${artifact.topicTitle}`,
             artifact.flexMessage,
             [
-              { label: 'ทำภารกิจถัดไป', actionData: 'action=start_mission' },
-              { label: 'คลัง Skill Proof', actionData: 'action=open_portfolio' },
-              { label: 'เปลี่ยนโหมด VARK', actionData: 'action=vark_menu' }
+              { label: 'เรียนเรื่องถัดไป', actionData: 'action=start_mission' },
+              { label: 'คลังสรุปการเรียน', actionData: 'action=open_portfolio' },
+              { label: 'เปลี่ยนสไตล์เรียน', actionData: 'action=vark_menu' }
             ]
           )
         );

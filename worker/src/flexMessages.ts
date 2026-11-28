@@ -9,10 +9,10 @@ import {
 import { getLiffBaseUrl, getPublicAssetUrl, type WorkerEnv } from './env.js';
 
 const VARK_LABELS: Record<VarkMode, string> = {
-  V: 'Visual (ภาพและแผนภาพ)',
-  A: 'Aural (เสียงและการเล่าเรื่อง)',
-  R: 'Read/Write (สรุปสั้นและจดบันทึก)',
-  K: 'Kinesthetic (จับคู่และลงมือทำ)'
+  V: 'สายดูภาพ (V)',
+  A: 'สายฟังเล่า (A)',
+  R: 'สายอ่านสรุป (R)',
+  K: 'สายลองทำจริง (K)'
 };
 
 export const FLEX_CARD_THEME = {
@@ -367,7 +367,7 @@ export function buildWelcomeIntroFlexMessage(
   const imageUrl = getPublicAssetUrl('/images/learning-guide.png?v=5', env, requestUrl);
   return {
     type: 'flex',
-    altText: '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
+    altText: '1st-ep (SparkStep) · บทเรียนสั้น 3 นาที ในรูปแบบที่เข้าใจง่ายสำหรับคุณ',
     contents: {
       type: 'bubble',
       size: 'giga',
@@ -389,7 +389,7 @@ export function buildWelcomeIntroFlexMessage(
         spacing: 'sm',
         contents: [
           postbackButton(
-            'เริ่มแบบทดสอบ VARK',
+            'ค้นหาสไตล์การเรียนของฉัน',
             'action=start_vark_quiz',
             'primary',
             '#3A00F8'
@@ -449,20 +449,20 @@ export function quizQuestionText(step: 1 | 2 | 3): string {
 function buildVarkQuizBubble(step: 1 | 2 | 3): Record<string, unknown> {
   const question = quizQuestionText(step);
   return buildStandardFlexBubble({
-    eyebrow: `แบบทดสอบ VARK (${step}/3)`,
+    eyebrow: `ค้นหาสไตล์การเรียน (${step}/3)`,
     title: question,
     callout: {
       lines: [
         step < 3
           ? 'แตะเลือกคำตอบ แล้วปัดขวาเพื่อตอบข้อถัดไป:'
-          : 'แตะเลือกคำตอบข้อสุดท้าย เพื่อดูผลสไตล์ VARK:'
+          : 'แตะเลือกคำตอบข้อสุดท้าย เพื่อดูสไตล์การเรียนที่เหมาะกับคุณ:'
       ]
     },
     actions: [
-      postbackButton('ภาพ / แผนภาพ (V)', `action=quiz&q=${step}&ans=V`, 'secondary'),
-      postbackButton('ฟังเล่า / ตัวอย่าง (A)', `action=quiz&q=${step}&ans=A`, 'secondary'),
-      postbackButton('อ่านสรุป 3 บรรทัด (R)', `action=quiz&q=${step}&ans=R`, 'secondary'),
-      postbackButton('ลองทำ / จับคู่ (K)', `action=quiz&q=${step}&ans=K`, 'secondary')
+      postbackButton('สายดูภาพ (V)', `action=quiz&q=${step}&ans=V`, 'secondary'),
+      postbackButton('สายฟังเล่า (A)', `action=quiz&q=${step}&ans=A`, 'secondary'),
+      postbackButton('สายอ่านสรุป (R)', `action=quiz&q=${step}&ans=R`, 'secondary'),
+      postbackButton('สายลองทำจริง (K)', `action=quiz&q=${step}&ans=K`, 'secondary')
     ]
   });
 }
@@ -471,14 +471,14 @@ export function buildVarkQuizFlexMessage(step: 1 | 2 | 3): Record<string, unknow
   const question = quizQuestionText(step);
   return {
     type: 'flex',
-    altText: `แบบทดสอบ VARK (${step}/3): ${question}`,
+    altText: `ค้นหาสไตล์การเรียน (${step}/3): ${question}`,
     contents: buildVarkQuizBubble(step)
   };
 }
 
 export function buildVarkQuizCarouselFlexMessage(): Record<string, unknown> {
   return buildStandardFlexCarousel(
-    'แบบทดสอบ VARK (3 ข้อ) · ปัดซ้าย-ขวาเพื่อตอบให้ครบทั้ง 3 ข้อ',
+    'ค้นหาสไตล์การเรียน (3 ข้อ) · ปัดซ้าย-ขวาเพื่อตอบให้ครบทั้ง 3 ข้อ',
     [buildVarkQuizBubble(1), buildVarkQuizBubble(2), buildVarkQuizBubble(3)]
   );
 }
@@ -490,11 +490,11 @@ export function buildTopicCarouselFlexMessage(varkMode: VarkMode): Record<string
       title: topic.title,
       subtitle: topic.subtitle,
       callout: {
-        lines: [`จัดรูปแบบสำหรับโหมด ${varkMode}`]
+        lines: [`จัดบทเรียนสำหรับ${VARK_LABELS[varkMode]}`]
       },
       actions: [
         postbackButton(
-          'เริ่มภารกิจนี้',
+          'เริ่มบทเรียนนี้',
           `action=pick_topic&topicId=${topic.id}`,
           'primary',
           FLEX_CARD_THEME.primary
@@ -504,7 +504,7 @@ export function buildTopicCarouselFlexMessage(varkMode: VarkMode): Record<string
   );
 
   return buildStandardFlexCarousel(
-    `เลือกภารกิจ 3 นาที (โหมด ${varkMode}) หรือพิมพ์หัวข้อที่อยากเรียน`,
+    `เลือกบทเรียน 3 นาที (${VARK_LABELS[varkMode]}) หรือพิมพ์หัวข้อที่อยากเรียน`,
     bubbles
   );
 }
@@ -581,7 +581,7 @@ export function buildMissionFlexMessage(
 
   if (mission.source === 'crew_grounded') {
     lines.push({
-      text: 'AI Crew + แหล่งอ้างอิงจริง',
+      text: 'สรุปจากแหล่งข้อมูลอ้างอิง (AI Crew + แหล่งอ้างอิงจริง)',
       tone: 'accent',
       bold: true,
       size: 'xxs'
@@ -597,10 +597,10 @@ export function buildMissionFlexMessage(
   }
 
   const liffCtaLabels: Record<MissionTagPayload['templateType'], string> = {
-    matching: 'เล่นเกมใน LINE (LIFF)',
-    visual: 'ดูแอนิเมชัน (LIFF)',
-    audio: 'ฟังแทนอ่าน (LIFF)',
-    read: 'เปิดเล่นใน LINE (LIFF)'
+    matching: 'เปิดหน้าเล่นเกม',
+    visual: 'เปิดดูภาพประกอบ',
+    audio: 'เปิดหน้าฟังเสียง',
+    read: 'เปิดหน้าบทเรียน'
   };
 
   const liffBase = getLiffBaseUrl(env);
@@ -608,7 +608,7 @@ export function buildMissionFlexMessage(
   if (liffBase) {
     actions.push(
       uriButton(
-        liffCtaLabels[mission.templateType] ?? 'เปิดเล่นใน LINE (LIFF)',
+        liffCtaLabels[mission.templateType] ?? 'เปิดหน้าบทเรียน',
         `${liffBase}/play/${mission.templateType}?topicId=${encodeURIComponent(mission.topicId)}`,
         'primary',
         FLEX_CARD_THEME.primary
@@ -621,9 +621,9 @@ export function buildMissionFlexMessage(
   actions.push(postbackButton('เปลี่ยนหัวข้อ', 'action=start_mission', 'secondary'));
 
   return buildStandardFlexMessage(
-    `ภารกิจ ${tags['[[ESTIMATED_MIN]]']} นาที: ${tags['[[TOPIC_TITLE]]']}`,
+    `บทเรียน ${tags['[[ESTIMATED_MIN]]']} นาที: ${tags['[[TOPIC_TITLE]]']}`,
     {
-      eyebrow: `~${tags['[[ESTIMATED_MIN]]']} นาที · VARK ${mission.varkMode}`,
+      eyebrow: `~${tags['[[ESTIMATED_MIN]]']} นาที · ${VARK_LABELS[mission.varkMode]}`,
       title: tags['[[TOPIC_TITLE]]'],
       subtitle: tags['[[TOPIC_SUBTITLE]]'],
       callout: tags['[[ELI12_ANALOGY]]']
@@ -634,7 +634,7 @@ export function buildMissionFlexMessage(
         : undefined,
       lines,
       highlight: {
-        label: 'ภารกิจส่งงาน',
+        label: 'ลองสรุปสั้นๆ',
         text: tags['[[QUIZ_PROMPT]]'],
         subtext: 'พิมพ์สรุป 1 บรรทัดส่งกลับมาในแชทนี้ได้เลย!'
       },
@@ -656,53 +656,53 @@ export function buildPortfolioCarouselFlexMessage(
   if (liffBase) {
     bubbles.push(
       buildStandardFlexBubble({
-        eyebrow: 'SKILL PROOF PORTFOLIO',
+        eyebrow: 'คลังสรุปการเรียน',
         title: `รวมทั้งหมด ${proofs.length} ชิ้น`,
         callout: {
-          lines: ['เปิดคลังใน LINE (LIFF) เพื่อดูประวัติทั้งหมดหรือจัดการข้อมูล PDPA ได้ทันที']
+          lines: ['เปิดดูประวัติการเรียนทั้งหมดหรือจัดการข้อมูลของคุณได้ทุกเมื่อ']
         },
         actions: [
-          uriButton('คลัง / PDPA (LIFF)', `${liffBase}/portfolio`, 'primary', FLEX_CARD_THEME.primary),
-          postbackButton('ทำภารกิจถัดไป', 'action=start_mission', 'secondary')
+          uriButton('เปิดคลังสรุปของฉัน', `${liffBase}/portfolio`, 'primary', FLEX_CARD_THEME.primary),
+          postbackButton('เรียนเรื่องถัดไป', 'action=start_mission', 'secondary')
         ]
       })
     );
   }
 
   return buildStandardFlexCarousel(
-    `คลัง Skill Proof ของคุณ (${proofs.length} Micro-Artifacts)`,
+    `คลังสรุปการเรียนของคุณ (${proofs.length} ชิ้น)`,
     bubbles
   );
 }
 
 export function buildVarkMenuFlexMessage(current: VarkMode): Record<string, unknown> {
-  return buildStandardFlexMessage(`เปลี่ยนโหมด VARK (ปัจจุบัน: ${current})`, {
-    eyebrow: `โหมดปัจจุบัน: ${current}`,
-    title: 'เลือกรูปแบบสื่อการเรียนที่ชอบ',
+  return buildStandardFlexMessage(`เปลี่ยนสไตล์การเรียน (ปัจจุบัน: ${VARK_LABELS[current]})`, {
+    eyebrow: `สไตล์ปัจจุบัน: ${VARK_LABELS[current]}`,
+    title: 'เลือกรูปแบบบทเรียนที่ชอบ',
     callout: {
-      lines: [`${VARK_LABELS[current]} — แตะปุ่มด้านล่างเพื่อสลับสไตล์ทันที`]
+      lines: [`${VARK_LABELS[current]} — แตะปุ่มด้านล่างเพื่อสลับรูปแบบทันที`]
     },
     actions: [
       postbackButton(
-        'V: Visual (ภาพ/แผนภาพ)',
+        'สายดูภาพ (V)',
         'action=set_vark&mode=V',
         current === 'V' ? 'primary' : 'secondary',
         current === 'V' ? FLEX_CARD_THEME.primary : undefined
       ),
       postbackButton(
-        'A: Aural (ฟังเล่า/เสียง)',
+        'สายฟังเล่า (A)',
         'action=set_vark&mode=A',
         current === 'A' ? 'primary' : 'secondary',
         current === 'A' ? FLEX_CARD_THEME.primary : undefined
       ),
       postbackButton(
-        'R: Read (อ่านสรุป/เขียน)',
+        'สายอ่านสรุป (R)',
         'action=set_vark&mode=R',
         current === 'R' ? 'primary' : 'secondary',
         current === 'R' ? FLEX_CARD_THEME.primary : undefined
       ),
       postbackButton(
-        'K: Kinesthetic (ลงมือทำ)',
+        'สายลองทำจริง (K)',
         'action=set_vark&mode=K',
         current === 'K' ? 'primary' : 'secondary',
         current === 'K' ? FLEX_CARD_THEME.primary : undefined
@@ -714,22 +714,22 @@ export function buildVarkMenuFlexMessage(current: VarkMode): Record<string, unkn
 export function buildPdpaMenuFlexMessage(env?: WorkerEnv): Record<string, unknown> {
   const liffBase = getLiffBaseUrl(env);
   const actions: Array<Record<string, unknown>> = [
-    postbackButton('ดูคลัง Skill Proof', 'action=open_portfolio', 'secondary'),
-    postbackButton('ลบข้อมูลทั้งหมดทันที', 'action=pdpa_delete', 'secondary')
+    postbackButton('ดูคลังสรุปการเรียน', 'action=open_portfolio', 'secondary'),
+    postbackButton('ลบข้อมูลทั้งหมดของคุณได้ทันที', 'action=pdpa_delete', 'secondary')
   ];
   if (liffBase) {
     actions.unshift(
-      uriButton('จัดการผ่าน LINE (LIFF)', `${liffBase}/portfolio`, 'primary', FLEX_CARD_THEME.primary)
+      uriButton('จัดการข้อมูลของฉัน', `${liffBase}/portfolio`, 'primary', FLEX_CARD_THEME.primary)
     );
   }
 
-  return buildStandardFlexMessage('จัดการข้อมูลส่วนบุคคล & PDPA มาตรา 33', {
-    eyebrow: 'PDPA PRIVACY CONTROL',
-    title: 'สิทธิ์จัดการข้อมูลของคุณ',
+  return buildStandardFlexMessage('จัดการข้อมูลส่วนตัวของคุณ', {
+    eyebrow: 'ความเป็นส่วนตัวของคุณ',
+    title: 'จัดการข้อมูลของคุณ',
     callout: {
       lines: [
-        '• ข้อมูลมีอายุจัดเก็บ 90 วัน และลบ PII อัตโนมัติก่อนบันทึก',
-        '• ใช้สิทธิ์ PDPA มาตรา 33 ลบโปรไฟล์และคลังทั้งหมดได้ทันที'
+        '• ซ่อนข้อมูลส่วนตัวให้อัตโนมัติ (เช่น เบอร์โทร อีเมล) ก่อนบันทึก และเก็บไว้เพียง 90 วัน',
+        '• ลบข้อมูลทั้งหมดของคุณได้ทันทีทุกเมื่อที่ต้องการ'
       ]
     },
     actions

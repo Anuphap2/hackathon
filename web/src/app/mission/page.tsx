@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Compass,
   Eye,
@@ -26,7 +27,6 @@ import { StarCharacter } from '@/components/StarCharacter';
 import type { MissionTagPayload, TemplateType, VarkMode } from '@/lib/api';
 import {
   PRESET_TOPICS,
-  formatMissionSourceLabel,
   generateMission,
   getUser,
   updateVark,
@@ -43,10 +43,10 @@ const VARK_OPTIONS: {
   short: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { mode: 'V', label: 'Visual', short: 'ภาพ/กราฟ', icon: Eye },
-  { mode: 'A', label: 'Aural', short: 'ฟัง/เล่า', icon: Headphones },
-  { mode: 'R', label: 'Read', short: 'อ่าน/เขียน', icon: BookOpen },
-  { mode: 'K', label: 'Kinesthetic', short: 'ลงมือทำ', icon: Wrench },
+  { mode: 'V', label: 'สายดูภาพ', short: 'แผนภาพ/กราฟ', icon: Eye },
+  { mode: 'A', label: 'สายฟังเล่า', short: 'ฟังสรุปสั้น', icon: Headphones },
+  { mode: 'R', label: 'สายอ่านสรุป', short: 'สรุป 3 บรรทัด', icon: BookOpen },
+  { mode: 'K', label: 'สายลองทำจริง', short: 'เกม/ทดลอง', icon: Wrench },
 ];
 
 const TEMPLATE_OPTIONS: {
@@ -54,17 +54,17 @@ const TEMPLATE_OPTIONS: {
   label: string;
   desc: string;
 }[] = [
-  { value: 'auto', label: 'Auto (Agent 1)', desc: 'จัดเส้นทางตาม VARK อัตโนมัติ' },
-  { value: 'matching', label: 'Matching เกม', desc: 'จับคู่ + บอสด่านจำลอง' },
-  { value: 'visual', label: 'Visual Animation', desc: 'แอนิเมชัน + ปรับค่า' },
-  { value: 'read', label: 'Cheat Sheet', desc: 'สรุปเข้าใจง่าย + ฟังได้' },
-  { value: 'audio', label: 'ฟังแทนอ่าน', desc: 'Voice Buddy เล่าให้ฟัง' },
+  { value: 'auto', label: 'จัดให้อัตโนมัติ', desc: 'เลือกแบบที่เหมาะกับสไตล์คุณให้เลย' },
+  { value: 'matching', label: 'เกมจับคู่', desc: 'จับคู่คำตอบ + ด่านทดสอบสนุกๆ' },
+  { value: 'visual', label: 'ภาพเคลื่อนไหว', desc: 'ดูภาพประกอบ + ลองปรับค่า' },
+  { value: 'read', label: 'สรุปอ่านง่าย', desc: 'สรุปสั้น 3 บรรทัด + กดฟังได้' },
+  { value: 'audio', label: 'ฟังเล่าเรื่อง', desc: 'ให้น้องดาวเล่าให้ฟังสบายๆ' },
 ];
 
 const GENERATION_STEPS = [
-  'Safety Sentinel ตรวจหัวข้อ',
-  'Agent 1 ค้นข้อมูลจริง (University OER & OpenAlex)',
-  'Agent 2 กำลังสร้างเกม / แอนิเมชัน / บทฟัง',
+  'กำลังเช็กหัวข้อให้เหมาะกับการเรียน...',
+  'กำลังหาข้อมูลน่าเชื่อถือมาสรุปให้...',
+  'กำลังจัดบทเรียน 3 นาทีให้คุณ...',
 ];
 
 export default function MissionPage() {
@@ -76,6 +76,7 @@ export default function MissionPage() {
   );
   const [customTopic, setCustomTopic] = useState<string>('');
   const [templateChoice, setTemplateChoice] = useState<'auto' | TemplateType>('auto');
+  const [showTemplatePicker, setShowTemplatePicker] = useState<boolean>(false);
   const [loadingUser, setLoadingUser] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
   const [genStep, setGenStep] = useState<number>(0);
@@ -182,7 +183,7 @@ export default function MissionPage() {
   return (
     <AppShell
       title="ภารกิจ 3 นาทีวันนี้"
-      subtitle="เลือกหัวข้อที่อยากเริ่ม — AI 3 Agents จัดรูปแบบให้"
+      subtitle="เลือกหัวข้อที่อยากเริ่ม — น้องดาวช่วยจัดบทเรียน 3 นาทีให้"
       varkMode={varkMode}
       onVarkChange={(mode) => setVarkMode(mode)}
     >
@@ -229,8 +230,8 @@ export default function MissionPage() {
                   }`}
                 >
                   <Icon className="w-4 h-4 mb-1" />
-                  <span className="text-xs font-bold">{opt.mode}</span>
-                  <span className="text-[10px] truncate max-w-full">
+                  <span className="text-[11px] font-bold leading-tight">{opt.label}</span>
+                  <span className="text-[10px] truncate max-w-full opacity-80">
                     {opt.short}
                   </span>
                 </button>
@@ -308,38 +309,61 @@ export default function MissionPage() {
           />
         </section>
 
-        {/* Optional Template Override */}
-        <section className="rounded-2xl border border-[#E7E1D4] bg-white p-4 space-y-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#18181B]">
-            <Sliders className="w-3.5 h-3.5 text-[#52525B]" />
-            <span>โหมด Template (ไม่บังคับ)</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {TEMPLATE_OPTIONS.map((tpl) => {
-              const active = templateChoice === tpl.value;
-              return (
-                <button
-                  key={tpl.value}
-                  type="button"
-                  onClick={() => setTemplateChoice(tpl.value)}
-                  className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
-                    active
-                      ? 'border-[#18181B] bg-[#18181B] text-white'
-                      : 'border-[#E7E1D4] bg-[#FAF8F5] text-[#18181B] hover:border-[#18181B]/30'
-                  }`}
-                >
-                  <p className="text-xs font-bold">{tpl.label}</p>
-                  <p
-                    className={`text-[10px] mt-0.5 ${
-                      active ? 'text-zinc-300' : 'text-[#71717A]'
-                    }`}
-                  >
-                    {tpl.desc}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
+        {/* Optional Template Override (Collapsed by default) */}
+        <section className="rounded-2xl border border-[#E7E1D4] bg-white overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowTemplatePicker((prev) => !prev)}
+            aria-expanded={showTemplatePicker}
+            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-1.5">
+              <Sliders className="w-3.5 h-3.5 text-[#52525B]" />
+              <span>ปรับรูปแบบบทเรียนเอง (ไม่บังคับ)</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#71717A]">
+              {templateChoice !== 'auto' && (
+                <span className="text-[#05A847] font-semibold">
+                  {TEMPLATE_OPTIONS.find((t) => t.value === templateChoice)?.label}
+                </span>
+              )}
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${
+                  showTemplatePicker ? 'rotate-180' : ''
+                }`}
+              />
+            </span>
+          </button>
+          {showTemplatePicker && (
+            <div className="px-4 pb-4 pt-1 border-t border-[#E7E1D4]/70">
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                {TEMPLATE_OPTIONS.map((tpl) => {
+                  const active = templateChoice === tpl.value;
+                  return (
+                    <button
+                      key={tpl.value}
+                      type="button"
+                      onClick={() => setTemplateChoice(tpl.value)}
+                      className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[#18181B] bg-[#18181B] text-white'
+                          : 'border-[#E7E1D4] bg-[#FAF8F5] text-[#18181B] hover:border-[#18181B]/30'
+                      }`}
+                    >
+                      <p className="text-xs font-bold">{tpl.label}</p>
+                      <p
+                        className={`text-[10px] mt-0.5 ${
+                          active ? 'text-zinc-300' : 'text-[#71717A]'
+                        }`}
+                      >
+                        {tpl.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
 
         {error && (
@@ -354,7 +378,7 @@ export default function MissionPage() {
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#06C755]/12 px-2.5 py-0.5 text-[10px] font-bold text-[#05A847]">
                 <SearchCheck className="w-3 h-3" />
-                <span>{formatMissionSourceLabel(recentMission.source)}</span>
+                <span>บทเรียนล่าสุด</span>
               </span>
               <button
                 type="button"
@@ -368,20 +392,14 @@ export default function MissionPage() {
             <p className="text-xs font-bold text-[#18181B] truncate">
               {recentMission.tags['[[TOPIC_TITLE]]']}
             </p>
-            {recentMission.crewTrace && recentMission.crewTrace.length > 0 && (
-              <p className="text-[10px] text-[#71717A] truncate">
-                {recentMission.crewTrace.join(' → ')}
-              </p>
-            )}
           </section>
         )}
 
         <div className="rounded-2xl border border-[#E7E1D4] bg-[#FAF8F5] px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-[#52525B] leading-relaxed">
           <SearchCheck className="w-4 h-4 text-[#06C755] shrink-0 mt-0.5" />
           <span>
-            <strong className="text-[#18181B]">Crew AI Grounded Pipeline:</strong>{' '}
-            Agent 1 จะค้นหาแหล่งอ้างอิงจากมหาวิทยาลัยและงานวิจัยจริง (OpenAlex / University OER) ก่อนส่งให้ Agent 2
-            เรียบเรียงเป็นภารกิจ 3 นาทีพร้อมลิงก์อ้างอิงที่ตรวจสอบได้
+            <strong className="text-[#18181B]">เนื้อหาจากแหล่งความรู้ที่เชื่อถือได้:</strong>{' '}
+            น้องดาวจะค้นหาข้อมูลน่าเชื่อถือมาสรุปเป็นบทเรียน 3 นาที พร้อมลิงก์ให้คุณกดอ่านต่อได้ทุกบทเรียน
           </span>
         </div>
 
@@ -389,7 +407,7 @@ export default function MissionPage() {
           <div className="rounded-2xl border border-[#06C755]/35 bg-white p-4 shadow-xs space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-[#05A847]">
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-              <span>Crew AI กำลังเตรียมภารกิจ 3 นาทีให้คุณ...</span>
+              <span>น้องดาวกำลังจัดบทเรียน 3 นาทีให้คุณ...</span>
             </div>
             <div className="space-y-2">
               {GENERATION_STEPS.map((stepText, idx) => {
@@ -439,7 +457,7 @@ export default function MissionPage() {
               className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E7E1D4] bg-white hover:border-[#06C755] text-[#18181B] font-bold text-xs px-4 py-3 transition-colors min-h-[44px]"
             >
               <Compass className="w-4 h-4 text-[#06C755]" />
-              <span>ดูแผนการเรียนหลายขั้น (Roadmap)</span>
+              <span>ดูแผนการเรียนทีละขั้น</span>
             </Link>
           </div>
         )}

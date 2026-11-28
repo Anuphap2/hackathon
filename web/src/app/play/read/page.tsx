@@ -110,17 +110,17 @@ export default function ReadPlayPage() {
 
   if (!mission) {
     return (
-      <AppShell title="ภารกิจ Cheat Sheet 1 การ์ด" backHref="/mission">
+      <AppShell title="สรุปสั้น 1 หน้า" backHref="/mission">
         <div className="space-y-6 pt-6">
           <div className="bg-white rounded-2xl p-6 border border-[#E7E1D4] text-center shadow-xs">
             <div className="w-12 h-12 rounded-2xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center mx-auto mb-3">
               <BookOpen className="w-6 h-6" />
             </div>
             <h2 className="text-base font-bold text-[#18181B] mb-1">
-              กำลังเตรียม Cheat Sheet...
+              กำลังเตรียมสรุปสั้น 1 หน้า...
             </h2>
             <p className="text-xs text-[#71717A] leading-relaxed mb-5">
-              คุณสามารถโหลดตัวอย่าง Cheat Sheet 1 การ์ดกระชับสำหรับสายอ่าน หรือกลับไปเลือกหัวข้อที่ต้องการ
+              คุณสามารถโหลดตัวอย่างสรุปสั้น 1 หน้าสำหรับสายอ่าน หรือกลับไปเลือกหัวข้อที่ต้องการ
             </p>
             <div className="space-y-2.5">
               <button
@@ -134,7 +134,7 @@ export default function ReadPlayPage() {
                 ) : (
                   <Sparkles className="w-4 h-4" />
                 )}
-                <span>โหลดภารกิจตัวอย่าง (Git Branching)</span>
+                <span>โหลดตัวอย่าง (การแตกสาขาโค้ด Git)</span>
               </button>
               <Link
                 href="/mission"
@@ -149,7 +149,7 @@ export default function ReadPlayPage() {
     );
   }
 
-  const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'ภารกิจ Cheat Sheet 1 การ์ด';
+  const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'สรุปสั้น 1 หน้า';
   const topicSubtitle = mission.tags?.['[[TOPIC_SUBTITLE]]'] || '';
   const estimatedMin = mission.tags?.['[[ESTIMATED_MIN]]'] || 3;
   const analogyText = mission.tags?.['[[ELI12_ANALOGY]]'] || '';
@@ -172,7 +172,7 @@ export default function ReadPlayPage() {
           <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
             <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
               <BookOpen className="w-4 h-4 text-[#06C755]" />
-              1-Card Cheat Sheet & Voice Buddy
+              สรุปสั้น 1 หน้า (พร้อมเสียงเล่า)
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
               <Clock className="w-3 h-3 text-[#F59E0B]" />
@@ -190,7 +190,7 @@ export default function ReadPlayPage() {
               <Lightbulb className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E] block">
-                  เข้าใจง่ายๆ ใน 10 วิ (ELI12)
+                  เปรียบเทียบให้เห็นภาพใน 10 วิ
                 </span>
                 <p className="text-xs text-[#78350F] font-medium leading-relaxed mt-0.5">
                   &ldquo;{analogyText}&rdquo;
@@ -207,7 +207,7 @@ export default function ReadPlayPage() {
           audioScript={audioScript}
           fallbackText={`${sheet.line1} ${sheet.line2} ${sheet.line3}`}
           defaultCollapsed={false}
-          label="ไม่สะดวกอ่าน? กดฟังได้เลย · Voice Buddy"
+          label="ไม่สะดวกอ่าน? กดเพื่อฟังเสียงเพื่อนคู่เรียน"
         />
 
         {/* 1-Card Cheat Sheet Card */}
@@ -293,7 +293,7 @@ export default function ReadPlayPage() {
               <div className="bg-[#FAF8F5] rounded-xl p-3 border border-[#E7E1D4] space-y-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#B45309]">
                   <Lightbulb className="w-3.5 h-3.5" />
-                  <span>ตัวอย่างใช้งานจริง (Real Example)</span>
+                  <span>ตัวอย่างใช้งานจริง</span>
                 </div>
                 <p className="text-xs text-[#27272A] leading-relaxed font-mono bg-white p-2.5 rounded-lg border border-[#E7E1D4]/80">
                   {sheet.example}
@@ -308,7 +308,7 @@ export default function ReadPlayPage() {
           <div className="flex items-start gap-2.5">
             <HelpCircle className="w-5 h-5 text-[#06C755] shrink-0 mt-0.5" />
             <div>
-              <div className="text-xs font-bold text-[#05A847]">ทบทวนความเข้าใจ (Micro-Check)</div>
+              <div className="text-xs font-bold text-[#05A847]">ทบทวนความเข้าใจสั้นๆ</div>
               <p className="text-xs text-[#18181B] mt-1 leading-relaxed font-medium">
                 {quizPrompt}
               </p>
@@ -325,7 +325,7 @@ export default function ReadPlayPage() {
             href="/proof"
             className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] text-white py-3.5 px-4 text-xs font-bold hover:bg-[#27272A] transition-all cursor-pointer shadow-sm"
           >
-            <span>เข้าใจแล้ว ไปสรุป 1 บรรทัดรับ Skill Proof</span>
+            <span>เข้าใจแล้ว ไปเขียนสรุป 1 บรรทัดรับการ์ดสรุปการเรียน</span>
             <ArrowRight className="w-4 h-4 text-[#06C755]" />
           </Link>
         </div>
