@@ -14,6 +14,9 @@ export interface WorkerEnv {
   NEXT_PUBLIC_APP_URL?: string;
   VERCEL_PROJECT_PRODUCTION_URL?: string;
   VERCEL_URL?: string;
+  ALLOWED_ORIGINS?: string;
+  ALLOW_WEBHOOK_SIMULATOR?: string;
+  ADMIN_PURGE_SECRET?: string;
   LOCAL_DB_PATH?: string;
 }
 

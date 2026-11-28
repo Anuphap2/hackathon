@@ -1,7 +1,7 @@
-# 1st-ep (SparkStep) — LINE OA Reply-Only Micro-Learning & Skill Proof
+# 1st-ep — เพื่อนคู่เรียน 3 นาทีใน LINE OA (Reply-Only Micro-Learning & Skill Proof)
 
 เพื่อนคู่เรียนใน LINE OA สำหรับผู้ที่อยากเริ่มเรียนสิ่งใหม่ใน 3 นาทีต่อวัน  
-ออกแบบภายใต้ **Reply-Only 100% Architecture (`pushCalls: 0 = ฿0`)**, **Template-Driven Tag Injection (`[[TAG]]`)** และ **PDPA-by-Design (มาตรา 19, มาตรา 33, ลบ PII อัตโนมัติ, Retention 90 วัน)**
+ออกแบบภายใต้ **Reply-Only Architecture (`pushCalls: 0` ลดค่า Messaging Quota)**, **Template-Driven Tag Injection (`[[TAG]]`)** และ **PDPA-by-Design (มาตรา 19, มาตรา 33, ลบ PII อัตโนมัติ, Retention Policy 90 วัน + Purge)**
 
 ---
 
@@ -10,17 +10,20 @@
 ```text
 .
 ├── packages/shared/       # @sparkstep/shared — Types, PRESET_TOPICS (4 หัวข้อ), renderTagTemplate()
-├── worker/                # @sparkstep/worker — Hono API + 3 AI Agents + LINE Webhook + D1/Local JSON adapter
+├── worker/                # @sparkstep/worker — Hono API + Multi-Agent Pipeline + LINE Webhook + D1/Local JSON
 │   ├── src/agents/
-│   │   ├── curriculumRouter.ts   # Agent 1: Safety check + VARK routing -> /play/matching|visual|read
-│   │   ├── tagFiller.ts          # Agent 2: Gemini 2.5 Flash-Lite (5s timeout) + Fallback Cache
-│   │   ├── fallbackCache.ts      # Curated Thai+English mission tags for 4 presets + custom topics
-│   │   └── proofAuditor.ts       # Agent 3: PII redaction + Auditor feedback + LINE Flex bubble
-│   ├── src/db.ts                 # Cloudflare D1 binding OR local .local-d1.json / :memory:
+│   │   ├── curriculumRouter.ts   # Safety Sentinel + VARK routing -> /play/matching|visual|read|audio
+│   │   ├── researcher.ts         # Researcher: Gemini Search Grounding (University OER) + OpenAlex API
+│   │   ├── tagFiller.ts          # Tag Filler: Gemini (gemini-flash-lite-latest) / Groq + Fallback Cache
+│   │   ├── roadmapBuilder.ts     # Roadmap Builder: แผนการเรียน 4 ขั้น + ติดตามความคืบหน้า
+│   │   └── proofAuditor.ts       # Proof Auditor: PII redaction + Auditor feedback + LINE Flex bubble
+│   ├── src/auth.ts               # LIFF ID Token verification + server-side userHash resolution
+│   ├── src/db.ts                 # Cloudflare D1 binding OR local .local-d1.json / :memory: + PDPA purge
+│   ├── src/tts.ts                # Microsoft Edge TTS (audio/mpeg) + Google Translate TTS fallback
 │   ├── src/webhook.ts            # 100% Reply-Only LINE OA Webhook + Simulator JSON replies
 │   ├── schema.sql                # users, proofs, mission_cache (90-day expires_at)
 │   └── wrangler.toml             # Cloudflare Workers + D1 config
-├── web/                   # Next.js 15 App Router + Tailwind CSS v4 (LINE MINI App / LIFF + Simulator)
+├── web/                   # Next.js 15 App Router + Tailwind CSS v4 (LINE MINI App / LIFF + /roadmap + Simulator)
 └── scripts/dev.mjs        # Unified local dev runner (worker :8787 + web :3000)
 ```
 
@@ -57,10 +60,10 @@
 
 ดูตัวอย่างตัวแปรใน [`.env.example`](./.env.example):
 
-### 1. Gemini API (Agent 2)
-ตั้งค่า `GEMINI_API_KEY` (และ `GEMINI_MODEL=gemini-2.5-flash-lite`)
-- Worker จะเรียก Gemini REST API ด้วย `AbortController` 5,000ms timeout
-- หาก timeout หรือ response ไม่ตรง JSON Schema จะ fallback ไปที่ `fallbackCache.ts` อัตโนมัติ
+### 1. Gemini API & Groq (Source-Grounded Content)
+ตั้งค่า `GEMINI_API_KEY` (default `GEMINI_MODEL=gemini-flash-lite-latest`, `GEMINI_SEARCH_MODEL=gemini-flash-latest`) และ `GROQ_API_KEY` (optional)
+- Researcher ค้นหาแหล่งอ้างอิงจาก University OER (Google Search Grounding) และ OpenAlex Academic API เพื่อสร้างเนื้อหาแบบ Source-Grounded
+- Tag Filler เรียก AI ด้วย `AbortController` 5,000ms timeout หาก timeout หรือ response ไม่ตรง JSON Schema จะ fallback ไปที่ `fallbackCache.ts` อัตโนมัติ
 
 ### 2. LINE Messaging API & LIFF (100% Reply-Only)
 1. ตั้งค่า `LINE_CHANNEL_ACCESS_TOKEN` และ `LINE_CHANNEL_SECRET` ใน Worker secrets (`wrangler secret put ...`)

@@ -22,7 +22,9 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
+import { FlashcardDeck } from '@/components/FlashcardDeck';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
+import { StarCharacter } from '@/components/StarCharacter';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
 import {
   generateMission,
@@ -56,9 +58,14 @@ export default function MatchingPlayPage() {
   const [termItems, setTermItems] = useState<TermCardItem[]>([]);
   const [meaningItems, setMeaningItems] = useState<MeaningCardItem[]>([]);
 
-  // Stage 1 Combo Streak
+  // Game Tab: Flashcard vs Matching Arena
+  const [playTab, setPlayTab] = useState<'flashcard' | 'matching'>('flashcard');
+
+  // Stage 1 Combo Streak & Score
   const [streak, setStreak] = useState<number>(0);
   const [maxStreak, setMaxStreak] = useState<number>(0);
+  const [score, setScore] = useState<number>(0);
+  const [mistakes, setMistakes] = useState<number>(0);
   const [lastMatchedTime, setLastMatchedTime] = useState<number>(0);
 
   // Stage 2 Boss Challenges
@@ -154,6 +161,8 @@ export default function MatchingPlayPage() {
     setShakeMeaningId(null);
     setStreak(0);
     setMaxStreak(0);
+    setScore(0);
+    setMistakes(0);
     setSelectedOptions({});
     setChallengeScore(0);
     setChallengeIndex(0);
@@ -208,10 +217,12 @@ export default function MatchingPlayPage() {
       const nextStreak = streak + 1;
       setStreak(nextStreak);
       if (nextStreak > maxStreak) setMaxStreak(nextStreak);
+      setScore((prev) => prev + 100 * nextStreak);
       setLastMatchedTime(Date.now());
     } else {
       // Mismatch: reset streak & trigger shake
       setStreak(0);
+      setMistakes((prev) => prev + 1);
       setShakeTermId(term.id);
       setShakeMeaningId(meaning.id);
       setTimeout(() => {
@@ -230,6 +241,7 @@ export default function MatchingPlayPage() {
     const currentChallenge = challenges[challengeIndex];
     if (currentChallenge && optIndex === currentChallenge.correctIndex) {
       setChallengeScore((prev) => prev + 1);
+      setScore((prev) => prev + 150);
     }
   };
 
@@ -357,7 +369,7 @@ export default function MatchingPlayPage() {
                 )}
               </div>
               <span className="font-bold text-brand">
-                {completedCount} / {totalPairs} คู่
+                {score} คะแนน · {completedCount}/{totalPairs} คู่
               </span>
             </div>
             <div className="w-full bg-line/60 h-2 rounded-full overflow-hidden">
@@ -379,8 +391,52 @@ export default function MatchingPlayPage() {
           label="ฟังเสียงประกอบเกม · Voice Buddy"
         />
 
+        {/* Mode Switcher: Flashcard vs Matching Game */}
+        <div
+          role="tablist"
+          aria-label="เลือกโหมดการเล่น"
+          className="grid grid-cols-2 gap-1.5 rounded-2xl bg-surface-2 p-1 border border-line"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={playTab === 'flashcard'}
+            onClick={() => setPlayTab('flashcard')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-3 min-h-[44px] text-xs font-bold transition-all cursor-pointer ${
+              playTab === 'flashcard'
+                ? 'bg-white text-ink shadow-xs'
+                : 'text-muted-strong hover:text-ink'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5 text-brand" />
+            <span>1. Flashcard ท่องจำ</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={playTab === 'matching'}
+            onClick={() => setPlayTab('matching')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 px-3 min-h-[44px] text-xs font-bold transition-all cursor-pointer ${
+              playTab === 'matching'
+                ? 'bg-white text-ink shadow-xs'
+                : 'text-muted-strong hover:text-ink'
+            }`}
+          >
+            <Swords className="w-3.5 h-3.5 text-brand" />
+            <span>2. เกมจับคู่ + Boss</span>
+          </button>
+        </div>
+
+        {/* FLASHCARD MODE */}
+        {playTab === 'flashcard' && (
+          <FlashcardDeck
+            pairs={pairs}
+            onStartMatchingGame={() => setPlayTab('matching')}
+          />
+        )}
+
         {/* STAGE 1: Interactive Matching Game Arena */}
-        {!isStage1Finished && (
+        {playTab === 'matching' && !isStage1Finished && (
           <div className="space-y-3">
             <div className="bg-surface border border-line rounded-xl px-3.5 py-2 text-xs text-muted flex items-center justify-between">
               <span>แตะคำศัพท์ซ้าย แล้วแตะคำอธิบายขวาที่คู่กัน</span>
@@ -416,10 +472,10 @@ export default function MatchingPlayPage() {
                         isMatched
                           ? 'bg-brand/10 border-brand/40 text-brand-strong opacity-80 cursor-default'
                           : isShaking
-                          ? 'bg-rose-50 border-rose-400 text-rose-700 animate-bounce'
+                          ? 'bg-rose-50 border-rose-400 text-rose-700 animate-shake'
                           : isSelected
-                          ? 'bg-brand border-brand text-white shadow-sm ring-2 ring-accent'
-                          : 'bg-white border-line text-ink hover:border-ink/40 shadow-xs'
+                          ? 'bg-brand border-brand border-b-[4px] text-white shadow-sm ring-2 ring-accent'
+                          : 'bg-white border-line border-b-[4px] text-ink hover:border-brand/60 active:translate-y-[1px] shadow-xs'
                       }`}
                     >
                       <span className="line-clamp-2 leading-tight">{item.text}</span>
@@ -449,10 +505,10 @@ export default function MatchingPlayPage() {
                         isMatched
                           ? 'bg-brand/10 border-brand/40 text-brand-strong opacity-80 cursor-default'
                           : isShaking
-                          ? 'bg-rose-50 border-rose-400 text-rose-700 animate-bounce'
+                          ? 'bg-rose-50 border-rose-400 text-rose-700 animate-shake'
                           : isSelected
-                          ? 'bg-brand border-brand text-white shadow-sm ring-2 ring-accent font-medium'
-                          : 'bg-white border-line text-ink-hover hover:border-ink/40 shadow-xs'
+                          ? 'bg-brand border-brand border-b-[4px] text-white shadow-sm ring-2 ring-accent font-medium'
+                          : 'bg-white border-line border-b-[4px] text-ink-hover hover:border-brand/60 active:translate-y-[1px] shadow-xs'
                       }`}
                     >
                       <span className="line-clamp-3 leading-snug">{item.text}</span>
@@ -466,7 +522,7 @@ export default function MatchingPlayPage() {
         )}
 
         {/* STAGE 2: Boss Challenges (Unlocked after matching complete) */}
-        {isStage1Finished && challenges.length > 0 && (
+        {playTab === 'matching' && isStage1Finished && challenges.length > 0 && (
           <div className="bg-white rounded-2xl p-4.5 border border-line shadow-xs space-y-4 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-2 border-b border-line">
               <div className="flex items-center gap-2">
@@ -543,7 +599,7 @@ export default function MatchingPlayPage() {
                         <button
                           type="button"
                           onClick={() => setChallengeIndex((prev) => prev + 1)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-[11px] font-bold hover:bg-brand-hover cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-[11px] font-bold hover:bg-brand-strong cursor-pointer"
                         >
                           <span>ข้อถัดไป</span>
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -558,34 +614,34 @@ export default function MatchingPlayPage() {
         )}
 
         {/* Completion Card & Next Step */}
-        {isStage1Finished && isStage2Finished ? (
+        {playTab === 'matching' && isStage1Finished && isStage2Finished ? (
+          <div className="space-y-3">
+          <div className="px-1">
+            <StarCharacter mood="celebrate" size="sm" speech={cheerText} />
+          </div>
           <div className="bg-brand/10 border border-brand/30 rounded-2xl p-4.5 space-y-3.5 shadow-xs animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 shadow-xs">
-                <HeartHandshake className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs font-bold text-brand-strong">
-                  พิชิต Mini-Game สำเร็จสมบูรณ์!
-                </h3>
-                <p className="text-xs text-ink mt-0.5 leading-relaxed">{cheerText}</p>
-                {maxStreak > 1 && (
-                  <span className="inline-block mt-1 text-[10px] font-bold text-accent-ink bg-accent/20 px-2 py-0.5 rounded-full">
-                    Max Combo: x{maxStreak} · Boss Score: {challengeScore}/{totalChallenges}
-                  </span>
-                )}
-              </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold text-brand-strong bg-white border border-brand/30 px-2.5 py-0.5 rounded-full">
+                คะแนนรวม: {score}
+              </span>
+              <span className="text-[10px] font-bold text-accent-ink bg-accent/20 px-2.5 py-0.5 rounded-full">
+                Max Combo: x{Math.max(1, maxStreak)}
+              </span>
+              <span className="text-[10px] font-bold text-ink bg-white border border-line px-2.5 py-0.5 rounded-full">
+                แม่นยำ {Math.round((totalPairs / Math.max(totalPairs, totalPairs + mistakes)) * 100)}%
+              </span>
             </div>
 
             <div className="pt-1 border-t border-brand/20 flex items-center gap-2">
               <Link
                 href="/proof"
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-hover transition-all cursor-pointer shadow-sm"
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm"
               >
                 <span>ไปสรุป 1 บรรทัดรับ Skill Proof</span>
                 <ArrowRight className="w-4 h-4 text-accent" />
               </Link>
             </div>
+          </div>
           </div>
         ) : null}
 

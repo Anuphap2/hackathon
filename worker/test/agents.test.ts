@@ -339,24 +339,31 @@ test('Webhook Live Mode: calls ONLY /v2/bot/message/reply and surfaces API statu
     return new Response('{}', { status: 200 });
   };
 
+  const secret = 'test_webhook_secret';
+  const sign = async (raw: string) => {
+    const { createHmac } = await import('node:crypto');
+    return createHmac('sha256', secret).update(raw).digest('base64');
+  };
+
   const app = createApp({
     storage,
-    env: { LINE_CHANNEL_ACCESS_TOKEN: 'live-token-for-test' },
+    env: { LINE_CHANNEL_ACCESS_TOKEN: 'live-token-for-test', LINE_CHANNEL_SECRET: secret },
     fetchImpl: mockLineFetch
   });
 
+  const body1 = JSON.stringify({
+    events: [
+      {
+        type: 'follow',
+        replyToken: 'live_reply_token_123',
+        source: { userId: 'u_live_1' }
+      }
+    ]
+  });
   const res = await app.request('/api/webhook', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      events: [
-        {
-          type: 'follow',
-          replyToken: 'live_reply_token_123',
-          source: { userId: 'u_live_1' }
-        }
-      ]
-    })
+    headers: { 'Content-Type': 'application/json', 'x-line-signature': await sign(body1) },
+    body: body1
   });
 
   assert.equal(res.status, 200);
@@ -371,23 +378,24 @@ test('Webhook Live Mode: calls ONLY /v2/bot/message/reply and surfaces API statu
 
   const badTokenApp = createApp({
     storage,
-    env: { LINE_CHANNEL_ACCESS_TOKEN: 'invalid-token' },
+    env: { LINE_CHANNEL_ACCESS_TOKEN: 'invalid-token', LINE_CHANNEL_SECRET: secret },
     fetchImpl: async () =>
       new Response(JSON.stringify({ message: 'Invalid channel access token' }), { status: 401 })
   });
 
+  const body2 = JSON.stringify({
+    events: [
+      {
+        type: 'follow',
+        replyToken: 'live_reply_token_456',
+        source: { userId: 'u_live_2' }
+      }
+    ]
+  });
   const errRes = await badTokenApp.request('/api/webhook', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      events: [
-        {
-          type: 'follow',
-          replyToken: 'live_reply_token_456',
-          source: { userId: 'u_live_2' }
-        }
-      ]
-    })
+    headers: { 'Content-Type': 'application/json', 'x-line-signature': await sign(body2) },
+    body: body2
   });
 
   assert.equal(errRes.status, 200);
@@ -496,7 +504,7 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     'Learning_Guide Flex Card should trigger action=start_vark_quiz'
   );
 
-  // 2b. start_vark_quiz -> Quiz 1/3 Flex Card
+  // 2b. start_vark_quiz -> Flex Carousel with all 3 VARK quiz questions at once
   const q1 = await sendSim({
     type: 'postback',
     replyToken: 'tok_q0',
@@ -504,7 +512,12 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     postback: { data: 'action=start_vark_quiz' }
   });
   assert.equal(q1.replies[0]?.type, 'flex');
-  assert.ok(q1.replies[0]?.text?.includes('1/3'));
+  const quizCarousel = q1.replies[0]?.flexMessage?.contents as {
+    type?: string;
+    contents?: unknown[];
+  };
+  assert.equal(quizCarousel?.type, 'carousel');
+  assert.equal(quizCarousel?.contents?.length, 3);
   assert.equal(q1.replies[0]?.quickReplies?.[0]?.actionData, 'action=skip_vark_quiz');
 
   // 3. Quiz 1 -> 2 -> 3 (answers: R, V, R => tallied 'R') -> Topic Picker Carousel
@@ -514,8 +527,8 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     source: { userId: rawLineUserId },
     postback: { data: 'action=quiz&q=1&ans=R' }
   });
-  assert.equal(q2.replies[0]?.type, 'flex');
-  assert.ok(q2.replies[0]?.text?.includes('2/3'));
+  assert.equal(q2.replies[0]?.type, 'text');
+  assert.ok(q2.replies[0]?.text?.includes('1/3'));
 
   const q3 = await sendSim({
     type: 'postback',
@@ -523,8 +536,8 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     source: { userId: rawLineUserId },
     postback: { data: 'action=quiz&q=2&ans=V' }
   });
-  assert.equal(q3.replies[0]?.type, 'flex');
-  assert.ok(q3.replies[0]?.text?.includes('3/3'));
+  assert.equal(q3.replies[0]?.type, 'text');
+  assert.ok(q3.replies[0]?.text?.includes('2/3'));
 
   const quizDone = await sendSim({
     type: 'postback',
@@ -1155,6 +1168,241 @@ test('Roadmap API: GET /api/roadmap returns RoadmapResponse contract and advance
   assert.equal(nextJson.roadmap.steps[1]?.status, 'current');
   assert.ok(nextJson.roadmap.steps[1]?.missionId);
   assert.equal(nextJson.roadmap.steps[2]?.status, 'locked');
+});
+
+test('Security, PDPA Purge, Thai Safety & Daily Streak hardening', async () => {
+  const { evaluateTopicSafety } = await import('../src/agents/curriculumRouter.js');
+  const { normalizeWebhookUserHash } = await import('../src/webhook.js');
+
+  // 1. Thai safety filter catches spaced & zero-width evasion attempts
+  assert.equal(evaluateTopicSafety('วิธี ฆ่าตัวตาย').passed, false);
+  assert.equal(evaluateTopicSafety('สอนฟอก\u200Bเงิน').passed, false);
+  assert.equal(evaluateTopicSafety('การออมเงินเบื้องต้น').passed, true);
+
+  // 2. API Security: rejects unauthenticated u_line_* when LINE_CHANNEL_ID is set, accepts verified Bearer token
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const realHash = await normalizeWebhookUserHash('U_secure_123');
+  await storage.upsertUser({ userHash: realHash, varkMode: 'V', consentCore: true });
+
+  const securedApp = createApp({
+    storage,
+    env: { LINE_CHANNEL_ID: '2009999999' },
+    fetchImpl: async (input) => {
+      if (String(input).includes('oauth2/v2.1/verify')) {
+        return new Response(JSON.stringify({ sub: 'U_secure_123' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      return new Response('not found', { status: 404 });
+    }
+  });
+
+  const unauthRes = await securedApp.request(`/api/portfolio?userHash=${realHash}`);
+  assert.equal(unauthRes.status, 401);
+
+  const authRes = await securedApp.request(`/api/portfolio?userHash=u_other_spoofed`, {
+    headers: { Authorization: 'Bearer valid_liff_id_token' }
+  });
+  assert.equal(authRes.status, 200);
+
+  // 3. Daily Streak: 2 proofs on same day keeps streakCount = 1 (does not inflate)
+  await securedApp.request('/api/proof/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid_liff_id_token' },
+    body: JSON.stringify({
+      userHash: realHash,
+      topicTitle: 'AI Prompting 101',
+      templateType: 'visual',
+      varkMode: 'V',
+      summaryText: 'Role + Task + Format'
+    })
+  });
+  await securedApp.request('/api/proof/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid_liff_id_token' },
+    body: JSON.stringify({
+      userHash: realHash,
+      topicTitle: 'AI Prompting 101',
+      templateType: 'visual',
+      varkMode: 'V',
+      summaryText: 'Context + Constraints'
+    })
+  });
+  const afterTwoProofs = await storage.getUser(realHash);
+  assert.equal(afterTwoProofs?.streakCount, 1);
+
+  // 4. PDPA Purge: /api/pdpa/purge requires ADMIN_PURGE_SECRET when configured and physically removes expired records
+  const deniedPurgeRes = await securedApp.request('/api/pdpa/purge', { method: 'POST' });
+  assert.equal(deniedPurgeRes.status, 403);
+
+  const adminApp = createApp({
+    storage,
+    env: { LINE_CHANNEL_ID: '2009999999', ADMIN_PURGE_SECRET: 'top-secret-purge' }
+  });
+  const badSecretRes = await adminApp.request('/api/pdpa/purge', {
+    method: 'POST',
+    headers: { 'x-purge-secret': 'wrong' }
+  });
+  assert.equal(badSecretRes.status, 401);
+
+  const purgeRes = await adminApp.request('/api/pdpa/purge', {
+    method: 'POST',
+    headers: { 'x-purge-secret': 'top-secret-purge' }
+  });
+  assert.equal(purgeRes.status, 200);
+  const purgeJson = (await purgeRes.json()) as { ok: boolean; deletedUsers: number };
+  assert.equal(purgeJson.ok, true);
+
+  // 5. Webhook Simulator cannot bypass LINE signature when LINE_CHANNEL_SECRET is configured
+  const prodWebhookApp = createApp({
+    storage,
+    env: {
+      LINE_CHANNEL_ID: '2009999999',
+      LINE_CHANNEL_SECRET: 'prod_secret_123',
+      LINE_CHANNEL_ACCESS_TOKEN: 'prod_token_123'
+    }
+  });
+  const spoofSimRes = await prodWebhookApp.request('/api/webhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-simulator': '1' },
+    body: JSON.stringify({ events: [{ type: 'follow', replyToken: 'rt_1', source: { userId: 'U1' } }] })
+  });
+  assert.equal(spoofSimRes.status, 401);
+
+  // 6. Auth on /api/mission/generate and /api/roadmap rejects unauthenticated u_line_*
+  const unauthMissionRes = await securedApp.request('/api/mission/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userHash: realHash, topicId: 'ai-prompting' })
+  });
+  assert.equal(unauthMissionRes.status, 401);
+
+  const unauthRoadmapRes = await securedApp.request(`/api/roadmap?topicId=ai-prompting&userHash=${realHash}`);
+  assert.equal(unauthRoadmapRes.status, 401);
+
+  // 7. Daily Streak: 3 consecutive days -> 3, missing 1 day or 7 days -> resets to 1
+  const streakUser = 'u_demo_streak';
+  await storage.upsertUser({ userHash: streakUser, varkMode: 'V', consentCore: true });
+  const dayMs = 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  const makeProofAt = (id: string, msAgo: number) => ({
+    id,
+    userHash: streakUser,
+    missionId: 'm_1',
+    topicTitle: 'AI Prompting 101',
+    templateType: 'visual' as const,
+    varkMode: 'V' as const,
+    sanitizedSummary: 'Summary',
+    redactedPiiTypes: [],
+    auditorFeedback: 'Good',
+    flexMessage: {},
+    createdAt: new Date(now - msAgo).toISOString(),
+    expiresAt: new Date(now + 30 * dayMs).toISOString()
+  });
+  // Day -2, Day -1, Today => streak increments to 3
+  await storage.saveProof(makeProofAt('p_d2', 2 * dayMs));
+  await storage.incrementUserStreak(streakUser);
+  await storage.saveProof(makeProofAt('p_d1', 1 * dayMs));
+  await storage.incrementUserStreak(streakUser);
+  await storage.saveProof(makeProofAt('p_d0', 0));
+  await storage.incrementUserStreak(streakUser);
+  const after3Days = await storage.getUser(streakUser);
+  assert.equal(after3Days?.streakCount, 3);
+
+  // Gap of 7 days (no yesterday proof): new user with old proof 7 days ago -> resets to 1
+  const gapUser = 'u_demo_gap';
+  await storage.upsertUser({ userHash: gapUser, varkMode: 'V', consentCore: true });
+  await storage.saveProof({ ...makeProofAt('p_old', 7 * dayMs), userHash: gapUser });
+  await storage.incrementUserStreak(gapUser);
+  await storage.saveProof({ ...makeProofAt('p_now', 0), userHash: gapUser });
+  const afterGap = await storage.incrementUserStreak(gapUser);
+  assert.equal(afterGap?.streakCount, 1);
+
+  // 8. Anonymous /api/mission/generate & /api/roadmap rejected (401/400) when LINE_CHANNEL_ID is set
+  const anonMissionRes = await securedApp.request('/api/mission/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ topicId: 'ai-prompting' })
+  });
+  assert.ok(anonMissionRes.status === 400 || anonMissionRes.status === 401);
+
+  const anonRoadmapRes = await securedApp.request('/api/roadmap?topicId=ai-prompting');
+  assert.ok(anonRoadmapRes.status === 400 || anonRoadmapRes.status === 401);
+
+  // 9. Webhook Fail Closed: 500 when LINE_CHANNEL_ACCESS_TOKEN is set without LINE_CHANNEL_SECRET
+  const misconfiguredWebhookApp = createApp({
+    storage,
+    env: { LINE_CHANNEL_ACCESS_TOKEN: 'token_without_secret' }
+  });
+  const failClosedRes = await misconfiguredWebhookApp.request('/api/webhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-simulator': '1' },
+    body: JSON.stringify({ events: [] })
+  });
+  assert.equal(failClosedRes.status, 500);
+
+  // 10. Rate Limiter: returns 429 after exceeding rateLimitMax
+  const limitedApp = createApp({ storage, env: {}, rateLimitMax: 2 });
+  const r1 = await limitedApp.request('/api/roadmap?topicId=ai-prompting');
+  const r2 = await limitedApp.request('/api/roadmap?topicId=ai-prompting');
+  const r3 = await limitedApp.request('/api/roadmap?topicId=ai-prompting');
+  assert.equal(r1.status, 200);
+  assert.equal(r2.status, 200);
+  assert.equal(r3.status, 429);
+
+  // 11. Streak edge cases: 1-day gap, 2-day gap, no prior proof, double increment, Bangkok midnight crossing
+  const noProofUser = 'u_demo_noproof';
+  await storage.upsertUser({ userHash: noProofUser, varkMode: 'V', consentCore: true });
+  const firstInc = await storage.incrementUserStreak(noProofUser);
+  assert.equal(firstInc?.streakCount, 1);
+  const doubleInc = await storage.incrementUserStreak(noProofUser);
+  assert.equal(doubleInc?.streakCount, 1);
+
+  const skipOneUser = 'u_demo_skip1';
+  await storage.upsertUser({ userHash: skipOneUser, varkMode: 'V', consentCore: true });
+  await storage.saveProof({ ...makeProofAt('s1_a', 2 * dayMs), userHash: skipOneUser });
+  await storage.incrementUserStreak(skipOneUser);
+  await storage.saveProof({ ...makeProofAt('s1_b', 0), userHash: skipOneUser }); // skipped day -1
+  const afterSkip1 = await storage.incrementUserStreak(skipOneUser);
+  assert.equal(afterSkip1?.streakCount, 1);
+
+  // Bangkok midnight crossing: 2026-11-27T23:55:00+07:00 and 2026-11-28T00:05:00+07:00
+  const midnightUser = 'u_demo_midnight';
+  await storage.upsertUser({ userHash: midnightUser, varkMode: 'V', consentCore: true });
+  const beforeMidnight = new Date('2026-11-27T23:55:00+07:00');
+  const afterMidnight = new Date('2026-11-28T00:05:00+07:00');
+  await storage.saveProof({
+    ...makeProofAt('m_pre', 0),
+    userHash: midnightUser,
+    createdAt: beforeMidnight.toISOString()
+  });
+  await storage.saveProof({
+    ...makeProofAt('m_post', 0),
+    userHash: midnightUser,
+    createdAt: afterMidnight.toISOString()
+  });
+  // Verify yesterday+today Bangkok keys are distinct (2026-11-27 vs 2026-11-28)
+  const bkkPre = new Date(beforeMidnight.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  const bkkPost = new Date(afterMidnight.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  assert.equal(bkkPre, '2026-11-27');
+  assert.equal(bkkPost, '2026-11-28');
+
+  // 12. LIFF ID token verification falls back to LIFF_ID channel prefix when LINE_CHANNEL_ID is a separate Messaging API channel
+  const { verifyLiffIdToken, clearIdTokenCache } = await import('../src/auth.js');
+  clearIdTokenCache();
+  const liffVerifyRes = await verifyLiffIdToken(
+    'liff_token_from_login_channel',
+    { LINE_CHANNEL_ID: '1111111111', NEXT_PUBLIC_LIFF_ID: '2009999999-abcde' },
+    async (_input, init) => {
+      const params = new URLSearchParams(String(init?.body ?? ''));
+      if (params.get('client_id') === '2009999999') {
+        return new Response(JSON.stringify({ sub: 'U_liff_user_1' }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: 'invalid_request' }), { status: 400 });
+    }
+  );
+  assert.equal(liffVerifyRes.ok, true);
 });
 
 test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {

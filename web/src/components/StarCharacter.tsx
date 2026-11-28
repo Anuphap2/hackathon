@@ -59,7 +59,7 @@ export function StarCharacter({
           viewBox="0 0 400 400"
           xmlns="http://www.w3.org/2000/svg"
           role="img"
-          aria-label="น้องดาวเพื่อนคู่เรียน SparkStep"
+          aria-label="น้องดาวเพื่อนคู่เรียน 1st-ep"
         >
           <defs>
             <clipPath id={`clip-l-${uid}`}>

@@ -5,6 +5,7 @@ import { routeCurriculum } from './agents/curriculumRouter.js';
 import { auditProofSubmissionAsync } from './agents/proofAuditor.js';
 import { buildLearningRoadmap } from './agents/roadmapBuilder.js';
 import { fillMissionTags } from './agents/tagFiller.js';
+import { resolveAuthenticatedUserHash } from './auth.js';
 import { createStorageAdapter, type StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
 import { getEnvValue, hasLineMessagingCreds } from './env.js';
@@ -21,6 +22,7 @@ export interface CreateAppOptions {
   fetchImpl?: typeof fetch;
   edgeTtsSynthesize?: EdgeTtsSynthesizer;
   forceFallback?: boolean;
+  rateLimitMax?: number;
 }
 
 function isValidVark(val: unknown): val is VarkMode {
@@ -37,17 +39,61 @@ function isValidTemplate(val: unknown): val is TemplateType | 'auto' {
   );
 }
 
+function isAllowedCorsOrigin(origin: string, env?: WorkerEnv): string | null {
+  if (!origin) return null;
+  const custom = getEnvValue(env, 'ALLOWED_ORIGINS');
+  if (custom) {
+    const allowed = custom.split(',').map((s) => s.trim()).filter(Boolean);
+    if (allowed.includes(origin)) return origin;
+  }
+  if (
+    origin === 'https://liff.line.me' ||
+    origin === 'https://sparkstep-1st-ep.vercel.app' ||
+    origin === 'http://localhost:3000' ||
+    origin === 'http://127.0.0.1:3000' ||
+    /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
+  ) {
+    return origin;
+  }
+  return null;
+}
+
 export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: WorkerEnv }> {
   const app = new Hono<{ Bindings: WorkerEnv }>();
 
   app.use(
     '/api/*',
     cors({
-      origin: '*',
+      origin: (origin, c) => isAllowedCorsOrigin(origin, { ...options.env, ...c.env }),
       allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization', 'x-simulator', 'x-line-signature']
+      allowHeaders: [
+        'Content-Type',
+        'Authorization',
+        'x-simulator',
+        'x-line-signature',
+        'x-purge-secret',
+        'x-line-access-token'
+      ]
     })
   );
+
+  const rateBuckets = new Map<string, number[]>();
+  const rateLimitMax = options.rateLimitMax ?? 30;
+  const checkRateLimit = (clientKey: string, maxReq = rateLimitMax, windowMs = 60_000): boolean => {
+    const now = Date.now();
+    const hits = (rateBuckets.get(clientKey) ?? []).filter((t) => now - t < windowMs);
+    if (hits.length >= maxReq) {
+      rateBuckets.set(clientKey, hits);
+      return false;
+    }
+    hits.push(now);
+    rateBuckets.set(clientKey, hits);
+    return true;
+  };
+  const getClientIp = (c: { req: { header: (name: string) => string | undefined } }): string =>
+    c.req.header('cf-connecting-ip') ||
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'local';
 
   const resolveEnv = (cEnv?: WorkerEnv): WorkerEnv => ({
     ...options.env,
@@ -78,12 +124,18 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   });
 
   app.get('/api/user', async (c) => {
-    const userHash = c.req.query('userHash')?.trim();
-    if (!userHash) {
-      return c.json({ ok: false, error: 'Missing userHash query parameter' }, 400);
+    const env = resolveEnv(c.env);
+    const auth = await resolveAuthenticatedUserHash(
+      c,
+      c.req.query('userHash'),
+      env,
+      options.fetchImpl
+    );
+    if (!auth.ok) {
+      return c.json({ ok: false, error: auth.error }, auth.status);
     }
     const storage = resolveStorage(c.env);
-    const user = await storage.getUser(userHash);
+    const user = await storage.getUser(auth.userHash);
     if (!user) {
       return c.json({ ok: false, error: 'User not found' }, 404);
     }
@@ -92,8 +144,18 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
 
   app.post('/api/onboarding', async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body.userHash !== 'string' || !body.userHash.trim()) {
-      return c.json({ ok: false, error: 'userHash is required' }, 400);
+    if (!body) {
+      return c.json({ ok: false, error: 'Invalid JSON body' }, 400);
+    }
+    const env = resolveEnv(c.env);
+    const auth = await resolveAuthenticatedUserHash(
+      c,
+      typeof body.userHash === 'string' ? body.userHash : undefined,
+      env,
+      options.fetchImpl
+    );
+    if (!auth.ok) {
+      return c.json({ ok: false, error: auth.error }, auth.status);
     }
     if (body.consentCore !== true) {
       return c.json(
@@ -107,7 +169,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
 
     const storage = resolveStorage(c.env);
     const user = await storage.upsertUser({
-      userHash: body.userHash.trim(),
+      userHash: auth.userHash,
       displayName: typeof body.displayName === 'string' ? body.displayName : undefined,
       varkMode: body.varkMode,
       consentCore: true,
@@ -124,19 +186,33 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
 
   app.post('/api/vark', async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body.userHash !== 'string' || !body.userHash.trim()) {
-      return c.json({ ok: false, error: 'userHash is required' }, 400);
+    if (!body) {
+      return c.json({ ok: false, error: 'Invalid JSON body' }, 400);
+    }
+    const env = resolveEnv(c.env);
+    const auth = await resolveAuthenticatedUserHash(
+      c,
+      typeof body.userHash === 'string' ? body.userHash : undefined,
+      env,
+      options.fetchImpl
+    );
+    if (!auth.ok) {
+      return c.json({ ok: false, error: auth.error }, auth.status);
     }
     if (!isValidVark(body.varkMode)) {
       return c.json({ ok: false, error: 'varkMode must be V, A, R, or K' }, 400);
     }
 
     const storage = resolveStorage(c.env);
-    const user = await storage.updateUserVark(body.userHash.trim(), body.varkMode);
+    const user = await storage.updateUserVark(auth.userHash, body.varkMode);
     return c.json({ ok: true, user });
   });
 
   app.post('/api/mission/generate', async (c) => {
+    if (!checkRateLimit(`mission:${getClientIp(c)}`)) {
+      return c.json({ ok: false, error: 'Rate limit exceeded, please retry shortly' }, 429);
+    }
+
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) {
       return c.json({ ok: false, error: 'Invalid JSON body' }, 400);
@@ -144,7 +220,23 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
 
     const storage = resolveStorage(c.env);
     const env = resolveEnv(c.env);
-    const userHash = typeof body.userHash === 'string' ? body.userHash.trim() : '';
+    const channelId = getEnvValue(env, 'LINE_CHANNEL_ID');
+    const requestedHash = typeof body.userHash === 'string' ? body.userHash : undefined;
+    const hasAuthHeader = Boolean(c.req.header('authorization') || c.req.header('Authorization'));
+
+    let userHash = '';
+    if (requestedHash || hasAuthHeader || channelId) {
+      const auth = await resolveAuthenticatedUserHash(
+        c,
+        requestedHash ?? (channelId ? undefined : 'u_demo_anon'),
+        env,
+        options.fetchImpl
+      );
+      if (!auth.ok) {
+        return c.json({ ok: false, error: auth.error }, auth.status);
+      }
+      userHash = auth.userHash;
+    }
     const existingUser = userHash ? await storage.getUser(userHash) : null;
 
     const varkMode: VarkMode = isValidVark(body.varkMode)
@@ -184,15 +276,36 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   });
 
   app.get('/api/roadmap', async (c) => {
+    if (!checkRateLimit(`roadmap:${getClientIp(c)}`)) {
+      return c.json({ ok: false, error: 'Rate limit exceeded, please retry shortly' }, 429);
+    }
     const topicId = c.req.query('topicId') || undefined;
     const topicTitle = c.req.query('topicTitle') || undefined;
-    const userHash = c.req.query('userHash') || undefined;
+    const requestedHash = c.req.query('userHash') || undefined;
     const env = resolveEnv(c.env);
+    const storage = resolveStorage(c.env);
+    const channelId = getEnvValue(env, 'LINE_CHANNEL_ID');
+
+    let verifiedHash: string | undefined;
+    const hasAuthHeader = Boolean(c.req.header('authorization') || c.req.header('Authorization'));
+    if (requestedHash || hasAuthHeader || channelId) {
+      const auth = await resolveAuthenticatedUserHash(
+        c,
+        requestedHash ?? (channelId ? undefined : 'u_demo_anon'),
+        env,
+        options.fetchImpl
+      );
+      if (!auth.ok) {
+        return c.json({ ok: false, error: auth.error }, auth.status);
+      }
+      verifiedHash = auth.userHash;
+    }
+
     const response = await buildLearningRoadmap({
       topicId,
       topicTitle,
-      userHash,
-      storage: options.storage,
+      userHash: verifiedHash,
+      storage,
       env,
       fetchImpl: options.fetchImpl
     });
@@ -200,16 +313,37 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   });
 
   app.post('/api/roadmap/generate', async (c) => {
+    if (!checkRateLimit(`roadmap:${getClientIp(c)}`)) {
+      return c.json({ ok: false, error: 'Rate limit exceeded, please retry shortly' }, 429);
+    }
     const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const topicId = typeof body.topicId === 'string' ? body.topicId : undefined;
     const topicTitle = typeof body.topicTitle === 'string' ? body.topicTitle : undefined;
-    const userHash = typeof body.userHash === 'string' ? body.userHash : undefined;
+    const requestedHash = typeof body.userHash === 'string' ? body.userHash : undefined;
     const env = resolveEnv(c.env);
+    const storage = resolveStorage(c.env);
+    const channelId = getEnvValue(env, 'LINE_CHANNEL_ID');
+
+    let verifiedHash: string | undefined;
+    const hasAuthHeader = Boolean(c.req.header('authorization') || c.req.header('Authorization'));
+    if (requestedHash || hasAuthHeader || channelId) {
+      const auth = await resolveAuthenticatedUserHash(
+        c,
+        requestedHash ?? (channelId ? undefined : 'u_demo_anon'),
+        env,
+        options.fetchImpl
+      );
+      if (!auth.ok) {
+        return c.json({ ok: false, error: auth.error }, auth.status);
+      }
+      verifiedHash = auth.userHash;
+    }
+
     const response = await buildLearningRoadmap({
       topicId,
       topicTitle,
-      userHash,
-      storage: options.storage,
+      userHash: verifiedHash,
+      storage,
       env,
       fetchImpl: options.fetchImpl
     });
@@ -217,19 +351,35 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   });
 
   app.get('/api/mission/active', async (c) => {
-    const userHash = c.req.query('userHash')?.trim();
-    if (!userHash) {
-      return c.json({ ok: false, error: 'Missing userHash query parameter' }, 400);
+    const env = resolveEnv(c.env);
+    const auth = await resolveAuthenticatedUserHash(
+      c,
+      c.req.query('userHash'),
+      env,
+      options.fetchImpl
+    );
+    if (!auth.ok) {
+      return c.json({ ok: false, error: auth.error }, auth.status);
     }
     const storage = resolveStorage(c.env);
-    const session = await storage.getChatSession(userHash);
+    const session = await storage.getChatSession(auth.userHash);
     return c.json({ ok: true, mission: session?.activeMission ?? null });
   });
 
   app.post('/api/proof/submit', async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body.userHash !== 'string' || !body.userHash.trim()) {
-      return c.json({ ok: false, error: 'userHash is required' }, 400);
+    if (!body) {
+      return c.json({ ok: false, error: 'Invalid JSON body' }, 400);
+    }
+    const env = resolveEnv(c.env);
+    const auth = await resolveAuthenticatedUserHash(
+      c,
+      typeof body.userHash === 'string' ? body.userHash : undefined,
+      env,
+      options.fetchImpl
+    );
+    if (!auth.ok) {
+      return c.json({ ok: false, error: auth.error }, auth.status);
     }
     if (typeof body.summaryText !== 'string' || !body.summaryText.trim()) {
       return c.json({ ok: false, error: 'summaryText is required' }, 400);
@@ -254,12 +404,11 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
         : `m_${Date.now().toString(36)}`;
 
     const storage = resolveStorage(c.env);
-    const env = resolveEnv(c.env);
-    const session = await storage.getChatSession(body.userHash.trim());
+    const session = await storage.getChatSession(auth.userHash);
 
     const artifact = await auditProofSubmissionAsync(
       {
-        userHash: body.userHash.trim(),
+        userHash: auth.userHash,
         missionId,
         topicTitle,
         templateType,
@@ -274,21 +423,28 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     );
 
     await storage.saveProof(artifact);
-    await storage.incrementUserStreak(body.userHash.trim());
+    await storage.incrementUserStreak(auth.userHash);
+    await storage.purgeExpiredRecords().catch(() => {});
 
     return c.json(artifact);
   });
 
   app.get('/api/portfolio', async (c) => {
-    const userHash = c.req.query('userHash')?.trim();
-    if (!userHash) {
-      return c.json({ ok: false, error: 'Missing userHash query parameter' }, 400);
+    const env = resolveEnv(c.env);
+    const auth = await resolveAuthenticatedUserHash(
+      c,
+      c.req.query('userHash'),
+      env,
+      options.fetchImpl
+    );
+    if (!auth.ok) {
+      return c.json({ ok: false, error: auth.error }, auth.status);
     }
 
     const storage = resolveStorage(c.env);
     const [user, artifacts] = await Promise.all([
-      storage.getUser(userHash),
-      storage.listProofsByUser(userHash)
+      storage.getUser(auth.userHash),
+      storage.listProofsByUser(auth.userHash)
     ]);
 
     const byTemplate: Record<TemplateType, number> = {
@@ -316,25 +472,57 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   });
 
   app.delete('/api/user', async (c) => {
-    let userHash = c.req.query('userHash')?.trim();
-    if (!userHash) {
+    let requestedHash = c.req.query('userHash')?.trim();
+    if (!requestedHash) {
       const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
       if (body && typeof body.userHash === 'string') {
-        userHash = body.userHash.trim();
+        requestedHash = body.userHash.trim();
       }
     }
-    if (!userHash) {
-      return c.json({ ok: false, error: 'userHash is required' }, 400);
+    const env = resolveEnv(c.env);
+    const auth = await resolveAuthenticatedUserHash(
+      c,
+      requestedHash,
+      env,
+      options.fetchImpl
+    );
+    if (!auth.ok) {
+      return c.json({ ok: false, error: auth.error }, auth.status);
     }
 
     const storage = resolveStorage(c.env);
-    const result = await storage.deleteUserAndData(userHash);
+    const result = await storage.deleteUserAndData(auth.userHash);
     return c.json({
       ok: true,
       deleted: true,
-      userHash,
+      userHash: auth.userHash,
       ...result
     });
+  });
+
+  app.post('/api/pdpa/purge', async (c) => {
+    const env = resolveEnv(c.env);
+    const purgeSecret = getEnvValue(env, 'ADMIN_PURGE_SECRET');
+    const providedHeader =
+      c.req.header('x-purge-secret')?.trim() ||
+      (c.req.header('authorization')?.toLowerCase().startsWith('bearer ')
+        ? c.req.header('authorization')?.slice(7).trim()
+        : undefined);
+
+    if (purgeSecret) {
+      if (providedHeader !== purgeSecret) {
+        return c.json({ ok: false, error: 'Unauthorized purge request' }, 401);
+      }
+    } else if (getEnvValue(env, 'LINE_CHANNEL_ID')) {
+      return c.json(
+        { ok: false, error: 'ADMIN_PURGE_SECRET is required in production' },
+        403
+      );
+    }
+
+    const storage = resolveStorage(c.env);
+    const purged = await storage.purgeExpiredRecords();
+    return c.json({ ok: true, ...purged });
   });
 
   const handleTts = async (text: string, voiceName?: string) => {
@@ -404,10 +592,23 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     const storage = resolveStorage(c.env);
     const rawBody = await c.req.text();
     const simHeader = c.req.header('x-simulator');
-    const isSimulator =
-      simHeader === '1' || simHeader === 'true' || !hasLineMessagingCreds(env);
-
     const channelSecret = getEnvValue(env, 'LINE_CHANNEL_SECRET');
+    const lineCredsSet = hasLineMessagingCreds(env);
+
+    if (lineCredsSet && !channelSecret) {
+      return c.json(
+        { ok: false, error: 'LINE_CHANNEL_SECRET is required when LINE messaging credentials are configured' },
+        500
+      );
+    }
+
+    const allowSimHeader =
+      !lineCredsSet &&
+      (!channelSecret || getEnvValue(env, 'ALLOW_WEBHOOK_SIMULATOR') === '1');
+    const isSimulator =
+      !lineCredsSet ||
+      (allowSimHeader && (simHeader === '1' || simHeader === 'true'));
+
     if (!isSimulator && channelSecret) {
       const sig = c.req.header('x-line-signature');
       const valid = await verifyLineSignature(rawBody, sig, channelSecret);

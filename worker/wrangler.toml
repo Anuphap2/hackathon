@@ -7,6 +7,9 @@ compatibility_flags = ["nodejs_compat"]
 GEMINI_MODEL = "gemini-flash-lite-latest"
 GEMINI_SEARCH_MODEL = "gemini-flash-latest"
 
+[triggers]
+crons = ["0 2 * * *"]
+
 # Uncomment and configure after running:
 # npx wrangler d1 create sparkstep-db
 # [[d1_databases]]

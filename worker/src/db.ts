@@ -15,6 +15,29 @@ export function addDaysIso(from: Date, days: number): string {
   return d.toISOString();
 }
 
+function bangkokDateKey(input: Date | string): string {
+  const date = typeof input === 'string' ? new Date(input) : input;
+  return new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function computeNextDailyStreak(
+  existingStreak: number,
+  proofs: ProofArtifact[],
+  nowDate: Date
+): number {
+  const todayKey = bangkokDateKey(nowDate);
+  const yesterdayKey = bangkokDateKey(new Date(nowDate.getTime() - 24 * 60 * 60 * 1000));
+  const todayCount = proofs.filter((p) => bangkokDateKey(p.createdAt) === todayKey).length;
+  if (todayCount >= 2 && existingStreak > 0) {
+    return existingStreak;
+  }
+  const hadYesterday = proofs.some((p) => bangkokDateKey(p.createdAt) === yesterdayKey);
+  if (hadYesterday && existingStreak > 0) {
+    return existingStreak + 1;
+  }
+  return Math.max(1, existingStreak > 0 && todayCount <= 1 ? 1 : existingStreak);
+}
+
 export interface UpsertUserInput {
   userHash: string;
   displayName?: string;
@@ -58,6 +81,7 @@ export interface StorageAdapter {
   updateUserVark(userHash: string, varkMode: VarkMode): Promise<UserProfile>;
   incrementUserStreak(userHash: string): Promise<UserProfile | null>;
   deleteUserAndData(userHash: string): Promise<{ deletedUser: boolean; deletedProofs: number }>;
+  purgeExpiredRecords(): Promise<{ deletedUsers: number; deletedProofs: number; deletedSessions: number }>;
   saveProof(artifact: ProofArtifact): Promise<ProofArtifact>;
   listProofsByUser(userHash: string): Promise<ProofArtifact[]>;
   getCachedMission(cacheKey: string): Promise<MissionTagPayload | null>;
@@ -254,7 +278,8 @@ export class D1StorageAdapter implements StorageAdapter {
     const nowDate = new Date();
     const now = nowDate.toISOString();
     const expiresAt = addDaysIso(nowDate, RETENTION_DAYS);
-    const nextStreak = existing.streakCount + 1;
+    const proofs = await this.listProofsByUser(userHash);
+    const nextStreak = computeNextDailyStreak(existing.streakCount, proofs, nowDate);
 
     await this.db
       .prepare('UPDATE users SET streak_count = ?, updated_at = ?, expires_at = ? WHERE user_hash = ?')
@@ -266,6 +291,32 @@ export class D1StorageAdapter implements StorageAdapter {
       streakCount: nextStreak,
       updatedAt: now,
       expiresAt
+    };
+  }
+
+  async purgeExpiredRecords(): Promise<{
+    deletedUsers: number;
+    deletedProofs: number;
+    deletedSessions: number;
+  }> {
+    const now = new Date().toISOString();
+    const sessRes = await this.db
+      .prepare('DELETE FROM chat_sessions WHERE expires_at <= ?')
+      .bind(now)
+      .run();
+    const proofRes = await this.db
+      .prepare('DELETE FROM proofs WHERE expires_at <= ?')
+      .bind(now)
+      .run();
+    const userRes = await this.db
+      .prepare('DELETE FROM users WHERE expires_at <= ?')
+      .bind(now)
+      .run();
+    await this.db.prepare('DELETE FROM mission_cache WHERE expires_at <= ?').bind(now).run();
+    return {
+      deletedUsers: userRes.meta?.changes ?? 0,
+      deletedProofs: proofRes.meta?.changes ?? 0,
+      deletedSessions: sessRes.meta?.changes ?? 0
     };
   }
 
@@ -621,14 +672,51 @@ export class LocalJsonStorageAdapter implements StorageAdapter {
       const now = nowDate.toISOString();
       const existing = snapshot.users[userHash];
       if (!existing || existing.expiresAt <= now) return null;
+      const userProofs = snapshot.proofs.filter((p) => p.userHash === userHash && p.expiresAt > now);
+      const nextStreak = computeNextDailyStreak(existing.streakCount, userProofs, nowDate);
       const updated: UserProfile = {
         ...existing,
-        streakCount: existing.streakCount + 1,
+        streakCount: nextStreak,
         updatedAt: now,
         expiresAt: addDaysIso(nowDate, RETENTION_DAYS)
       };
       snapshot.users[userHash] = updated;
       return updated;
+    });
+  }
+
+  async purgeExpiredRecords(): Promise<{
+    deletedUsers: number;
+    deletedProofs: number;
+    deletedSessions: number;
+  }> {
+    return this.withWriteLock((snapshot) => {
+      const now = new Date().toISOString();
+      let deletedUsers = 0;
+      let deletedSessions = 0;
+
+      for (const [k, u] of Object.entries(snapshot.users)) {
+        if (u.expiresAt <= now) {
+          delete snapshot.users[k];
+          deletedUsers += 1;
+        }
+      }
+      for (const [k, s] of Object.entries(snapshot.chatSessions)) {
+        if (s.expiresAt <= now) {
+          delete snapshot.chatSessions[k];
+          deletedSessions += 1;
+        }
+      }
+      for (const [k, m] of Object.entries(snapshot.missionCache)) {
+        if (m.expiresAt <= now) {
+          delete snapshot.missionCache[k];
+        }
+      }
+      const beforeProofs = snapshot.proofs.length;
+      snapshot.proofs = snapshot.proofs.filter((p) => p.expiresAt > now);
+      const deletedProofs = beforeProofs - snapshot.proofs.length;
+
+      return { deletedUsers, deletedProofs, deletedSessions };
     });
   }
 

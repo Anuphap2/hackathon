@@ -120,7 +120,7 @@ export default function HomePage() {
           <div className="flex items-center justify-between">
             <div className="inline-flex items-center gap-2 rounded-full bg-brand/12 px-3 py-1 text-xs font-bold text-brand-strong">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>1st-ep · SparkStep</span>
+              <span>1st-ep</span>
             </div>
             <span className="text-[11px] font-medium text-muted">
               {isMock ? 'Local Preview / Mock' : 'LINE LIFF Live'}

@@ -616,7 +616,7 @@ export default function VisualPlayPage() {
         <div className="pt-2">
           <Link
             href="/proof"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-hover transition-all cursor-pointer shadow-sm"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm"
           >
             <span>เข้าใจแล้ว ไปสรุป 1 บรรทัดรับ Skill Proof</span>
             <ArrowRight className="w-4 h-4 text-accent" />

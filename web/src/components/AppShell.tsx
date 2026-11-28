@@ -144,7 +144,7 @@ export function AppShell({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-bold tracking-tight text-ink truncate">
-                  {title || '1st-ep · SparkStep'}
+                  {title || '1st-ep'}
                 </span>
               </div>
               {subtitle ? (
@@ -179,7 +179,7 @@ export function AppShell({
                     setHasUnreadSim(false);
                   }}
                   aria-label="เปิด LINE OA Simulator"
-                  className="relative inline-flex items-center gap-1.5 rounded-full bg-brand text-white px-2.5 py-1 text-[11px] font-semibold hover:bg-brand-hover transition-colors cursor-pointer"
+                  className="relative inline-flex items-center gap-1.5 rounded-full bg-brand text-white px-2.5 py-1 text-[11px] font-semibold hover:bg-brand-strong transition-colors cursor-pointer"
                 >
                   <MessageSquare className="w-3.5 h-3.5 text-accent" />
                   <span>LINE OA</span>

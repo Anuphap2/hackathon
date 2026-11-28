@@ -17,7 +17,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: '1st-ep (SparkStep) — เพื่อนคู่เรียน 3 นาทีใน LINE OA',
+  title: '1st-ep — เพื่อนคู่เรียน 3 นาทีใน LINE OA',
   description:
     'Micro-learning LINE MINI App with Reply-Only OA, VARK adaptive templates, and PDPA-safe Skill Proof cards.',
 };
