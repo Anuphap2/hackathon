@@ -7,7 +7,7 @@ import { fillMissionTags } from './agents/tagFiller.js';
 import { createStorageAdapter, type StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
 import { getEnvValue, hasLineMessagingCreds } from './env.js';
-import { synthesizeSpeechWav } from './tts.js';
+import { synthesizeSpeechAudio, type EdgeTtsSynthesizer } from './tts.js';
 import {
   handleLineWebhook,
   verifyLineSignature,
@@ -18,6 +18,7 @@ export interface CreateAppOptions {
   storage?: StorageAdapter;
   env?: WorkerEnv;
   fetchImpl?: typeof fetch;
+  edgeTtsSynthesize?: EdgeTtsSynthesizer;
   forceFallback?: boolean;
 }
 
@@ -309,23 +310,25 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     }
 
     const env = resolveEnv(c.env);
-    const wavBytes = await synthesizeSpeechWav({
+    const audio = await synthesizeSpeechAudio({
       text: body.text,
       voiceName: typeof body.voiceName === 'string' ? body.voiceName : undefined,
       env,
-      fetchImpl: options.fetchImpl
+      fetchImpl: options.fetchImpl,
+      edgeTtsSynthesize: options.edgeTtsSynthesize
     });
 
-    if (!wavBytes) {
+    if (!audio) {
       return c.json({ ok: false, fallback: 'web_speech' }, 503);
     }
 
-    const copy = new Uint8Array(wavBytes.byteLength);
-    copy.set(wavBytes);
+    const copy = new Uint8Array(audio.bytes.byteLength);
+    copy.set(audio.bytes);
     return new Response(copy.buffer, {
       status: 200,
       headers: {
-        'Content-Type': 'audio/wav',
+        'Content-Type': audio.contentType,
+        'X-TTS-Engine': audio.engine,
         'Cache-Control': 'no-store'
       }
     });

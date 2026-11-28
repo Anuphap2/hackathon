@@ -37,7 +37,7 @@ export function buildSpokenScriptText(params: {
 export async function getCachedTtsAudioUrl(
   spokenText: string
 ): Promise<string | null> {
-  const key = spokenText.slice(0, 650).trim();
+  const key = spokenText.slice(0, 1800).trim();
   if (!key) return null;
 
   const existing = ttsObjectUrlCache.get(key);

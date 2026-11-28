@@ -43,10 +43,10 @@ export function AudioStoryPlayer({
   const [expanded, setExpanded] = useState(!defaultCollapsed);
   const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'paused'>('idle');
   const [speed, setSpeed] = useState<1 | 1.25>(1);
-  const [engineLabel, setEngineLabel] = useState<'gemini' | 'webspeech' | null>(null);
+  const [engineLabel, setEngineLabel] = useState<'edge' | 'webspeech' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const activeEngineRef = useRef<'gemini' | 'webspeech' | null>(null);
+  const activeEngineRef = useRef<'edge' | 'webspeech' | null>(null);
 
   const spokenText = useMemo(
     () =>
@@ -89,7 +89,7 @@ export function AudioStoryPlayer({
     if (!expanded) setExpanded(true);
 
     if (status === 'playing') {
-      if (activeEngineRef.current === 'gemini' && audioRef.current) {
+      if (activeEngineRef.current === 'edge' && audioRef.current) {
         audioRef.current.pause();
         setStatus('paused');
       } else {
@@ -101,7 +101,7 @@ export function AudioStoryPlayer({
 
     if (
       status === 'paused' &&
-      activeEngineRef.current === 'gemini' &&
+      activeEngineRef.current === 'edge' &&
       audioRef.current
     ) {
       audioRef.current.playbackRate = speed;
@@ -129,8 +129,8 @@ export function AudioStoryPlayer({
         audio.onerror = () => {
           setStatus('idle');
         };
-        activeEngineRef.current = 'gemini';
-        setEngineLabel('gemini');
+        activeEngineRef.current = 'edge';
+        setEngineLabel('edge');
         await audio.play();
         setStatus('playing');
         return;
@@ -188,8 +188,8 @@ export function AudioStoryPlayer({
               {status === 'loading'
                 ? 'กำลังเตรียมเสียง...'
                 : status === 'playing'
-                  ? engineLabel === 'gemini'
-                    ? 'กำลังเล่นเสียง Gemini TTS'
+                  ? engineLabel === 'edge'
+                    ? 'กำลังเล่นเสียง Edge TTS'
                     : 'กำลังอ่านออกเสียง (Web Speech)'
                   : 'กดฟังสรุปสไตล์เพื่อนเล่าให้ฟัง'}
             </p>

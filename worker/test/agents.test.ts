@@ -1007,7 +1007,31 @@ test('TTS: pcm16ToWav writes valid 44-byte RIFF/WAVE header and POST /api/tts re
   assert.equal(view.getUint32(40, true), 8);
 
   const storage = new LocalJsonStorageAdapter(':memory:');
-  const noKeyApp = createApp({ storage, env: {} });
+  const edgeTtsApp = createApp({
+    storage,
+    env: {},
+    edgeTtsSynthesize: async (text, voice) => {
+      assert.equal(text, 'สวัสดี SparkStep');
+      assert.equal(voice, 'th-TH-PremwadeeNeural');
+      return new Uint8Array([0xff, 0xf3, 0x64, 0xc4]);
+    }
+  });
+  const mp3Res = await edgeTtsApp.request('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'สวัสดี SparkStep' })
+  });
+  assert.equal(mp3Res.status, 200);
+  assert.equal(mp3Res.headers.get('Content-Type'), 'audio/mpeg');
+  assert.equal(mp3Res.headers.get('X-TTS-Engine'), 'edge');
+  const mp3Buf = new Uint8Array(await mp3Res.arrayBuffer());
+  assert.deepEqual(Array.from(mp3Buf), [0xff, 0xf3, 0x64, 0xc4]);
+
+  const noKeyApp = createApp({
+    storage,
+    env: {},
+    edgeTtsSynthesize: async () => null
+  });
   const fallbackRes = await noKeyApp.request('/api/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -335,7 +335,7 @@ export async function fetchTtsAudioBlob(text: string): Promise<Blob | null> {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ text: clean.slice(0, 650) }),
+      body: JSON.stringify({ text: clean.slice(0, 1800) }),
     });
     if (!res.ok) {
       return null;
