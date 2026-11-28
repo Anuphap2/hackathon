@@ -2,7 +2,7 @@
 
 Source of truth for the web app's look and feel (`web/`). When this file conflicts with existing code, this file wins. Colour values are the tokens already declared in `web/src/app/globals.css` `@theme`.
 
-Status: draft v2 (brutalist outlines removed 2026-11-29), waiting for mockup review. Do not change app code from this spec until the mockup is approved.
+Status: draft v3 (brutalist outlines removed; ui-ux-pro-max scrub 2026-11-29), waiting for mockup review. Do not change app code from this spec until the mockup is approved.
 
 ## 1. Idea in one line
 
@@ -85,7 +85,8 @@ Bold (600-700) only for display, headings, buttons, and one highlighted phrase p
 - **Primary button**: yellow fill, ink text, no border, `shadow-cta`, height 52px, full width on mobile. One per screen. Disabled: `surface` fill, `muted` text, 2px dashed `line`, no shadow.
 - **Secondary button**: white fill, brand text, 1.5px brand-soft-line border, no shadow.
 - **LINE button**: `line-green` fill, ink text, no border, green-tinted soft shadow, LINE glyph on the left. Only for "ส่งเข้าแชต LINE" and similar.
-- **Text button**: brand text, underline on hover, no border.
+- **Text button**: brand text, underline fades in on hover, no border. Hit area at least 44px tall (inline links use `min-height: 44px` with negative vertical margin so the line box does not grow).
+- **Back button**: 44px circle, 2px white outline, on the indigo header.
 - **Choice tile**: white, 1.5px `line`. Selected: `brand` fill, white text, `shadow-soft`, check icon. Done/matched: `brand-tint` fill, `brand-strong` text, no shadow.
 - **Card**: white, 1px `line`, radius 20px, 16px padding. Used for content that must be read as one unit (cheat sheet, record). Not used to wrap a whole section.
 - **Section**: H2 + content, 28px gap between sections. No border, no background.
@@ -95,7 +96,9 @@ Bold (600-700) only for display, headings, buttons, and one highlighted phrase p
 ## 8. Motion
 
 - Mascot: CSS keyframes already in `globals.css` (idle bob, blink, glance, wave; celebrate; thinking).
-- Press: 80ms `translateY(1px) scale(0.99)`, shadow drops to `shadow-soft-sm`.
+- Motion tokens: `--dur-press: 120ms`, `--dur-hover: 180ms`, `--ease-out: cubic-bezier(0.2, 0.8, 0.2, 1)`. Do not use one duration for everything.
+- Press: `translateY(1px) scale(0.99)` over `dur-press`, shadow drops to `shadow-soft-sm`. Transforms only, so layout never shifts.
+- Hover (pointer devices): primary/LINE shadow deepens slightly, secondary border turns `brand`, choice tile border turns `brand-soft-line`.
 - Speech bubble pop-in: 350ms when the text changes.
 - Success: the record card pops in once (scale 1.06 to 1, opacity 0 to 1, 300ms), resting level.
 - No fade/zoom entrance on cards. No GSAP (decided 2026-11-28).
@@ -132,7 +135,13 @@ Bold (600-700) only for display, headings, buttons, and one highlighted phrase p
 - [ ] Icons that only decorate a heading: 0
 - [ ] Agent names, English-in-brackets labels, "Verified": 0
 - [ ] WCAG AA contrast audit: 0 failures
-- [ ] Works at 375px and 430px with no horizontal overflow
+- [ ] Works at 360px, 375px and 430px with no horizontal overflow
+- [ ] Every control is at least 44x44px (including text buttons and the back button)
+- [ ] Sticky bottom bar pads with `max(20px, env(safe-area-inset-bottom))` and has a 1px `line` top border
+- [ ] Spacing uses the 4/8px scale (4, 8, 12, 16, 20, 24, 28, 32); no 5, 6, 10, 13, 14, 18px
+- [ ] Every button has hover + pressed feedback and a visible `:focus-visible` outline; `touch-action: manipulation` on controls
+- [ ] Selected tiles expose state (`aria-pressed`/`aria-checked`) and a check icon, not colour alone
+- [ ] Decorative SVG (sparkles, mascot in decorative use) is `aria-hidden`
 
 ## 12. Decisions and open questions
 
