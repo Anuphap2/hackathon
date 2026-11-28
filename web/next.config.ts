@@ -4,6 +4,7 @@ const workerOrigin = process.env.WORKER_API_URL?.trim();
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@sparkstep/shared', '@sparkstep/worker'],
+  serverExternalPackages: ['@andresaya/edge-tts', 'ws'],
   allowedDevOrigins: [
     'society-out-correction-tune.trycloudflare.com',
     '*.trycloudflare.com',

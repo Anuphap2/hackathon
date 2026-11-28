@@ -1023,10 +1023,30 @@ test('TTS: POST /api/tts uses Edge TTS only and returns 200 audio/mpeg or 503 wh
   assert.equal(getMp3Res.headers.get('Content-Length'), '4');
   assert.equal(getMp3Res.headers.get('X-TTS-Engine'), 'edge');
 
+  const googleFallbackApp = createApp({
+    storage,
+    env: {},
+    edgeTtsSynthesize: async () => null,
+    fetchImpl: async () =>
+      new Response(new Uint8Array([0xff, 0xf3, 0x44, 0x00]), {
+        status: 200,
+        headers: { 'Content-Type': 'audio/mpeg' }
+      })
+  });
+  const googleRes = await googleFallbackApp.request('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'สวัสดี SparkStep' })
+  });
+  assert.equal(googleRes.status, 200);
+  assert.equal(googleRes.headers.get('Content-Type'), 'audio/mpeg');
+  assert.equal(googleRes.headers.get('X-TTS-Engine'), 'google_translate');
+
   const unavailableApp = createApp({
     storage,
     env: {},
-    edgeTtsSynthesize: async () => null
+    edgeTtsSynthesize: async () => null,
+    fetchImpl: async () => new Response('blocked', { status: 403 })
   });
   const failRes = await unavailableApp.request('/api/tts', {
     method: 'POST',
@@ -1036,7 +1056,7 @@ test('TTS: POST /api/tts uses Edge TTS only and returns 200 audio/mpeg or 503 wh
   assert.equal(failRes.status, 503);
   const failJson = (await failRes.json()) as { ok: boolean; error: string };
   assert.equal(failJson.ok, false);
-  assert.equal(failJson.error, 'edge_tts_unavailable');
+  assert.equal(failJson.error, 'tts_unavailable');
 });
 
 test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {

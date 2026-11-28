@@ -7,7 +7,7 @@ import { fillMissionTags } from './agents/tagFiller.js';
 import { createStorageAdapter, type StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
 import { getEnvValue, hasLineMessagingCreds } from './env.js';
-import { synthesizeSpeechAudio, type EdgeTtsSynthesizer } from './tts.js';
+import { synthesizeSpeechAudioWithReason, type EdgeTtsSynthesizer } from './tts.js';
 import {
   handleLineWebhook,
   verifyLineSignature,
@@ -304,17 +304,21 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   });
 
   const handleTts = async (text: string, voiceName?: string) => {
-    const audio = await synthesizeSpeechAudio({
+    const { result: audio, error } = await synthesizeSpeechAudioWithReason({
       text,
       voiceName,
-      edgeTtsSynthesize: options.edgeTtsSynthesize
+      edgeTtsSynthesize: options.edgeTtsSynthesize,
+      fetchImpl: options.fetchImpl
     });
 
     if (!audio) {
-      return new Response(JSON.stringify({ ok: false, error: 'edge_tts_unavailable' }), {
-        status: 503,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return new Response(
+        JSON.stringify({ ok: false, error: 'tts_unavailable', detail: error ?? 'unknown' }),
+        {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' }
+        }
+      );
     }
 
     const copy = new Uint8Array(audio.bytes.byteLength);
