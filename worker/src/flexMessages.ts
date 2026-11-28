@@ -446,40 +446,49 @@ export function quizQuestionText(step: 1 | 2 | 3): string {
   return 'ตอนทบทวนให้จำแม่น ชอบวิธีไหนที่สุด?';
 }
 
-function buildVarkQuizBubble(step: 1 | 2 | 3): Record<string, unknown> {
-  const question = quizQuestionText(step);
-  return buildStandardFlexBubble({
-    eyebrow: `ค้นหาสไตล์การเรียน (${step}/3)`,
-    title: question,
-    callout: {
-      lines: [
-        step < 3
-          ? 'แตะเลือกคำตอบ แล้วปัดขวาเพื่อตอบข้อถัดไป:'
-          : 'แตะเลือกคำตอบข้อสุดท้าย เพื่อดูสไตล์การเรียนที่เหมาะกับคุณ:'
-      ]
-    },
-    actions: [
-      postbackButton('สายดูภาพ (V)', `action=quiz&q=${step}&ans=V`, 'secondary'),
-      postbackButton('สายฟังเล่า (A)', `action=quiz&q=${step}&ans=A`, 'secondary'),
-      postbackButton('สายอ่านสรุป (R)', `action=quiz&q=${step}&ans=R`, 'secondary'),
-      postbackButton('สายลองทำจริง (K)', `action=quiz&q=${step}&ans=K`, 'secondary')
-    ]
-  });
-}
-
-export function buildVarkQuizFlexMessage(step: 1 | 2 | 3): Record<string, unknown> {
-  const question = quizQuestionText(step);
+function buildVarkQuizBubble(
+  step: 1 | 2 | 3,
+  env?: WorkerEnv,
+  requestUrl?: string
+): Record<string, unknown> {
+  const imageUrl = getPublicAssetUrl(`/images/vark-quiz-${step}.png?v=1`, env, requestUrl);
   return {
-    type: 'flex',
-    altText: `ค้นหาสไตล์การเรียน (${step}/3): ${question}`,
-    contents: buildVarkQuizBubble(step)
+    type: 'bubble',
+    size: 'giga',
+    hero: {
+      type: 'image',
+      url: imageUrl,
+      size: 'full',
+      aspectRatio: '4:3',
+      aspectMode: 'cover'
+    }
   };
 }
 
-export function buildVarkQuizCarouselFlexMessage(): Record<string, unknown> {
+export function buildVarkQuizFlexMessage(
+  step: 1 | 2 | 3,
+  env?: WorkerEnv,
+  requestUrl?: string
+): Record<string, unknown> {
+  const question = quizQuestionText(step);
+  return {
+    type: 'flex',
+    altText: `แบบทดสอบ VARK (${step}/3): ${question}`,
+    contents: buildVarkQuizBubble(step, env, requestUrl)
+  };
+}
+
+export function buildVarkQuizCarouselFlexMessage(
+  env?: WorkerEnv,
+  requestUrl?: string
+): Record<string, unknown> {
   return buildStandardFlexCarousel(
-    'ค้นหาสไตล์การเรียน (3 ข้อ) · ปัดซ้าย-ขวาเพื่อตอบให้ครบทั้ง 3 ข้อ',
-    [buildVarkQuizBubble(1), buildVarkQuizBubble(2), buildVarkQuizBubble(3)]
+    'แบบทดสอบ VARK (3 ข้อ) · ปัดซ้าย-ขวาเพื่อดูทั้ง 3 ข้อ',
+    [
+      buildVarkQuizBubble(1, env, requestUrl),
+      buildVarkQuizBubble(2, env, requestUrl),
+      buildVarkQuizBubble(3, env, requestUrl)
+    ]
   );
 }
 

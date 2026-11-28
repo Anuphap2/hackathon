@@ -504,7 +504,7 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     'Learning_Guide Flex Card should trigger action=start_vark_quiz'
   );
 
-  // 2b. start_vark_quiz -> Flex Carousel with all 3 VARK quiz questions at once
+  // 2b. start_vark_quiz -> VARK Quiz 1/3 Image Flex Card + Quick Replies (V, A, R, K + skip)
   const q1 = await sendSim({
     type: 'postback',
     replyToken: 'tok_q0',
@@ -512,13 +512,10 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     postback: { data: 'action=start_vark_quiz' }
   });
   assert.equal(q1.replies[0]?.type, 'flex');
-  const quizCarousel = q1.replies[0]?.flexMessage?.contents as {
-    type?: string;
-    contents?: unknown[];
-  };
-  assert.equal(quizCarousel?.type, 'carousel');
-  assert.equal(quizCarousel?.contents?.length, 3);
-  assert.equal(q1.replies[0]?.quickReplies?.[0]?.actionData, 'action=skip_vark_quiz');
+  assert.ok(q1.replies[0]?.text?.includes('1/3'));
+  assert.equal(q1.replies[0]?.quickReplies?.length, 5);
+  assert.ok(q1.replies[0]?.quickReplies?.some((q) => q.actionData === 'action=quiz&q=1&ans=V'));
+  assert.ok(q1.replies[0]?.quickReplies?.some((q) => q.actionData === 'action=skip_vark_quiz'));
 
   // 3. Quiz 1 -> 2 -> 3 (answers: R, V, R => tallied 'R') -> Topic Picker Carousel
   const q2 = await sendSim({
@@ -527,8 +524,9 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     source: { userId: rawLineUserId },
     postback: { data: 'action=quiz&q=1&ans=R' }
   });
-  assert.equal(q2.replies[0]?.type, 'text');
-  assert.ok(q2.replies[0]?.text?.includes('1/3'));
+  assert.equal(q2.replies[0]?.type, 'flex');
+  assert.ok(q2.replies[0]?.text?.includes('2/3'));
+  assert.ok(q2.replies[0]?.quickReplies?.some((q) => q.actionData === 'action=quiz&q=2&ans=A'));
 
   const q3 = await sendSim({
     type: 'postback',
@@ -536,8 +534,9 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     source: { userId: rawLineUserId },
     postback: { data: 'action=quiz&q=2&ans=V' }
   });
-  assert.equal(q3.replies[0]?.type, 'text');
-  assert.ok(q3.replies[0]?.text?.includes('2/3'));
+  assert.equal(q3.replies[0]?.type, 'flex');
+  assert.ok(q3.replies[0]?.text?.includes('3/3'));
+  assert.ok(q3.replies[0]?.quickReplies?.some((q) => q.actionData === 'action=quiz&q=3&ans=K'));
 
   const quizDone = await sendSim({
     type: 'postback',
@@ -1519,13 +1518,15 @@ test('Flex Cards: all non-image cards share one unified pattern while image card
   });
 
   const quizCarousel = buildVarkQuizCarouselFlexMessage().contents as { contents: Record<string, unknown>[] };
+  assert.equal(quizCarousel.contents[0]?.size, 'giga');
+  assert.equal((quizCarousel.contents[0]?.hero as { type?: string } | undefined)?.type, 'image');
+
   const topicCarousel = buildTopicCarouselFlexMessage('V').contents as { contents: Record<string, unknown>[] };
   const portfolioCarousel = buildPortfolioCarouselFlexMessage([proofArtifact], {
     LIFF_ID: '2009999999-sparkstep'
   }).contents as { contents: Record<string, unknown>[] };
 
   const nonImageBubbles: Array<{ name: string; bubble: Record<string, unknown> }> = [
-    { name: 'vark_quiz', bubble: quizCarousel.contents[0] },
     { name: 'topic_picker', bubble: topicCarousel.contents[0] },
     { name: 'mission', bubble: buildMissionFlexMessage(mission, { LIFF_ID: '2009999999-sparkstep' }).contents as Record<string, unknown> },
     { name: 'portfolio_summary', bubble: portfolioCarousel.contents[portfolioCarousel.contents.length - 1] },
