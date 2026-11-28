@@ -21,6 +21,7 @@ import {
   Lightbulb,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { MiniGameArcade } from '@/components/MiniGameArcade';
 import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
 import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
@@ -690,6 +691,8 @@ export default function MatchingPlayPage() {
           </div>
           </div>
         ) : null}
+
+        <MiniGameArcade mission={mission} defaultGame="memory" />
 
         <MissionSourcesCard mission={mission} />
       </div>
