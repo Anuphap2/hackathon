@@ -21,6 +21,7 @@ import {
   Lightbulb,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
 import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
 import { FlashcardDeck } from '@/components/FlashcardDeck';
@@ -50,7 +51,8 @@ interface MeaningCardItem {
 export default function MatchingPlayPage() {
   const router = useRouter();
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
-  const [loadingSample, setLoadingSample] = useState(false);
+  const [loadingSample, setLoadingSample] = useState(true);
+  const [loadStep, setLoadStep] = useState<1 | 2>(1);
   const [selectedTermId, setSelectedTermId] = useState<string | null>(null);
   const [selectedMeaningId, setSelectedMeaningId] = useState<string | null>(null);
   const [matchedPairIds, setMatchedPairIds] = useState<string[]>([]);
@@ -92,14 +94,19 @@ export default function MatchingPlayPage() {
         : null;
 
       if (loaded && (!topicParam || loaded.topicId === topicParam)) {
-        if (!cancelled) setMission(loaded);
+        if (!cancelled) {
+          setMission(loaded);
+          setLoadingSample(false);
+        }
         return;
       }
 
       setLoadingSample(true);
+      setLoadStep(1);
       try {
         const liffRes = await initLiff();
         const activeUserHash = liffRes.userHash || getStoredUserHash();
+        if (!cancelled) setLoadStep(2);
 
         if (!topicParam) {
           const serverMission = await getActiveMission(activeUserHash);
@@ -113,7 +120,7 @@ export default function MatchingPlayPage() {
 
         const generated = await generateMission({
           userHash: activeUserHash,
-          topicId: topicParam || 'ai-prompting',
+          topicId: topicParam || 'active-listening',
           preferredTemplate: 'matching',
         });
         if (!cancelled) {
@@ -263,7 +270,7 @@ export default function MatchingPlayPage() {
     try {
       const res = await generateMission({
         userHash: 'u_demo_matching',
-        topicId: 'ai-prompting',
+        topicId: 'active-listening',
         preferredTemplate: 'matching',
       });
       saveActiveMission(res);
@@ -282,6 +289,27 @@ export default function MatchingPlayPage() {
   const totalChallenges = challenges.length;
   const answeredChallengesCount = Object.keys(selectedOptions).length;
   const isStage2Finished = totalChallenges === 0 || answeredChallengesCount >= totalChallenges;
+
+  if (!mission && loadingSample) {
+    return (
+      <SparkLoadingScreen
+        phase="loading"
+        stepCurrent={loadStep}
+        stepTotal={2}
+        progress={loadStep === 1 ? 38 : 82}
+        statusLine1={
+          loadStep === 1
+            ? 'กำลังเชื่อมต่อ LINE ID และโปรไฟล์'
+            : 'กำลังเตรียมเกมทดสอบจับคู่'
+        }
+        statusLine2={
+          loadStep === 1
+            ? 'ขั้นตอนที่ 1 จาก 2'
+            : 'ขั้นตอนที่ 2 จาก 2 · รอสักครู่...'
+        }
+      />
+    );
+  }
 
   if (!mission) {
     return (

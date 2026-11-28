@@ -22,6 +22,7 @@ import {
   Lightbulb,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
 import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
@@ -37,7 +38,8 @@ import {
 
 export default function VisualPlayPage() {
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
-  const [loadingSample, setLoadingSample] = useState(false);
+  const [loadingSample, setLoadingSample] = useState(true);
+  const [loadStep, setLoadStep] = useState<1 | 2>(1);
   const [sliderValue, setSliderValue] = useState<number>(50);
   const [comparisonSide, setComparisonSide] = useState<'left' | 'right'>('left');
 
@@ -60,14 +62,17 @@ export default function VisualPlayPage() {
           if (preset && typeof preset.defaultValue === 'number') {
             setSliderValue(preset.defaultValue);
           }
+          setLoadingSample(false);
         }
         return;
       }
 
       setLoadingSample(true);
+      setLoadStep(1);
       try {
         const liffRes = await initLiff();
         const activeUserHash = liffRes.userHash || getStoredUserHash();
+        if (!cancelled) setLoadStep(2);
 
         if (!topicParam) {
           const serverMission = await getActiveMission(activeUserHash);
@@ -181,6 +186,27 @@ export default function VisualPlayPage() {
       setLoadingSample(false);
     }
   };
+
+  if (!mission && loadingSample) {
+    return (
+      <SparkLoadingScreen
+        phase="loading"
+        stepCurrent={loadStep}
+        stepTotal={2}
+        progress={loadStep === 1 ? 38 : 82}
+        statusLine1={
+          loadStep === 1
+            ? 'กำลังเชื่อมต่อ LINE ID และโปรไฟล์'
+            : 'กำลังเตรียมแผนภาพและแอนิเมชัน'
+        }
+        statusLine2={
+          loadStep === 1
+            ? 'ขั้นตอนที่ 1 จาก 2'
+            : 'ขั้นตอนที่ 2 จาก 2 · รอสักครู่...'
+        }
+      />
+    );
+  }
 
   if (!mission) {
     return (

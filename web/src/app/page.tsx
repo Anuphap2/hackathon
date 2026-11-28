@@ -14,6 +14,7 @@ import {
 export default function HomePage() {
   const router = useRouter();
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [stepCurrent, setStepCurrent] = useState<number>(1);
   const [progress, setProgress] = useState<number>(18);
   const [statusLine1, setStatusLine1] = useState<string>('กำลังเชื่อมต่อ LINE MINI App');
   const [statusLine2, setStatusLine2] = useState<string>('กำลังโหลด LINE ID และข้อมูลที่จำเป็น');
@@ -52,6 +53,7 @@ export default function HomePage() {
           return;
         }
 
+        setStepCurrent(2);
         setProgress(65);
         setStatusLine1(
           liff.displayName ? `สวัสดี ${liff.displayName}` : 'เชื่อมต่อ LINE ID สำเร็จ'
@@ -113,6 +115,8 @@ export default function HomePage() {
   return (
     <SparkLoadingScreen
       phase={phase}
+      stepCurrent={stepCurrent}
+      stepTotal={2}
       progress={progress}
       statusLine1={statusLine1}
       statusLine2={statusLine2}

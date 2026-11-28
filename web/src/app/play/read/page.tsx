@@ -17,6 +17,7 @@ import {
   Headphones,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
 import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
@@ -31,7 +32,8 @@ import {
 
 export default function ReadPlayPage() {
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
-  const [loadingSample, setLoadingSample] = useState(false);
+  const [loadingSample, setLoadingSample] = useState(true);
+  const [loadStep, setLoadStep] = useState<1 | 2>(1);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -43,14 +45,19 @@ export default function ReadPlayPage() {
         : null;
 
       if (loaded && (!topicParam || loaded.topicId === topicParam)) {
-        if (!cancelled) setMission(loaded);
+        if (!cancelled) {
+          setMission(loaded);
+          setLoadingSample(false);
+        }
         return;
       }
 
       setLoadingSample(true);
+      setLoadStep(1);
       try {
         const liffRes = await initLiff();
         const activeUserHash = liffRes.userHash || getStoredUserHash();
+        if (!cancelled) setLoadStep(2);
 
         if (!topicParam) {
           const serverMission = await getActiveMission(activeUserHash);
@@ -64,7 +71,7 @@ export default function ReadPlayPage() {
 
         const generated = await generateMission({
           userHash: activeUserHash,
-          topicId: topicParam || 'git-branching',
+          topicId: topicParam || 'focus-pomodoro',
           preferredTemplate: 'read',
         });
         if (!cancelled) {
@@ -89,7 +96,7 @@ export default function ReadPlayPage() {
     try {
       const res = await generateMission({
         userHash: 'u_demo_read',
-        topicId: 'git-branching',
+        topicId: 'focus-pomodoro',
         preferredTemplate: 'read',
       });
       saveActiveMission(res);
@@ -108,6 +115,27 @@ export default function ReadPlayPage() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  if (!mission && loadingSample) {
+    return (
+      <SparkLoadingScreen
+        phase="loading"
+        stepCurrent={loadStep}
+        stepTotal={2}
+        progress={loadStep === 1 ? 38 : 82}
+        statusLine1={
+          loadStep === 1
+            ? 'กำลังเชื่อมต่อ LINE ID และโปรไฟล์'
+            : 'กำลังเตรียมสรุป Cheat Sheet 3 บรรทัด'
+        }
+        statusLine2={
+          loadStep === 1
+            ? 'ขั้นตอนที่ 1 จาก 2'
+            : 'ขั้นตอนที่ 2 จาก 2 · รอสักครู่...'
+        }
+      />
+    );
+  }
 
   if (!mission) {
     return (

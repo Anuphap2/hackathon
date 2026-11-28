@@ -163,10 +163,10 @@ const VARK_LABELS: Record<VarkMode, string> = {
 };
 
 const PRESET_TOPIC_SHORT_LABELS: Record<string, string> = {
-  'ai-prompting': 'AI Prompting 101',
   'personal-finance-503020': 'การเงิน 50/30/20',
-  'git-branching': 'Git Branch & PR',
-  'ui-visual-hierarchy': 'UI Visual Hierarchy'
+  'sleep-quality-101': 'นอนหลับคุณภาพ',
+  'active-listening': 'ศิลปะการฟัง',
+  'focus-pomodoro': 'โฟกัส 25 นาที'
 };
 
 function topicQuickReplies(): SimulatorQuickReply[] {
@@ -178,6 +178,16 @@ function topicQuickReplies(): SimulatorQuickReply[] {
 
 function skipQuizQuickReplies(): SimulatorQuickReply[] {
   return [{ label: 'ข้ามไปเลือกหัวข้อเลย', actionData: 'action=skip_vark_quiz' }];
+}
+
+function varkQuizQuickReplies(questionNumber: 1 | 2 | 3): SimulatorQuickReply[] {
+  return [
+    { label: 'V · ภาพ/แผนภาพ', actionData: `action=quiz&q=${questionNumber}&ans=V` },
+    { label: 'A · ฟังเล่า/ตัวอย่าง', actionData: `action=quiz&q=${questionNumber}&ans=A` },
+    { label: 'R · อ่านสรุป 3 บรรทัด', actionData: `action=quiz&q=${questionNumber}&ans=R` },
+    { label: 'K · ลองทำ/จับคู่', actionData: `action=quiz&q=${questionNumber}&ans=K` },
+    { label: 'ข้ามแบบทดสอบ', actionData: 'action=skip_vark_quiz' }
+  ];
 }
 
 
@@ -527,9 +537,9 @@ export async function handleLineWebhook(params: {
         });
         eventBundles.push(
           makeBotFlexMessage(
-            'ค้นหาสไตล์การเรียน (3 ข้อ) · ปัดซ้าย-ขวาเพื่อตอบให้ครบทั้ง 3 ข้อ',
-            buildVarkQuizCarouselFlexMessage(),
-            skipQuizQuickReplies()
+            `แบบทดสอบ VARK (1/3): ${quizQuestionText(1)}`,
+            buildVarkQuizFlexMessage(1, params.env, params.requestUrl),
+            varkQuizQuickReplies(1)
           )
         );
       } else if (action === 'skip_vark_quiz') {
@@ -546,36 +556,42 @@ export async function handleLineWebhook(params: {
         }
         await sendTopicPicker(userHash, defaultMode, '', eventBundles);
       } else if (action === 'quiz') {
-        const qNum = Number(search.get('q') || '1');
-        const qIndex = qNum === 2 ? 1 : qNum === 3 ? 2 : 0;
+        const q = search.get('q') || '';
         const ansRaw = (search.get('ans') || '').toUpperCase();
         const ans: VarkMode = isVarkMode(ansRaw) ? ansRaw : 'V';
-        const prevRaw = (session?.quizAnswers ?? []) as Array<VarkMode | null>;
-        const slots: Array<VarkMode | null> = [
-          prevRaw[0] ?? null,
-          prevRaw[1] ?? null,
-          prevRaw[2] ?? null
-        ];
-        slots[qIndex] = ans;
+        const prevAnswers: VarkMode[] = session?.quizAnswers ?? [];
 
-        const filledAnswers = slots.filter((v): v is VarkMode => Boolean(v));
-        const remainingNums = [1, 2, 3].filter((n) => !slots[n - 1]);
-
-        if (remainingNums.length > 0) {
+        if (q === '1') {
           await params.storage.upsertChatSession({
             userHash,
-            state: filledAnswers.length === 1 ? 'quiz_2' : 'quiz_3',
-            quizAnswers: slots as VarkMode[],
+            state: 'quiz_2',
+            quizAnswers: [ans],
             activeMission: null
           });
           eventBundles.push(
-            makeBotTextMessage(
-              `บันทึกคำตอบข้อ ${qIndex + 1}/3 แล้ว (${filledAnswers.length}/3) ✅\nปัดการ์ดด้านบนเพื่อตอบข้อที่เหลือ (ข้อ ${remainingNums.join(', ')}) ได้เลยครับ`,
-              skipQuizQuickReplies()
+            makeBotFlexMessage(
+              `แบบทดสอบ VARK (2/3): ${quizQuestionText(2)}`,
+              buildVarkQuizFlexMessage(2, params.env, params.requestUrl),
+              varkQuizQuickReplies(2)
+            )
+          );
+        } else if (q === '2') {
+          await params.storage.upsertChatSession({
+            userHash,
+            state: 'quiz_3',
+            quizAnswers: [...prevAnswers.slice(0, 1), ans],
+            activeMission: null
+          });
+          eventBundles.push(
+            makeBotFlexMessage(
+              `แบบทดสอบ VARK (3/3): ${quizQuestionText(3)}`,
+              buildVarkQuizFlexMessage(3, params.env, params.requestUrl),
+              varkQuizQuickReplies(3)
             )
           );
         } else {
-          const varkMode = tallyVarkAnswers(filledAnswers);
+          const allAnswers: VarkMode[] = [...prevAnswers.slice(0, 2), ans];
+          const varkMode = tallyVarkAnswers(allAnswers);
           await params.storage.upsertUser({
             userHash,
             varkMode,

@@ -247,7 +247,7 @@ Write 1-2 encouraging, specific Thai sentences praising what is accurate and sug
             {
               role: 'system',
               content:
-                'You are SparkStep Agent 3 (Proof & Fact-Check Auditor). Reply with 1-2 concise Thai coaching sentences only.'
+                'You are 1st-ep Agent 3 (Proof & Fact-Check Auditor). Reply with 1-2 concise Thai coaching sentences only.'
             },
             { role: 'user', content: userPrompt }
           ],

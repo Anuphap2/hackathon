@@ -16,11 +16,14 @@ import {
   LayoutGrid,
   Loader2,
   Play,
+  Search,
   SearchCheck,
   ShieldCheck,
   Sliders,
   Sparkles,
+  Wand2,
   Wrench,
+  X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StarCharacter } from '@/components/StarCharacter';
@@ -43,16 +46,24 @@ import {
   saveActiveMission,
 } from '@/lib/liff-client';
 
+const CUSTOM_TOPIC_MAX = 80;
+const CUSTOM_TOPIC_SUGGESTIONS = [
+  'ทำอาหารคลีนง่ายๆ ใน 15 นาที',
+  'จัดกระเป๋าเดินทางแบบมินิมอล',
+  'ปลูกผักสวนครัวริมระเบียง',
+  'ยืดเหยียดคลายปวดคอ บ่า ไหล่',
+];
+
 const VARK_OPTIONS: {
   mode: VarkMode;
   label: string;
   short: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { mode: 'V', label: 'สายดูภาพ', short: 'แผนภาพ/กราฟ', icon: Eye },
-  { mode: 'A', label: 'สายฟังเล่า', short: 'ฟังสรุปสั้น', icon: Headphones },
-  { mode: 'R', label: 'สายอ่านสรุป', short: 'สรุป 3 บรรทัด', icon: BookOpen },
-  { mode: 'K', label: 'สายลองทำจริง', short: 'เกม/ทดลอง', icon: Wrench },
+  { mode: 'V', label: 'V · สายดูภาพ', short: 'แผนภาพ/กราฟ', icon: Eye },
+  { mode: 'A', label: 'A · สายฟังเล่า', short: 'ฟังสรุปสั้น', icon: Headphones },
+  { mode: 'R', label: 'R · สายอ่านสรุป', short: 'สรุป 3 บรรทัด', icon: BookOpen },
+  { mode: 'K', label: 'K · สายลองทำจริง', short: 'เกม/ทดลอง', icon: Wrench },
 ];
 
 const TEMPLATE_OPTIONS: {
@@ -78,7 +89,7 @@ export default function MissionPage() {
   const [userHash, setUserHash] = useState<string>('');
   const [varkMode, setVarkMode] = useState<VarkMode>('V');
   const [selectedTopicId, setSelectedTopicId] = useState<string>(
-    PRESET_TOPICS[0]?.id || 'ai-prompting'
+    PRESET_TOPICS[0]?.id || 'personal-finance-503020'
   );
   const [customTopic, setCustomTopic] = useState<string>('');
   const [templateChoice, setTemplateChoice] = useState<'auto' | TemplateType>('auto');
@@ -196,7 +207,7 @@ export default function MissionPage() {
       varkMode={varkMode}
       onVarkChange={(mode) => setVarkMode(mode)}
     >
-      <div className="space-y-5">
+      <div className="space-y-6">
         {/* Companion Character & Curiosity Greeting */}
         <div className="px-1">
           <StarCharacter
@@ -211,19 +222,19 @@ export default function MissionPage() {
           />
         </div>
 
-        {/* Active VARK Mode Switcher */}
-        <section className="rounded-2xl border border-line bg-white p-4 space-y-3">
-          <div className="flex items-center justify-between">
+        {/* Active VARK Mode Switcher (borderless) */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-0.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
               <Sparkles className="w-4 h-4 text-brand" />
-              <span>รูปแบบการเรียนของคุณ (สลับได้ตลอด)</span>
+              <span>สไตล์การเรียน VARK ของคุณ (สลับได้ตลอด)</span>
             </div>
             {(loadingUser || switchingVark) && (
               <Loader2 className="w-3.5 h-3.5 animate-spin text-muted" />
             )}
           </div>
 
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-4 gap-2">
             {VARK_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = varkMode === opt.mode;
@@ -232,10 +243,10 @@ export default function MissionPage() {
                   key={opt.mode}
                   type="button"
                   onClick={() => handleVarkSwitch(opt.mode)}
-                  className={`flex flex-col items-center justify-center rounded-xl border py-2 px-1 transition-colors cursor-pointer ${
+                  className={`flex flex-col items-center justify-center rounded-2xl py-2.5 px-1.5 transition-all cursor-pointer ${
                     active
-                      ? 'border-brand bg-brand/10 text-brand-strong'
-                      : 'border-line bg-surface text-muted-strong hover:border-ink/30'
+                      ? 'bg-brand-tint text-brand-strong ring-2 ring-brand/25 shadow-2xs'
+                      : 'bg-white text-muted-strong shadow-2xs hover:bg-white/80 hover:text-ink'
                   }`}
                 >
                   <Icon className="w-4 h-4 mb-1" />
@@ -249,7 +260,7 @@ export default function MissionPage() {
           </div>
         </section>
 
-        {/* Preset Curiosity Episode Cards */}
+        {/* Preset Curiosity Episode Cards (borderless) */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between px-0.5">
             <h2 className="text-xs font-bold text-ink flex items-center gap-1.5">
@@ -277,20 +288,20 @@ export default function MissionPage() {
                     setCustomTopic('');
                     setSelectedTopicId(topic.id);
                   }}
-                  className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
+                  className={`rounded-2xl p-4 text-left transition-all cursor-pointer ${
                     selected
-                      ? 'border-brand bg-white ring-2 ring-brand/20 shadow-xs'
-                      : 'border-line bg-white/80 hover:border-ink/30'
+                      ? 'bg-white ring-2 ring-brand/30 shadow-sm'
+                      : 'bg-white/85 shadow-2xs hover:bg-white hover:shadow-xs'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {formatMeta && (
-                        <span className="inline-flex items-center rounded-full bg-brand/10 border border-brand-line px-2 py-0.5 text-[10px] font-bold text-brand-strong">
+                        <span className="inline-flex items-center rounded-full bg-brand/10 px-2.5 py-0.5 text-[10px] font-bold text-brand-strong">
                           {formatMeta.label}
                         </span>
                       )}
-                      <span className="inline-flex items-center rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-semibold text-muted-strong">
+                      <span className="inline-flex items-center rounded-full bg-surface-2 px-2.5 py-0.5 text-[10px] font-semibold text-muted-strong">
                         {topic.category}
                       </span>
                     </div>
@@ -310,31 +321,121 @@ export default function MissionPage() {
           </div>
         </section>
 
-        {/* Custom Topic Input */}
-        <section className="rounded-2xl border border-line bg-white p-4 space-y-2">
-          <label
-            htmlFor="custom-topic"
-            className="block text-xs font-bold text-ink"
-          >
-            หรือพิมพ์เรื่องที่คุณกำลังสงสัยอยากรู้ใน 3 นาที
-          </label>
-          <input
-            id="custom-topic"
-            type="text"
-            value={customTopic}
-            onChange={(e) => setCustomTopic(e.target.value)}
-            placeholder="เช่น ทำไมท้องฟ้าสีฟ้า, SQL JOIN ต่างกันยังไง..."
-            className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs text-ink placeholder:text-muted focus:outline-none focus:border-brand"
-          />
-        </section>
+        {/* Custom Topic Input (borderless) */}
+        {(() => {
+          const hasCustomTopic = customTopic.trim().length > 0;
+          return (
+            <section className="space-y-2.5">
+              <div className="space-y-0.5 px-0.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="custom-topic"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-ink"
+                  >
+                    <Wand2 className="w-4 h-4 text-brand shrink-0" />
+                    <span>หรือพิมพ์เรื่องที่คุณกำลังสงสัยอยากรู้ใน 3 นาที</span>
+                  </label>
+                  {hasCustomTopic && (
+                    <span className="inline-flex items-center rounded-full bg-brand-tint px-2 py-0.5 text-[10px] font-bold text-brand">
+                      กำลังใช้หัวข้อนี้
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-muted-strong leading-relaxed">
+                  ระบบจะค้นหาข้อมูลจากแหล่งที่น่าเชื่อถือและจัดจังหวะ 3 นาทีให้คุณทดลองและค้นต่อ
+                </p>
+              </div>
 
-        {/* Optional Experience & Template Override (Collapsed by default) */}
-        <section className="rounded-2xl border border-line bg-white overflow-hidden">
+              <div className="relative flex items-center">
+                <Search className="w-4 h-4 text-muted absolute left-3.5 pointer-events-none" />
+                <input
+                  id="custom-topic"
+                  type="text"
+                  maxLength={CUSTOM_TOPIC_MAX}
+                  value={customTopic}
+                  onChange={(e) => setCustomTopic(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && hasCustomTopic && !generating) {
+                      e.preventDefault();
+                      handleGenerate();
+                    }
+                  }}
+                  placeholder="เช่น วิธีออมเงินฉุกเฉิน, ทำไมง่วงหลังกินข้าว, จัดเวลาอ่านหนังสือ..."
+                  className={`w-full rounded-2xl bg-white pl-10 py-3 text-xs text-ink placeholder:text-muted shadow-2xs focus:outline-none focus:ring-2 focus:ring-brand/30 transition-all ${
+                    hasCustomTopic ? 'pr-28 ring-2 ring-brand/25 shadow-xs' : 'pr-4'
+                  }`}
+                />
+                {hasCustomTopic && (
+                  <div className="absolute right-1.5 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setCustomTopic('')}
+                      aria-label="ล้างหัวข้อที่พิมพ์"
+                      className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={generating}
+                      onClick={() => handleGenerate()}
+                      className="inline-flex items-center gap-1 rounded-xl bg-brand hover:bg-brand-strong disabled:opacity-50 text-white text-[11px] font-bold px-2.5 py-1.5 transition-colors cursor-pointer"
+                    >
+                      {generating ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <>
+                          <span>เริ่มเลย</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5 px-0.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-semibold text-muted">
+                    ลองแตะหัวข้อตัวอย่าง:
+                  </span>
+                  {customTopic.length >= 60 && (
+                    <span className="text-[10px] text-muted tabular-nums">
+                      {customTopic.length}/{CUSTOM_TOPIC_MAX} ตัวอักษร
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CUSTOM_TOPIC_SUGGESTIONS.map((suggestion) => {
+                    const isPicked = customTopic.trim() === suggestion;
+                    return (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onClick={() => setCustomTopic(suggestion)}
+                        className={`rounded-full px-3 py-1.5 text-[11px] transition-all cursor-pointer ${
+                          isPicked
+                            ? 'bg-brand-tint text-brand font-bold ring-1 ring-brand/25'
+                            : 'bg-white text-muted-strong shadow-2xs hover:text-ink hover:shadow-xs font-medium'
+                        }`}
+                      >
+                        {suggestion}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          );
+        })()}
+
+        {/* Optional Experience & Template Override (borderless, collapsed by default) */}
+        <section className="rounded-2xl bg-white/85 shadow-2xs overflow-hidden">
           <button
             type="button"
             onClick={() => setShowTemplatePicker((prev) => !prev)}
             aria-expanded={showTemplatePicker}
-            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-ink hover:bg-surface transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-ink hover:bg-white transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
               <Sliders className="w-3.5 h-3.5 text-muted-strong" />
@@ -361,7 +462,7 @@ export default function MissionPage() {
             </span>
           </button>
           {showTemplatePicker && (
-            <div className="px-4 pb-4 pt-2 border-t border-line/70 space-y-3">
+            <div className="px-4 pb-4 pt-1 space-y-3">
               <div>
                 <p className="text-[11px] font-bold text-muted-strong mb-1.5">
                   สไตล์การเล่า (Episode Format)
@@ -370,10 +471,10 @@ export default function MissionPage() {
                   <button
                     type="button"
                     onClick={() => setFormatChoice('auto')}
-                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                    className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
                       formatChoice === 'auto'
-                        ? 'border-brand bg-brand text-white'
-                        : 'border-line bg-surface text-ink hover:border-ink/30'
+                        ? 'bg-brand text-white shadow-xs'
+                        : 'bg-surface text-ink hover:bg-surface-2'
                     }`}
                   >
                     เลือกให้อัตโนมัติ
@@ -385,10 +486,10 @@ export default function MissionPage() {
                         key={fmt}
                         type="button"
                         onClick={() => setFormatChoice(fmt)}
-                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
                           active
-                            ? 'border-brand bg-brand text-white'
-                            : 'border-line bg-surface text-ink hover:border-ink/30'
+                            ? 'bg-brand text-white shadow-xs'
+                            : 'bg-surface text-ink hover:bg-surface-2'
                         }`}
                       >
                         {EPISODE_FORMAT_META[fmt].label}
@@ -410,16 +511,16 @@ export default function MissionPage() {
                         key={tpl.value}
                         type="button"
                         onClick={() => setTemplateChoice(tpl.value)}
-                        className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
+                        className={`rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer ${
                           active
-                            ? 'border-brand bg-brand text-white'
-                            : 'border-line bg-surface text-ink hover:border-ink/30'
+                            ? 'bg-brand text-white shadow-xs'
+                            : 'bg-surface text-ink hover:bg-surface-2'
                         }`}
                       >
                         <p className="text-xs font-bold">{tpl.label}</p>
                         <p
                           className={`text-[10px] mt-0.5 ${
-                            active ? 'text-zinc-300' : 'text-muted'
+                            active ? 'text-white/80' : 'text-muted'
                           }`}
                         >
                           {tpl.desc}
@@ -434,16 +535,16 @@ export default function MissionPage() {
         </section>
 
         {error && (
-          <div className="rounded-2xl border border-accent-line bg-accent-tint p-3.5 flex items-start gap-2.5 text-xs text-ink">
+          <div className="rounded-2xl bg-accent-tint p-3.5 flex items-start gap-2.5 text-xs text-ink">
             <AlertTriangle className="w-4 h-4 text-brand shrink-0 mt-0.5" />
             <p className="leading-relaxed">{error}</p>
           </div>
         )}
 
         {recentMission && (
-          <section className="rounded-2xl border border-brand-line bg-white p-3.5 space-y-2">
+          <section className="rounded-2xl bg-brand-tint/55 p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/12 px-2.5 py-0.5 text-[10px] font-bold text-brand-strong">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-0.5 text-[10px] font-bold text-brand-strong">
                 <SearchCheck className="w-3 h-3" />
                 <span>บทเรียนล่าสุด</span>
               </span>
@@ -462,7 +563,7 @@ export default function MissionPage() {
           </section>
         )}
 
-        <div className="rounded-2xl border border-line bg-surface px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-muted-strong leading-relaxed">
+        <div className="px-1 flex items-start gap-2 text-[11px] text-muted-strong leading-relaxed">
           <SearchCheck className="w-4 h-4 text-brand shrink-0 mt-0.5" />
           <span>
             <strong className="text-ink">เนื้อหาจากแหล่งความรู้ที่เชื่อถือได้:</strong>{' '}
@@ -471,7 +572,7 @@ export default function MissionPage() {
         </div>
 
         {generating ? (
-          <div className="rounded-2xl border border-brand/35 bg-white p-4 shadow-xs space-y-3">
+          <div className="rounded-2xl bg-white p-4 shadow-xs space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-brand-strong">
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               <span>น้องดาวกำลังจัดบทเรียน 3 นาทีให้คุณ...</span>
@@ -521,7 +622,7 @@ export default function MissionPage() {
                   ? `/roadmap?topicTitle=${encodeURIComponent(customTopic.trim())}`
                   : `/roadmap?topicId=${encodeURIComponent(selectedTopicId)}`
               }
-              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-line bg-white hover:border-brand text-ink font-bold text-xs px-4 py-3 transition-colors min-h-[44px]"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-white hover:bg-surface-2 shadow-2xs text-ink font-bold text-xs px-4 py-3 transition-colors min-h-[44px]"
             >
               <Compass className="w-4 h-4 text-brand" />
               <span>ดูแผนการเรียนทีละขั้น</span>

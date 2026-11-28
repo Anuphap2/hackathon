@@ -66,22 +66,22 @@ const VARK_META: Record<
   { title: string; desc: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   V: {
-    title: 'สายดูภาพ',
+    title: 'V · สายดูภาพ (Visual)',
     desc: 'เน้นแผนภาพ ปรับค่าเห็นผลทันที และการ์ดเปรียบเทียบ',
     icon: Eye,
   },
   A: {
-    title: 'สายฟังเล่า',
+    title: 'A · สายฟังเล่า (Aural)',
     desc: 'เน้นการฟังสรุปสั้นๆ อธิบายสบายๆ เหมือนเพื่อนเล่าให้ฟัง',
     icon: Headphones,
   },
   R: {
-    title: 'สายอ่านสรุป',
+    title: 'R · สายอ่านสรุป (Read/Write)',
     desc: 'เน้นสรุปสั้น 3 บรรทัดที่เข้าใจง่าย และจดสรุปกลับ 1 ประโยค',
     icon: BookOpen,
   },
   K: {
-    title: 'สายลองทำจริง',
+    title: 'K · สายลองทำจริง (Kinesthetic)',
     desc: 'เน้นเกมจับคู่และทดลองปรับค่าด้วยตัวเอง',
     icon: Wrench,
   },
