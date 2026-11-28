@@ -2,7 +2,7 @@ import type { TemplateType, VarkMode } from '@sparkstep/shared';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { routeCurriculum } from './agents/curriculumRouter.js';
-import { auditProofSubmission } from './agents/proofAuditor.js';
+import { auditProofSubmissionAsync } from './agents/proofAuditor.js';
 import { fillMissionTags } from './agents/tagFiller.js';
 import { createStorageAdapter, type StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
@@ -210,16 +210,26 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
         ? body.missionId.trim()
         : `m_${Date.now().toString(36)}`;
 
-    const artifact = auditProofSubmission({
-      userHash: body.userHash.trim(),
-      missionId,
-      topicTitle,
-      templateType,
-      varkMode,
-      summaryText: body.summaryText
-    });
-
     const storage = resolveStorage(c.env);
+    const env = resolveEnv(c.env);
+    const session = await storage.getChatSession(body.userHash.trim());
+
+    const artifact = await auditProofSubmissionAsync(
+      {
+        userHash: body.userHash.trim(),
+        missionId,
+        topicTitle,
+        templateType,
+        varkMode,
+        summaryText: body.summaryText
+      },
+      {
+        env,
+        fetchImpl: options.fetchImpl,
+        activeMission: session?.activeMission
+      }
+    );
+
     await storage.saveProof(artifact);
     await storage.incrementUserStreak(body.userHash.trim());
 

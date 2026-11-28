@@ -4,6 +4,7 @@ import type {
   MissionTags,
   ReadSheet,
   TemplateType,
+  VerifiedSource,
   VisualPreset
 } from '@sparkstep/shared';
 import type { StorageAdapter } from '../db.js';
@@ -11,6 +12,7 @@ import type { WorkerEnv } from '../env.js';
 import { getEnvValue } from '../env.js';
 import type { CurriculumRouteResult } from './curriculumRouter.js';
 import { getFallbackTags } from './fallbackCache.js';
+import { researchRealTopic, type ResearchDossier } from './researcher.js';
 
 export interface TagFillerOptions {
   env?: WorkerEnv;
@@ -20,7 +22,8 @@ export interface TagFillerOptions {
   forceFallback?: boolean;
 }
 
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
+const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
 const DEFAULT_TIMEOUT_MS = 5000;
 
 function isNonEmptyString(val: unknown): val is string {
@@ -63,7 +66,7 @@ function isValidReadSheet(val: unknown): val is ReadSheet {
   );
 }
 
-function validateGeminiTags(
+function validateSynthesizedTags(
   raw: unknown,
   templateType: TemplateType
 ): MissionTags | null {
@@ -120,7 +123,10 @@ function validateGeminiTags(
   return result;
 }
 
-function buildGeminiPrompt(route: CurriculumRouteResult): string {
+function buildGroundedSynthesisPrompt(
+  route: CurriculumRouteResult,
+  dossier: ResearchDossier
+): string {
   const templateSchemaHint =
     route.templateType === 'matching'
       ? `"[[MATCH_PAIR_1]]": {"id":"p1","term":"...","meaning":"..."},
@@ -131,12 +137,19 @@ function buildGeminiPrompt(route: CurriculumRouteResult): string {
         ? `"[[VISUAL_PRESET]]": {"presetId":"custom","mode":"slider","leftLabel":"...","rightLabel":"...","paramName":"...","paramUnit":"...","min":1,"max":10,"defaultValue":5,"takeaways":["...","...","..."]},`
         : `"[[CHEAT_SHEET]]": {"line1":"...","line2":"...","line3":"...","example":"..."},`;
 
-  return `You are SparkStep Agent 2 (Tag Filler). Fill a Thai+English 3-minute micro-learning mission payload strictly as JSON.
+  const factsBlock =
+    dossier.verifiedFacts.length > 0
+      ? `\nVerified Grounded Facts (prioritize these real facts; do not invent contradictory numbers or URLs):\n${dossier.verifiedFacts
+          .map((f, idx) => `${idx + 1}. ${f}`)
+          .join('\n')}\n`
+      : '';
+
+  return `You are SparkStep Agent 2 (Grounded Tag Synthesizer). Fill a Thai+English 3-minute micro-learning mission payload strictly as JSON.
 Topic: "${route.topicTitle}"
 Subtitle context: "${route.topicSubtitle}"
 VARK learning preference: ${route.varkMode}
 Template: ${route.templateType}
-
+${factsBlock}
 Return ONLY valid JSON matching this exact key structure (keep keys wrapped in [[...]]):
 {
   "[[TOPIC_TITLE]]": "concise Thai+English title",
@@ -148,8 +161,75 @@ Return ONLY valid JSON matching this exact key structure (keep keys wrapped in [
 }`;
 }
 
-async function tryGeminiFill(
+function parseJsonResponse(rawText: string, templateType: TemplateType): MissionTags | null {
+  try {
+    const cleaned = rawText
+      .replace(/^```json\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+    const parsed = JSON.parse(cleaned) as unknown;
+    return validateSynthesizedTags(parsed, templateType);
+  } catch {
+    return null;
+  }
+}
+
+async function tryGroqSynthesize(
   route: CurriculumRouteResult,
+  dossier: ResearchDossier,
+  apiKey: string,
+  model: string,
+  timeoutMs: number,
+  fetchImpl: typeof fetch
+): Promise<MissionTags | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are SparkStep Agent 2 (Grounded Tag Synthesizer). Output ONLY valid JSON matching the requested [[TAG]] schema.'
+          },
+          {
+            role: 'user',
+            content: buildGroundedSynthesisPrompt(route, dossier)
+          }
+        ],
+        reasoning_effort: 'low',
+        response_format: { type: 'json_object' },
+        max_tokens: 1200,
+        temperature: 0.3
+      })
+    });
+
+    if (!response.ok) return null;
+    const data = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const rawText = data.choices?.[0]?.message?.content;
+    if (!rawText) return null;
+    return parseJsonResponse(rawText, route.templateType);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function tryGeminiSynthesize(
+  route: CurriculumRouteResult,
+  dossier: ResearchDossier,
   apiKey: string,
   model: string,
   timeoutMs: number,
@@ -168,18 +248,21 @@ async function tryGeminiFill(
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: buildGeminiPrompt(route) }] }],
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: buildGroundedSynthesisPrompt(route, dossier) }]
+          }
+        ],
         generationConfig: {
           responseMimeType: 'application/json',
-          temperature: 0.4,
+          temperature: 0.3,
           maxOutputTokens: 1024
         }
       })
     });
 
-    if (!response.ok) {
-      return null;
-    }
+    if (!response.ok) return null;
 
     const data = (await response.json()) as {
       candidates?: Array<{
@@ -188,13 +271,7 @@ async function tryGeminiFill(
     };
     const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawText) return null;
-
-    const cleaned = rawText
-      .replace(/^```json\s*/i, '')
-      .replace(/```$/i, '')
-      .trim();
-    const parsed = JSON.parse(cleaned) as unknown;
-    return validateGeminiTags(parsed, route.templateType);
+    return parseJsonResponse(rawText, route.templateType);
   } catch {
     return null;
   } finally {
@@ -202,9 +279,20 @@ async function tryGeminiFill(
   }
 }
 
+function pickPrimarySource(sources: VerifiedSource[]): VerifiedSource | undefined {
+  const valid = sources.filter(
+    (s) => s.url.startsWith('https://') && s.url.length <= 900
+  );
+  if (valid.length === 0) return undefined;
+  const direct = valid.find(
+    (s) => s.provider === 'wikipedia' || !s.url.includes('vertexaisearch.cloud.google.com')
+  );
+  return direct ?? valid[0];
+}
+
 /**
- * Agent 2: Tag Filler
- * Fills [[TAG]] slots via Gemini API (5s AbortController timeout) or immediate Fallback Cache.
+ * Agent 2: Grounded Tag Synthesizer
+ * Crew Pipeline: Safety Sentinel (done in Agent 1) -> Real-Source Researcher -> Groq/Gemini Synthesizer -> Fallback Cache.
  */
 export async function fillMissionTags(
   route: CurriculumRouteResult,
@@ -223,19 +311,60 @@ export async function fillMissionTags(
     }
   }
 
-  const apiKey = options.forceFallback ? undefined : getEnvValue(options.env, 'GEMINI_API_KEY');
-  const model = getEnvValue(options.env, 'GEMINI_MODEL') || DEFAULT_GEMINI_MODEL;
+  const groqKey = options.forceFallback ? undefined : getEnvValue(options.env, 'GROQ_API_KEY');
+  const groqModel = getEnvValue(options.env, 'GROQ_MODEL') || DEFAULT_GROQ_MODEL;
+  const geminiKey = options.forceFallback ? undefined : getEnvValue(options.env, 'GEMINI_API_KEY');
+  const geminiModel = getEnvValue(options.env, 'GEMINI_MODEL') || DEFAULT_GEMINI_MODEL;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const fetchImpl = options.fetchImpl ?? fetch;
 
-  let tags: MissionTags | null = null;
-  let source: 'gemini' | 'fallback_cache' = 'fallback_cache';
+  let dossier: ResearchDossier = {
+    verifiedFacts: [],
+    sources: [],
+    traceLabel: 'skipped'
+  };
 
-  if (apiKey) {
-    const geminiTags = await tryGeminiFill(route, apiKey, model, timeoutMs, fetchImpl);
+  if (!options.forceFallback && (groqKey || geminiKey)) {
+    dossier = await researchRealTopic(route, {
+      env: options.env,
+      fetchImpl,
+      timeoutMs: options.timeoutMs
+    });
+  }
+
+  let tags: MissionTags | null = null;
+  let usedProvider: 'groq' | 'gemini' | 'fallback_cache' = 'fallback_cache';
+  let synthesizerLabel = 'fallback_cache';
+
+  if (groqKey) {
+    const groqTags = await tryGroqSynthesize(
+      route,
+      dossier,
+      groqKey,
+      groqModel,
+      timeoutMs,
+      fetchImpl
+    );
+    if (groqTags) {
+      tags = groqTags;
+      usedProvider = 'groq';
+      synthesizerLabel = `groq:${groqModel}`;
+    }
+  }
+
+  if (!tags && geminiKey) {
+    const geminiTags = await tryGeminiSynthesize(
+      route,
+      dossier,
+      geminiKey,
+      geminiModel,
+      timeoutMs,
+      fetchImpl
+    );
     if (geminiTags) {
       tags = geminiTags;
-      source = 'gemini';
+      usedProvider = 'gemini';
+      synthesizerLabel = `gemini:${geminiModel}`;
     }
   }
 
@@ -247,8 +376,26 @@ export async function fillMissionTags(
       templateType: route.templateType,
       varkMode: route.varkMode
     });
-    source = 'fallback_cache';
+    usedProvider = 'fallback_cache';
+    synthesizerLabel = 'fallback_cache';
   }
+
+  const primarySource = pickPrimarySource(dossier.sources);
+  if (primarySource) {
+    tags['[[SOURCE_TITLE]]'] = primarySource.title;
+    tags['[[SOURCE_URL]]'] = primarySource.url;
+  }
+
+  const finalSource: MissionTagPayload['source'] =
+    dossier.sources.length > 0 && usedProvider !== 'fallback_cache'
+      ? 'crew_grounded'
+      : usedProvider;
+
+  const crewTrace = [
+    'Agent 0: Safety Sentinel (Pass)',
+    `Agent 1: Researcher (${dossier.traceLabel})`,
+    `Agent 2: Synthesizer (${synthesizerLabel})`
+  ];
 
   const payload: MissionTagPayload = {
     missionId,
@@ -256,8 +403,10 @@ export async function fillMissionTags(
     templateType: route.templateType,
     route: route.route,
     varkMode: route.varkMode,
-    source,
+    source: finalSource,
     safetyPassed: true,
+    ...(dossier.sources.length > 0 ? { sources: dossier.sources } : {}),
+    crewTrace,
     tags
   };
 

@@ -92,6 +92,15 @@ function slugifyTopic(text: string): string {
   return ascii || 'custom-skill';
 }
 
+function matchesKeyword(customTopic: string, lower: string, keyword: string): boolean {
+  const isAscii = /^[\x00-\x7F]+$/.test(keyword);
+  if (!isAscii) {
+    return lower.includes(keyword.toLowerCase());
+  }
+  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i').test(customTopic);
+}
+
 function findMatchingPreset(topicId?: string, customTopic?: string): MissionTopic | undefined {
   if (topicId) {
     const byId = PRESET_TOPICS.find((t) => t.id === topicId);
@@ -102,7 +111,7 @@ function findMatchingPreset(topicId?: string, customTopic?: string): MissionTopi
     const lower = customTopic.toLowerCase();
     for (const preset of PRESET_TOPICS) {
       if (preset.id === lower) return preset;
-      if (preset.keywords.some((kw) => lower.includes(kw.toLowerCase()))) {
+      if (preset.keywords.some((kw) => matchesKeyword(customTopic, lower, kw))) {
         return preset;
       }
     }

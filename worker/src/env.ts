@@ -2,6 +2,9 @@ export interface WorkerEnv {
   DB?: D1Database;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_SEARCH_MODEL?: string;
+  GROQ_API_KEY?: string;
+  GROQ_MODEL?: string;
   LINE_CHANNEL_ACCESS_TOKEN?: string;
   LINE_CHANNEL_ID?: string;
   LINE_CHANNEL_SECRET?: string;
