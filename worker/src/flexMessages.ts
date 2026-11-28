@@ -117,7 +117,7 @@ export function buildWelcomeIntroFlexMessage(
   env?: WorkerEnv,
   requestUrl?: string
 ): Record<string, unknown> {
-  const imageUrl = getPublicAssetUrl('/images/learning-guide.png?v=4', env, requestUrl);
+  const imageUrl = getPublicAssetUrl('/images/learning-guide.png?v=5', env, requestUrl);
   return {
     type: 'flex',
     altText: '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
@@ -128,7 +128,7 @@ export function buildWelcomeIntroFlexMessage(
         type: 'image',
         url: imageUrl,
         size: 'full',
-        aspectRatio: '1024:963',
+        aspectRatio: '1:1',
         aspectMode: 'cover'
       },
       footer: {
@@ -157,7 +157,7 @@ export function buildPdpaFlexMessage(
   env?: WorkerEnv,
   requestUrl?: string
 ): Record<string, unknown> {
-  const imageUrl = getPublicAssetUrl('/images/pdpa-consent.png?v=4', env, requestUrl);
+  const imageUrl = getPublicAssetUrl('/images/pdpa-consent.png?v=5', env, requestUrl);
   return {
     type: 'flex',
     altText: 'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)',
@@ -168,7 +168,7 @@ export function buildPdpaFlexMessage(
         type: 'image',
         url: imageUrl,
         size: 'full',
-        aspectRatio: '1024:963',
+        aspectRatio: '1:1',
         aspectMode: 'cover'
       },
       footer: {
