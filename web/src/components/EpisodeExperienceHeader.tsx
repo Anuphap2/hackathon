@@ -70,10 +70,10 @@ export function EpisodeExperienceHeader({
   return (
     <div className="space-y-3">
       {/* Main Episode Card + Hook */}
-      <div className="bg-white rounded-2xl p-4 border border-line shadow-xs space-y-3">
+      <div className="bg-white rounded-2xl p-4 shadow-2xs space-y-3">
         <div className="flex items-center justify-between gap-2 text-xs text-muted">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 border border-brand-line px-2.5 py-0.5 text-[11px] font-bold text-brand-strong">
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand-tint px-2.5 py-0.5 text-[11px] font-bold text-brand-strong">
               <FormatIcon className="w-3.5 h-3.5" />
               <span>{formatMeta.label}</span>
             </span>
@@ -82,7 +82,7 @@ export function EpisodeExperienceHeader({
               <span>{modeLabel}</span>
             </span>
           </div>
-          <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line shrink-0">
+          <span className="inline-flex items-center gap-1 font-medium bg-surface-2 px-2.5 py-0.5 rounded-full shrink-0">
             <Clock className="w-3 h-3 text-brand" />
             <span>{estimatedMin} นาที</span>
           </span>
@@ -97,7 +97,7 @@ export function EpisodeExperienceHeader({
 
         {/* 01 — Hook Callout (0:00–0:20) */}
         {hookQuestion && (
-          <div className="rounded-xl bg-brand/6 border border-brand-line p-3 flex items-start gap-2.5">
+          <div className="rounded-xl bg-brand-tint/60 p-3 flex items-start gap-2.5">
             <Compass className="w-4 h-4 text-brand shrink-0 mt-0.5" />
             <div className="min-w-0">
               <span className="text-[11px] font-bold text-brand-strong block">
@@ -112,7 +112,7 @@ export function EpisodeExperienceHeader({
 
         {/* ELI12 10-Second Analogy Highlight */}
         {analogyText && (
-          <div className="bg-accent-tint/70 border border-accent-line rounded-xl p-3 flex items-start gap-2.5">
+          <div className="bg-accent-tint/75 rounded-xl p-3 flex items-start gap-2.5">
             <Lightbulb className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
             <div className="min-w-0">
               <span className="text-[11px] font-bold text-accent-ink block">
@@ -127,7 +127,7 @@ export function EpisodeExperienceHeader({
       </div>
 
       {/* 3-Minute 4-Beat Pacing Strip */}
-      <div className="bg-white rounded-2xl p-3 border border-line shadow-xs space-y-2">
+      <div className="bg-white rounded-2xl p-3.5 shadow-2xs space-y-2">
         <div className="flex items-center justify-between text-[11px]">
           <span className="font-bold text-ink">จังหวะ 180 วินาที (The 3-Minute Arc)</span>
           <span className="font-semibold text-brand-strong">
@@ -141,12 +141,12 @@ export function EpisodeExperienceHeader({
             return (
               <div
                 key={beat.phase}
-                className={`rounded-xl border px-2 py-1.5 transition-colors ${
+                className={`rounded-xl px-2 py-1.5 transition-colors ${
                   isCurrent
-                    ? 'border-brand bg-brand/10 text-brand-strong'
+                    ? 'bg-brand-tint text-brand-strong ring-1 ring-brand/30'
                     : isDone
-                      ? 'border-brand-line bg-surface text-ink'
-                      : 'border-line bg-surface/60 text-muted'
+                      ? 'bg-surface-2 text-ink'
+                      : 'bg-surface text-muted'
                 }`}
               >
                 <span className="text-[10px] font-bold block leading-tight">
