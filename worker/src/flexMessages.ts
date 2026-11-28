@@ -117,13 +117,13 @@ export function buildWelcomeIntroFlexMessage(
   env?: WorkerEnv,
   requestUrl?: string
 ): Record<string, unknown> {
-  const imageUrl = getPublicAssetUrl('/images/learning-guide.png', env, requestUrl);
+  const imageUrl = getPublicAssetUrl('/images/learning-guide.png?v=3', env, requestUrl);
   return {
     type: 'flex',
     altText: '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
     contents: {
       type: 'bubble',
-      size: 'mega',
+      size: 'giga',
       hero: {
         type: 'image',
         url: imageUrl,
@@ -135,11 +135,14 @@ export function buildWelcomeIntroFlexMessage(
         type: 'box',
         layout: 'vertical',
         backgroundColor: '#FFFFFF',
-        paddingAll: '14px',
+        paddingTop: '8px',
+        paddingBottom: '12px',
+        paddingStart: '12px',
+        paddingEnd: '12px',
         spacing: 'sm',
         contents: [
           postbackButton(
-            'เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้',
+            'เริ่มแบบทดสอบ VARK',
             'action=start_vark_quiz',
             'primary',
             '#3A00F8'
@@ -154,13 +157,13 @@ export function buildPdpaFlexMessage(
   env?: WorkerEnv,
   requestUrl?: string
 ): Record<string, unknown> {
-  const imageUrl = getPublicAssetUrl('/images/pdpa-consent.png', env, requestUrl);
+  const imageUrl = getPublicAssetUrl('/images/pdpa-consent.png?v=3', env, requestUrl);
   return {
     type: 'flex',
     altText: 'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)',
     contents: {
       type: 'bubble',
-      size: 'mega',
+      size: 'giga',
       hero: {
         type: 'image',
         url: imageUrl,
@@ -173,7 +176,10 @@ export function buildPdpaFlexMessage(
         layout: 'vertical',
         spacing: 'sm',
         backgroundColor: '#FFFFFF',
-        paddingAll: '14px',
+        paddingTop: '8px',
+        paddingBottom: '12px',
+        paddingStart: '12px',
+        paddingEnd: '12px',
         contents: [
           postbackButton('ยินยอมและดำเนินการต่อ', 'action=pdpa_accept', 'primary', '#3A00F8'),
           postbackButton('อ่านนโยบายความเป็นส่วนตัว', 'action=pdpa_policy', 'secondary')
