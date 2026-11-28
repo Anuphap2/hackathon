@@ -22,6 +22,7 @@ export interface CreateAppOptions {
   fetchImpl?: typeof fetch;
   edgeTtsSynthesize?: EdgeTtsSynthesizer;
   forceFallback?: boolean;
+  rateLimitMax?: number;
 }
 
 function isValidVark(val: unknown): val is VarkMode {
@@ -65,9 +66,33 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     cors({
       origin: (origin, c) => isAllowedCorsOrigin(origin, { ...options.env, ...c.env }),
       allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization', 'x-simulator', 'x-line-signature']
+      allowHeaders: [
+        'Content-Type',
+        'Authorization',
+        'x-simulator',
+        'x-line-signature',
+        'x-purge-secret'
+      ]
     })
   );
+
+  const rateBuckets = new Map<string, number[]>();
+  const rateLimitMax = options.rateLimitMax ?? 30;
+  const checkRateLimit = (clientKey: string, maxReq = rateLimitMax, windowMs = 60_000): boolean => {
+    const now = Date.now();
+    const hits = (rateBuckets.get(clientKey) ?? []).filter((t) => now - t < windowMs);
+    if (hits.length >= maxReq) {
+      rateBuckets.set(clientKey, hits);
+      return false;
+    }
+    hits.push(now);
+    rateBuckets.set(clientKey, hits);
+    return true;
+  };
+  const getClientIp = (c: { req: { header: (name: string) => string | undefined } }): string =>
+    c.req.header('cf-connecting-ip') ||
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'local';
 
   const resolveEnv = (cEnv?: WorkerEnv): WorkerEnv => ({
     ...options.env,
@@ -183,6 +208,10 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   });
 
   app.post('/api/mission/generate', async (c) => {
+    if (!checkRateLimit(`mission:${getClientIp(c)}`)) {
+      return c.json({ ok: false, error: 'Rate limit exceeded, please retry shortly' }, 429);
+    }
+
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) {
       return c.json({ ok: false, error: 'Invalid JSON body' }, 400);
@@ -190,13 +219,15 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
 
     const storage = resolveStorage(c.env);
     const env = resolveEnv(c.env);
-    let userHash = '';
+    const channelId = getEnvValue(env, 'LINE_CHANNEL_ID');
     const requestedHash = typeof body.userHash === 'string' ? body.userHash : undefined;
     const hasAuthHeader = Boolean(c.req.header('authorization') || c.req.header('Authorization'));
-    if (requestedHash || hasAuthHeader) {
+
+    let userHash = '';
+    if (requestedHash || hasAuthHeader || channelId) {
       const auth = await resolveAuthenticatedUserHash(
         c,
-        requestedHash,
+        requestedHash ?? (channelId ? undefined : 'u_demo_anon'),
         env,
         options.fetchImpl
       );
@@ -244,16 +275,25 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   });
 
   app.get('/api/roadmap', async (c) => {
+    if (!checkRateLimit(`roadmap:${getClientIp(c)}`)) {
+      return c.json({ ok: false, error: 'Rate limit exceeded, please retry shortly' }, 429);
+    }
     const topicId = c.req.query('topicId') || undefined;
     const topicTitle = c.req.query('topicTitle') || undefined;
     const requestedHash = c.req.query('userHash') || undefined;
     const env = resolveEnv(c.env);
     const storage = resolveStorage(c.env);
+    const channelId = getEnvValue(env, 'LINE_CHANNEL_ID');
 
     let verifiedHash: string | undefined;
     const hasAuthHeader = Boolean(c.req.header('authorization') || c.req.header('Authorization'));
-    if (requestedHash || hasAuthHeader) {
-      const auth = await resolveAuthenticatedUserHash(c, requestedHash, env, options.fetchImpl);
+    if (requestedHash || hasAuthHeader || channelId) {
+      const auth = await resolveAuthenticatedUserHash(
+        c,
+        requestedHash ?? (channelId ? undefined : 'u_demo_anon'),
+        env,
+        options.fetchImpl
+      );
       if (!auth.ok) {
         return c.json({ ok: false, error: auth.error }, auth.status);
       }
@@ -272,17 +312,26 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   });
 
   app.post('/api/roadmap/generate', async (c) => {
+    if (!checkRateLimit(`roadmap:${getClientIp(c)}`)) {
+      return c.json({ ok: false, error: 'Rate limit exceeded, please retry shortly' }, 429);
+    }
     const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const topicId = typeof body.topicId === 'string' ? body.topicId : undefined;
     const topicTitle = typeof body.topicTitle === 'string' ? body.topicTitle : undefined;
     const requestedHash = typeof body.userHash === 'string' ? body.userHash : undefined;
     const env = resolveEnv(c.env);
     const storage = resolveStorage(c.env);
+    const channelId = getEnvValue(env, 'LINE_CHANNEL_ID');
 
     let verifiedHash: string | undefined;
     const hasAuthHeader = Boolean(c.req.header('authorization') || c.req.header('Authorization'));
-    if (requestedHash || hasAuthHeader) {
-      const auth = await resolveAuthenticatedUserHash(c, requestedHash, env, options.fetchImpl);
+    if (requestedHash || hasAuthHeader || channelId) {
+      const auth = await resolveAuthenticatedUserHash(
+        c,
+        requestedHash ?? (channelId ? undefined : 'u_demo_anon'),
+        env,
+        options.fetchImpl
+      );
       if (!auth.ok) {
         return c.json({ ok: false, error: auth.error }, auth.status);
       }
@@ -543,11 +592,20 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     const rawBody = await c.req.text();
     const simHeader = c.req.header('x-simulator');
     const channelSecret = getEnvValue(env, 'LINE_CHANNEL_SECRET');
+    const lineCredsSet = hasLineMessagingCreds(env);
+
+    if (lineCredsSet && !channelSecret) {
+      return c.json(
+        { ok: false, error: 'LINE_CHANNEL_SECRET is required when LINE messaging credentials are configured' },
+        500
+      );
+    }
+
     const allowSimHeader =
-      !channelSecret ||
-      getEnvValue(env, 'ALLOW_WEBHOOK_SIMULATOR') === '1';
+      !lineCredsSet &&
+      (!channelSecret || getEnvValue(env, 'ALLOW_WEBHOOK_SIMULATOR') === '1');
     const isSimulator =
-      !hasLineMessagingCreds(env) ||
+      !lineCredsSet ||
       (allowSimHeader && (simHeader === '1' || simHeader === 'true'));
 
     if (!isSimulator && channelSecret) {

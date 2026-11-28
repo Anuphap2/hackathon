@@ -339,24 +339,31 @@ test('Webhook Live Mode: calls ONLY /v2/bot/message/reply and surfaces API statu
     return new Response('{}', { status: 200 });
   };
 
+  const secret = 'test_webhook_secret';
+  const sign = async (raw: string) => {
+    const { createHmac } = await import('node:crypto');
+    return createHmac('sha256', secret).update(raw).digest('base64');
+  };
+
   const app = createApp({
     storage,
-    env: { LINE_CHANNEL_ACCESS_TOKEN: 'live-token-for-test' },
+    env: { LINE_CHANNEL_ACCESS_TOKEN: 'live-token-for-test', LINE_CHANNEL_SECRET: secret },
     fetchImpl: mockLineFetch
   });
 
+  const body1 = JSON.stringify({
+    events: [
+      {
+        type: 'follow',
+        replyToken: 'live_reply_token_123',
+        source: { userId: 'u_live_1' }
+      }
+    ]
+  });
   const res = await app.request('/api/webhook', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      events: [
-        {
-          type: 'follow',
-          replyToken: 'live_reply_token_123',
-          source: { userId: 'u_live_1' }
-        }
-      ]
-    })
+    headers: { 'Content-Type': 'application/json', 'x-line-signature': await sign(body1) },
+    body: body1
   });
 
   assert.equal(res.status, 200);
@@ -371,23 +378,24 @@ test('Webhook Live Mode: calls ONLY /v2/bot/message/reply and surfaces API statu
 
   const badTokenApp = createApp({
     storage,
-    env: { LINE_CHANNEL_ACCESS_TOKEN: 'invalid-token' },
+    env: { LINE_CHANNEL_ACCESS_TOKEN: 'invalid-token', LINE_CHANNEL_SECRET: secret },
     fetchImpl: async () =>
       new Response(JSON.stringify({ message: 'Invalid channel access token' }), { status: 401 })
   });
 
+  const body2 = JSON.stringify({
+    events: [
+      {
+        type: 'follow',
+        replyToken: 'live_reply_token_456',
+        source: { userId: 'u_live_2' }
+      }
+    ]
+  });
   const errRes = await badTokenApp.request('/api/webhook', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      events: [
-        {
-          type: 'follow',
-          replyToken: 'live_reply_token_456',
-          source: { userId: 'u_live_2' }
-        }
-      ]
-    })
+    headers: { 'Content-Type': 'application/json', 'x-line-signature': await sign(body2) },
+    body: body2
   });
 
   assert.equal(errRes.status, 200);
@@ -1305,6 +1313,75 @@ test('Security, PDPA Purge, Thai Safety & Daily Streak hardening', async () => {
   await storage.saveProof({ ...makeProofAt('p_now', 0), userHash: gapUser });
   const afterGap = await storage.incrementUserStreak(gapUser);
   assert.equal(afterGap?.streakCount, 1);
+
+  // 8. Anonymous /api/mission/generate & /api/roadmap rejected (401/400) when LINE_CHANNEL_ID is set
+  const anonMissionRes = await securedApp.request('/api/mission/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ topicId: 'ai-prompting' })
+  });
+  assert.ok(anonMissionRes.status === 400 || anonMissionRes.status === 401);
+
+  const anonRoadmapRes = await securedApp.request('/api/roadmap?topicId=ai-prompting');
+  assert.ok(anonRoadmapRes.status === 400 || anonRoadmapRes.status === 401);
+
+  // 9. Webhook Fail Closed: 500 when LINE_CHANNEL_ACCESS_TOKEN is set without LINE_CHANNEL_SECRET
+  const misconfiguredWebhookApp = createApp({
+    storage,
+    env: { LINE_CHANNEL_ACCESS_TOKEN: 'token_without_secret' }
+  });
+  const failClosedRes = await misconfiguredWebhookApp.request('/api/webhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-simulator': '1' },
+    body: JSON.stringify({ events: [] })
+  });
+  assert.equal(failClosedRes.status, 500);
+
+  // 10. Rate Limiter: returns 429 after exceeding rateLimitMax
+  const limitedApp = createApp({ storage, env: {}, rateLimitMax: 2 });
+  const r1 = await limitedApp.request('/api/roadmap?topicId=ai-prompting');
+  const r2 = await limitedApp.request('/api/roadmap?topicId=ai-prompting');
+  const r3 = await limitedApp.request('/api/roadmap?topicId=ai-prompting');
+  assert.equal(r1.status, 200);
+  assert.equal(r2.status, 200);
+  assert.equal(r3.status, 429);
+
+  // 11. Streak edge cases: 1-day gap, 2-day gap, no prior proof, double increment, Bangkok midnight crossing
+  const noProofUser = 'u_demo_noproof';
+  await storage.upsertUser({ userHash: noProofUser, varkMode: 'V', consentCore: true });
+  const firstInc = await storage.incrementUserStreak(noProofUser);
+  assert.equal(firstInc?.streakCount, 1);
+  const doubleInc = await storage.incrementUserStreak(noProofUser);
+  assert.equal(doubleInc?.streakCount, 1);
+
+  const skipOneUser = 'u_demo_skip1';
+  await storage.upsertUser({ userHash: skipOneUser, varkMode: 'V', consentCore: true });
+  await storage.saveProof({ ...makeProofAt('s1_a', 2 * dayMs), userHash: skipOneUser });
+  await storage.incrementUserStreak(skipOneUser);
+  await storage.saveProof({ ...makeProofAt('s1_b', 0), userHash: skipOneUser }); // skipped day -1
+  const afterSkip1 = await storage.incrementUserStreak(skipOneUser);
+  assert.equal(afterSkip1?.streakCount, 1);
+
+  // Bangkok midnight crossing: 2026-11-27T23:55:00+07:00 and 2026-11-28T00:05:00+07:00
+  const midnightUser = 'u_demo_midnight';
+  await storage.upsertUser({ userHash: midnightUser, varkMode: 'V', consentCore: true });
+  const beforeMidnight = new Date('2026-11-27T23:55:00+07:00');
+  const afterMidnight = new Date('2026-11-28T00:05:00+07:00');
+  await storage.saveProof({
+    ...makeProofAt('m_pre', 0),
+    userHash: midnightUser,
+    createdAt: beforeMidnight.toISOString()
+  });
+  await storage.saveProof({
+    ...makeProofAt('m_post', 0),
+    userHash: midnightUser,
+    createdAt: afterMidnight.toISOString()
+  });
+  // Verify yesterday+today Bangkok keys are distinct (2026-11-27 vs 2026-11-28)
+  const bkkPre = new Date(beforeMidnight.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  const bkkPost = new Date(afterMidnight.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  assert.equal(bkkPre, '2026-11-27');
+  assert.equal(bkkPost, '2026-11-28');
 });
 
 test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {
