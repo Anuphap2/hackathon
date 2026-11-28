@@ -8,6 +8,13 @@ import {
 } from '@sparkstep/shared';
 import { getLiffBaseUrl, type WorkerEnv } from './env.js';
 
+const VARK_LABELS: Record<VarkMode, string> = {
+  V: 'Visual (ภาพและแผนภาพ)',
+  A: 'Aural (เสียงและการเล่าเรื่อง)',
+  R: 'Read/Write (สรุปสั้นและจดบันทึก)',
+  K: 'Kinesthetic (จับคู่และลงมือทำ)'
+};
+
 export function postbackButton(
   label: string,
   data: string,
@@ -683,11 +690,61 @@ export function buildMissionFlexMessage(
       size: 'xs',
       color: '#52525B',
       wrap: true
-    },
-    { type: 'separator', margin: 'sm' }
+    }
   ];
 
-  if (mission.templateType === 'read' && tags['[[CHEAT_SHEET]]']) {
+  if (tags['[[ELI12_ANALOGY]]']) {
+    bodyBlocks.push({
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: '#ECFDF5',
+      cornerRadius: '8px',
+      paddingAll: '10px',
+      margin: 'sm',
+      contents: [
+        {
+          type: 'text',
+          text: `เปรียบเทียบให้เห็นภาพ: ${tags['[[ELI12_ANALOGY]]']}`,
+          size: 'xs',
+          color: '#064E3B',
+          wrap: true
+        }
+      ]
+    });
+  }
+
+  bodyBlocks.push({ type: 'separator', margin: 'sm' });
+
+  if (mission.templateType === 'audio') {
+    const audioScript = tags['[[AUDIO_SCRIPT]]'];
+    if (audioScript) {
+      bodyBlocks.push({
+        type: 'text',
+        text: `🎙️ ${audioScript.intro}`,
+        size: 'xs',
+        color: '#18181B',
+        weight: 'bold',
+        wrap: true
+      });
+      for (const seg of audioScript.segments.slice(0, 3)) {
+        bodyBlocks.push({
+          type: 'text',
+          text: `• [${seg.keyWord}] ${seg.speaker}: ${seg.text}`,
+          size: 'xs',
+          color: '#27272A',
+          wrap: true
+        });
+      }
+    }
+    if (tags['[[CHEAT_SHEET]]']) {
+      const sheet = tags['[[CHEAT_SHEET]]'];
+      bodyBlocks.push(
+        { type: 'text', text: sheet.line1, size: 'xs', color: '#18181B', wrap: true },
+        { type: 'text', text: sheet.line2, size: 'xs', color: '#18181B', wrap: true },
+        { type: 'text', text: sheet.line3, size: 'xs', color: '#18181B', wrap: true }
+      );
+    }
+  } else if (mission.templateType === 'read' && tags['[[CHEAT_SHEET]]']) {
     const sheet = tags['[[CHEAT_SHEET]]'];
     bodyBlocks.push(
       { type: 'text', text: sheet.line1, size: 'xs', color: '#18181B', wrap: true },
@@ -706,6 +763,17 @@ export function buildMissionFlexMessage(
     );
   } else if (mission.templateType === 'visual' && tags['[[VISUAL_PRESET]]']) {
     const preset = tags['[[VISUAL_PRESET]]'];
+    const animSteps = tags['[[ANIMATION_STEPS]]'];
+    if (animSteps && animSteps.length > 0) {
+      bodyBlocks.push({
+        type: 'text',
+        text: `แอนิเมชัน ${animSteps.length} ขั้นตอน: ${animSteps.map((s) => s.title).join(' → ')}`,
+        size: 'xs',
+        color: '#047857',
+        weight: 'bold',
+        wrap: true
+      });
+    }
     bodyBlocks.push(
       {
         type: 'text',
@@ -750,6 +818,33 @@ export function buildMissionFlexMessage(
     }
   }
 
+  const sourceTitle = tags['[[SOURCE_TITLE]]'];
+  const sourceUrl = tags['[[SOURCE_URL]]'];
+  const hasValidSourceUrl =
+    typeof sourceUrl === 'string' &&
+    sourceUrl.startsWith('https://') &&
+    sourceUrl.length <= 900;
+
+  if (mission.source === 'crew_grounded') {
+    bodyBlocks.push({
+      type: 'text',
+      text: 'AI Crew + แหล่งอ้างอิงจริง',
+      size: 'xxs',
+      color: '#06C755',
+      weight: 'bold'
+    });
+  }
+
+  if (sourceTitle) {
+    bodyBlocks.push({
+      type: 'text',
+      text: `แหล่งอ้างอิงจริง: ${sourceTitle}`,
+      size: 'xxs',
+      color: '#52525B',
+      wrap: true
+    });
+  }
+
   bodyBlocks.push({
     type: 'box',
     layout: 'vertical',
@@ -777,17 +872,27 @@ export function buildMissionFlexMessage(
     ]
   });
 
+  const liffCtaLabels: Record<MissionTagPayload['templateType'], string> = {
+    matching: 'เล่นเกมใน LINE (LIFF)',
+    visual: 'ดูแอนิเมชัน (LIFF)',
+    audio: 'ฟังแทนอ่าน (LIFF)',
+    read: 'เปิดเล่นใน LINE (LIFF)'
+  };
+
   const liffBase = getLiffBaseUrl(env);
   const footerContents: Array<Record<string, unknown>> = [];
   if (liffBase) {
     footerContents.push(
       uriButton(
-        'เปิดเล่นใน LINE (LIFF)',
+        liffCtaLabels[mission.templateType] ?? 'เปิดเล่นใน LINE (LIFF)',
         `${liffBase}/play/${mission.templateType}?topicId=${encodeURIComponent(mission.topicId)}`,
         'primary',
         '#06C755'
       )
     );
+  }
+  if (hasValidSourceUrl && sourceUrl) {
+    footerContents.push(uriButton('อ่านแหล่งอ้างอิงจริง', sourceUrl, 'secondary'));
   }
   footerContents.push(postbackButton('เปลี่ยนหัวข้อ', 'action=start_mission', 'secondary'));
 
@@ -886,7 +991,7 @@ export function buildPortfolioCarouselFlexMessage(
         contents: [
           {
             type: 'text',
-            text: 'เปิดคลังใน MINI App เพื่อดูประวัติทั้งหมดหรือจัดการข้อมูล PDPA ได้ทันที',
+            text: 'เปิดคลังใน LINE (LIFF) เพื่อดูประวัติทั้งหมดหรือจัดการข้อมูล PDPA ได้ทันที',
             size: 'xs',
             color: '#52525B',
             wrap: true
@@ -900,7 +1005,7 @@ export function buildPortfolioCarouselFlexMessage(
         backgroundColor: '#FAF8F5',
         paddingAll: '12px',
         contents: [
-          uriButton('จัดการคลัง / ลบข้อมูล', `${liffBase}/portfolio`, 'primary', '#06C755'),
+          uriButton('คลัง / PDPA (LIFF)', `${liffBase}/portfolio`, 'primary', '#06C755'),
           postbackButton('ทำภารกิจถัดไป', 'action=start_mission', 'secondary')
         ]
       }
@@ -987,7 +1092,7 @@ export function buildPdpaMenuFlexMessage(env?: WorkerEnv): Record<string, unknow
   ];
   if (liffBase) {
     footerContents.unshift(
-      uriButton('จัดการผ่าน MINI App', `${liffBase}/portfolio`, 'primary', '#06C755')
+      uriButton('จัดการผ่าน LINE (LIFF)', `${liffBase}/portfolio`, 'primary', '#06C755')
     );
   }
 

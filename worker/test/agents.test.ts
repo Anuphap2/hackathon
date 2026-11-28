@@ -457,19 +457,22 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     return json;
   };
 
-  // 1. follow -> PDPA Art. 19 Flex Card with action=pdpa_accept button
+  // 1. follow -> Welcome Intro Flex + PDPA Art. 19 Flex Card with action=pdpa_accept button
   const followRes = await sendSim({
     type: 'follow',
     replyToken: 'tok_f',
     source: { userId: rawLineUserId }
   });
-  assert.equal(followRes.replies[0]?.type, 'flex');
-  const pdpaFooter = (
-    followRes.replies[0]?.flexMessage?.contents as {
-      footer?: { contents?: Array<{ action?: { data?: string } }> };
-    }
-  )?.footer?.contents;
-  assert.ok(pdpaFooter?.some((btn) => btn.action?.data === 'action=pdpa_accept'));
+  assert.ok(followRes.replies.length >= 1);
+  const pdpaReply = followRes.replies.find((r) => {
+    const footer = (
+      r.flexMessage?.contents as {
+        footer?: { contents?: Array<{ action?: { data?: string } }> };
+      }
+    )?.footer?.contents;
+    return footer?.some((btn) => btn.action?.data === 'action=pdpa_accept');
+  });
+  assert.ok(pdpaReply, 'follow should include PDPA Art. 19 Flex Card with action=pdpa_accept');
 
   // 2. pdpa_accept -> Quiz 1/3 Flex Card
   const q1 = await sendSim({

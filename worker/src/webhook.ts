@@ -7,11 +7,11 @@ import {
   type VarkMode
 } from '@sparkstep/shared';
 import { routeCurriculum } from './agents/curriculumRouter.js';
-import { auditProofSubmission } from './agents/proofAuditor.js';
+import { auditProofSubmissionAsync } from './agents/proofAuditor.js';
 import { fillMissionTags } from './agents/tagFiller.js';
 import type { StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
-import { getEnvValue, getLiffBaseUrl, hasLineMessagingCreds } from './env.js';
+import { getEnvValue, hasLineMessagingCreds } from './env.js';
 
 import {
   attachQuickReply,
@@ -23,7 +23,8 @@ import {
   buildVarkMenuFlexMessage,
   buildVarkQuizFlexMessage,
   buildWelcomeIntroFlexMessage,
-  makeBotFlexMessage
+  makeBotFlexMessage,
+  quizQuestionText
 } from './flexMessages.js';
 interface CachedLineToken {
   token: string;
@@ -303,6 +304,38 @@ function isCommandOrGreeting(text: string): boolean {
 }
 
 /**
+ * Triggers LINE's free Typing/Loading Indicator (•••) via /v2/bot/chat/loading/start.
+ * 0 quota (NOT Push); best-effort with 1.2s timeout so it never blocks replies.
+ */
+export async function startLineLoadingAnimation(
+  chatId: string,
+  loadingSeconds: number,
+  accessToken: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<void> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1200);
+  try {
+    await fetchImpl('https://api.line.me/v2/bot/chat/loading/start', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        chatId,
+        loadingSeconds
+      })
+    });
+  } catch {
+    // Non-blocking best-effort indicator
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Processes LINE OA Webhook events strictly using Reply-Only architecture (pushCalls: 0).
  * Never calls /v2/bot/message/push, /multicast, /broadcast, or /narrowcast.
  */
@@ -319,6 +352,26 @@ export async function handleLineWebhook(params: {
   const lineReplies: LineReplyPayload[] = [];
   let updatedVarkMode: VarkMode | undefined;
   let deletedUser = false;
+
+  const hasCreds = hasLineMessagingCreds(params.env);
+  const shouldCallLineApi = !params.isSimulator && hasCreds;
+  const fetchImpl = params.fetchImpl ?? fetch;
+
+  let resolvedToken: string | undefined;
+  let tokenErrorStatus: number | undefined;
+  let tokenErrorMsg: string | undefined;
+
+  if (shouldCallLineApi && events.length > 0) {
+    const tokenRes = await resolveLineAccessToken(params.env, fetchImpl);
+    resolvedToken = tokenRes.token;
+    tokenErrorStatus = tokenRes.status;
+    tokenErrorMsg = tokenRes.error;
+
+    const firstChatId = events[0]?.source?.userId?.trim();
+    if (resolvedToken && firstChatId) {
+      await startLineLoadingAnimation(firstChatId, 20, resolvedToken, fetchImpl);
+    }
+  }
 
   const startPdpaFlow = async (
     userHash: string,
@@ -665,14 +718,21 @@ export async function handleLineWebhook(params: {
         !isCommandOrGreeting(text)
       ) {
         const mission = session.activeMission;
-        const artifact = auditProofSubmission({
-          userHash,
-          missionId: mission.missionId,
-          topicTitle: mission.tags['[[TOPIC_TITLE]]'],
-          templateType: mission.templateType,
-          varkMode: mission.varkMode,
-          summaryText: text
-        });
+        const artifact = await auditProofSubmissionAsync(
+          {
+            userHash,
+            missionId: mission.missionId,
+            topicTitle: mission.tags['[[TOPIC_TITLE]]'],
+            templateType: mission.templateType,
+            varkMode: mission.varkMode,
+            summaryText: text
+          },
+          {
+            env: params.env,
+            fetchImpl: params.fetchImpl,
+            activeMission: mission
+          }
+        );
         await params.storage.saveProof(artifact);
         await params.storage.incrementUserStreak(userHash);
         await params.storage.upsertChatSession({
@@ -728,9 +788,6 @@ export async function handleLineWebhook(params: {
     }
   }
 
-  const hasCreds = hasLineMessagingCreds(params.env);
-  const shouldCallLineApi = !params.isSimulator && hasCreds;
-  const fetchImpl = params.fetchImpl ?? fetch;
   let lineApiStatus: number | undefined;
   let lineApiError: string | undefined;
 
@@ -739,10 +796,15 @@ export async function handleLineWebhook(params: {
   );
 
   if (shouldCallLineApi && deliverableReplies.length > 0) {
-    const tokenRes = await resolveLineAccessToken(params.env, fetchImpl);
-    if (!tokenRes.token) {
-      lineApiStatus = tokenRes.status;
-      lineApiError = tokenRes.error ?? 'Failed to resolve LINE access token';
+    if (!resolvedToken) {
+      const tokenRes = await resolveLineAccessToken(params.env, fetchImpl);
+      resolvedToken = tokenRes.token;
+      tokenErrorStatus = tokenRes.status;
+      tokenErrorMsg = tokenRes.error;
+    }
+    if (!resolvedToken) {
+      lineApiStatus = tokenErrorStatus;
+      lineApiError = tokenErrorMsg ?? 'Failed to resolve LINE access token';
     } else {
       for (const payload of deliverableReplies) {
         // STRICT REPLY-ONLY ARCHITECTURE: ONLY /v2/bot/message/reply is allowed.
@@ -751,7 +813,7 @@ export async function handleLineWebhook(params: {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${tokenRes.token}`
+              Authorization: `Bearer ${resolvedToken}`
             },
             body: JSON.stringify(payload)
           });
