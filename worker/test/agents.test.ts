@@ -1219,11 +1219,92 @@ test('Security, PDPA Purge, Thai Safety & Daily Streak hardening', async () => {
   const afterTwoProofs = await storage.getUser(realHash);
   assert.equal(afterTwoProofs?.streakCount, 1);
 
-  // 4. PDPA Purge: /api/pdpa/purge physically removes expired records
-  const purgeRes = await securedApp.request('/api/pdpa/purge', { method: 'POST' });
+  // 4. PDPA Purge: /api/pdpa/purge requires ADMIN_PURGE_SECRET when configured and physically removes expired records
+  const deniedPurgeRes = await securedApp.request('/api/pdpa/purge', { method: 'POST' });
+  assert.equal(deniedPurgeRes.status, 403);
+
+  const adminApp = createApp({
+    storage,
+    env: { LINE_CHANNEL_ID: '2009999999', ADMIN_PURGE_SECRET: 'top-secret-purge' }
+  });
+  const badSecretRes = await adminApp.request('/api/pdpa/purge', {
+    method: 'POST',
+    headers: { 'x-purge-secret': 'wrong' }
+  });
+  assert.equal(badSecretRes.status, 401);
+
+  const purgeRes = await adminApp.request('/api/pdpa/purge', {
+    method: 'POST',
+    headers: { 'x-purge-secret': 'top-secret-purge' }
+  });
   assert.equal(purgeRes.status, 200);
   const purgeJson = (await purgeRes.json()) as { ok: boolean; deletedUsers: number };
   assert.equal(purgeJson.ok, true);
+
+  // 5. Webhook Simulator cannot bypass LINE signature when LINE_CHANNEL_SECRET is configured
+  const prodWebhookApp = createApp({
+    storage,
+    env: {
+      LINE_CHANNEL_ID: '2009999999',
+      LINE_CHANNEL_SECRET: 'prod_secret_123',
+      LINE_CHANNEL_ACCESS_TOKEN: 'prod_token_123'
+    }
+  });
+  const spoofSimRes = await prodWebhookApp.request('/api/webhook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-simulator': '1' },
+    body: JSON.stringify({ events: [{ type: 'follow', replyToken: 'rt_1', source: { userId: 'U1' } }] })
+  });
+  assert.equal(spoofSimRes.status, 401);
+
+  // 6. Auth on /api/mission/generate and /api/roadmap rejects unauthenticated u_line_*
+  const unauthMissionRes = await securedApp.request('/api/mission/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userHash: realHash, topicId: 'ai-prompting' })
+  });
+  assert.equal(unauthMissionRes.status, 401);
+
+  const unauthRoadmapRes = await securedApp.request(`/api/roadmap?topicId=ai-prompting&userHash=${realHash}`);
+  assert.equal(unauthRoadmapRes.status, 401);
+
+  // 7. Daily Streak: 3 consecutive days -> 3, missing 1 day or 7 days -> resets to 1
+  const streakUser = 'u_demo_streak';
+  await storage.upsertUser({ userHash: streakUser, varkMode: 'V', consentCore: true });
+  const dayMs = 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  const makeProofAt = (id: string, msAgo: number) => ({
+    id,
+    userHash: streakUser,
+    missionId: 'm_1',
+    topicTitle: 'AI Prompting 101',
+    templateType: 'visual' as const,
+    varkMode: 'V' as const,
+    sanitizedSummary: 'Summary',
+    redactedPiiTypes: [],
+    auditorFeedback: 'Good',
+    flexMessage: {},
+    createdAt: new Date(now - msAgo).toISOString(),
+    expiresAt: new Date(now + 30 * dayMs).toISOString()
+  });
+  // Day -2, Day -1, Today => streak increments to 3
+  await storage.saveProof(makeProofAt('p_d2', 2 * dayMs));
+  await storage.incrementUserStreak(streakUser);
+  await storage.saveProof(makeProofAt('p_d1', 1 * dayMs));
+  await storage.incrementUserStreak(streakUser);
+  await storage.saveProof(makeProofAt('p_d0', 0));
+  await storage.incrementUserStreak(streakUser);
+  const after3Days = await storage.getUser(streakUser);
+  assert.equal(after3Days?.streakCount, 3);
+
+  // Gap of 7 days (no yesterday proof): new user with old proof 7 days ago -> resets to 1
+  const gapUser = 'u_demo_gap';
+  await storage.upsertUser({ userHash: gapUser, varkMode: 'V', consentCore: true });
+  await storage.saveProof({ ...makeProofAt('p_old', 7 * dayMs), userHash: gapUser });
+  await storage.incrementUserStreak(gapUser);
+  await storage.saveProof({ ...makeProofAt('p_now', 0), userHash: gapUser });
+  const afterGap = await storage.incrementUserStreak(gapUser);
+  assert.equal(afterGap?.streakCount, 1);
 });
 
 test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {

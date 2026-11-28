@@ -104,10 +104,9 @@ export async function resolveAuthenticatedUserHash(
   }
 
   const channelId = getEnvValue(env, 'LINE_CHANNEL_ID');
-  const isSimulator = c.req.header('x-simulator') === '1';
   const isDemoUser = trimmed.startsWith('u_demo_');
 
-  if (channelId && !isDemoUser && !isSimulator) {
+  if (channelId && !isDemoUser) {
     return {
       ok: false,
       status: 401,

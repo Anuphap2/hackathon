@@ -190,7 +190,21 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
 
     const storage = resolveStorage(c.env);
     const env = resolveEnv(c.env);
-    const userHash = typeof body.userHash === 'string' ? body.userHash.trim() : '';
+    let userHash = '';
+    const requestedHash = typeof body.userHash === 'string' ? body.userHash : undefined;
+    const hasAuthHeader = Boolean(c.req.header('authorization') || c.req.header('Authorization'));
+    if (requestedHash || hasAuthHeader) {
+      const auth = await resolveAuthenticatedUserHash(
+        c,
+        requestedHash,
+        env,
+        options.fetchImpl
+      );
+      if (!auth.ok) {
+        return c.json({ ok: false, error: auth.error }, auth.status);
+      }
+      userHash = auth.userHash;
+    }
     const existingUser = userHash ? await storage.getUser(userHash) : null;
 
     const varkMode: VarkMode = isValidVark(body.varkMode)
@@ -232,13 +246,25 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   app.get('/api/roadmap', async (c) => {
     const topicId = c.req.query('topicId') || undefined;
     const topicTitle = c.req.query('topicTitle') || undefined;
-    const userHash = c.req.query('userHash') || undefined;
+    const requestedHash = c.req.query('userHash') || undefined;
     const env = resolveEnv(c.env);
+    const storage = resolveStorage(c.env);
+
+    let verifiedHash: string | undefined;
+    const hasAuthHeader = Boolean(c.req.header('authorization') || c.req.header('Authorization'));
+    if (requestedHash || hasAuthHeader) {
+      const auth = await resolveAuthenticatedUserHash(c, requestedHash, env, options.fetchImpl);
+      if (!auth.ok) {
+        return c.json({ ok: false, error: auth.error }, auth.status);
+      }
+      verifiedHash = auth.userHash;
+    }
+
     const response = await buildLearningRoadmap({
       topicId,
       topicTitle,
-      userHash,
-      storage: options.storage,
+      userHash: verifiedHash,
+      storage,
       env,
       fetchImpl: options.fetchImpl
     });
@@ -249,13 +275,25 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const topicId = typeof body.topicId === 'string' ? body.topicId : undefined;
     const topicTitle = typeof body.topicTitle === 'string' ? body.topicTitle : undefined;
-    const userHash = typeof body.userHash === 'string' ? body.userHash : undefined;
+    const requestedHash = typeof body.userHash === 'string' ? body.userHash : undefined;
     const env = resolveEnv(c.env);
+    const storage = resolveStorage(c.env);
+
+    let verifiedHash: string | undefined;
+    const hasAuthHeader = Boolean(c.req.header('authorization') || c.req.header('Authorization'));
+    if (requestedHash || hasAuthHeader) {
+      const auth = await resolveAuthenticatedUserHash(c, requestedHash, env, options.fetchImpl);
+      if (!auth.ok) {
+        return c.json({ ok: false, error: auth.error }, auth.status);
+      }
+      verifiedHash = auth.userHash;
+    }
+
     const response = await buildLearningRoadmap({
       topicId,
       topicTitle,
-      userHash,
-      storage: options.storage,
+      userHash: verifiedHash,
+      storage,
       env,
       fetchImpl: options.fetchImpl
     });
@@ -336,6 +374,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
 
     await storage.saveProof(artifact);
     await storage.incrementUserStreak(auth.userHash);
+    await storage.purgeExpiredRecords().catch(() => {});
 
     return c.json(artifact);
   });
@@ -412,6 +451,25 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
   });
 
   app.post('/api/pdpa/purge', async (c) => {
+    const env = resolveEnv(c.env);
+    const purgeSecret = getEnvValue(env, 'ADMIN_PURGE_SECRET');
+    const providedHeader =
+      c.req.header('x-purge-secret')?.trim() ||
+      (c.req.header('authorization')?.toLowerCase().startsWith('bearer ')
+        ? c.req.header('authorization')?.slice(7).trim()
+        : undefined);
+
+    if (purgeSecret) {
+      if (providedHeader !== purgeSecret) {
+        return c.json({ ok: false, error: 'Unauthorized purge request' }, 401);
+      }
+    } else if (getEnvValue(env, 'LINE_CHANNEL_ID')) {
+      return c.json(
+        { ok: false, error: 'ADMIN_PURGE_SECRET is required in production' },
+        403
+      );
+    }
+
     const storage = resolveStorage(c.env);
     const purged = await storage.purgeExpiredRecords();
     return c.json({ ok: true, ...purged });
@@ -484,10 +542,14 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     const storage = resolveStorage(c.env);
     const rawBody = await c.req.text();
     const simHeader = c.req.header('x-simulator');
-    const isSimulator =
-      simHeader === '1' || simHeader === 'true' || !hasLineMessagingCreds(env);
-
     const channelSecret = getEnvValue(env, 'LINE_CHANNEL_SECRET');
+    const allowSimHeader =
+      !channelSecret ||
+      getEnvValue(env, 'ALLOW_WEBHOOK_SIMULATOR') === '1';
+    const isSimulator =
+      !hasLineMessagingCreds(env) ||
+      (allowSimHeader && (simHeader === '1' || simHeader === 'true'));
+
     if (!isSimulator && channelSecret) {
       const sig = c.req.header('x-line-signature');
       const valid = await verifyLineSignature(rawBody, sig, channelSecret);
