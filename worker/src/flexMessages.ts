@@ -451,7 +451,7 @@ function buildVarkQuizBubble(
   env?: WorkerEnv,
   requestUrl?: string
 ): Record<string, unknown> {
-  const imageUrl = getPublicAssetUrl(`/images/vark-quiz-${step}.png?v=1`, env, requestUrl);
+  const imageUrl = getPublicAssetUrl(`/images/vark-quiz-${step}.png?v=2`, env, requestUrl);
   return {
     type: 'bubble',
     size: 'giga',
