@@ -1,8 +1,8 @@
 export type VarkMode = 'V' | 'A' | 'R' | 'K';
 
-export type TemplateType = 'matching' | 'visual' | 'read';
+export type TemplateType = 'matching' | 'visual' | 'read' | 'audio';
 
-export type PlayRoute = '/play/matching' | '/play/visual' | '/play/read';
+export type PlayRoute = '/play/matching' | '/play/visual' | '/play/read' | '/play/audio';
 
 export interface MatchPair {
   id: string;
@@ -30,6 +30,37 @@ export interface ReadSheet {
   example: string;
 }
 
+export interface AnimationStep {
+  step: number;
+  title: string;
+  caption: string;
+  leftNode: string;
+  actionLabel: string;
+  rightNode: string;
+  highlightRatio: number;
+  badge: string;
+}
+
+export interface GameChallenge {
+  id: string;
+  scenario: string;
+  options: [string, string, string];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface AudioSegment {
+  speaker: 'เพื่อนคู่เรียน' | 'ผู้เชี่ยวชาญ';
+  text: string;
+  keyWord: string;
+}
+
+export interface AudioScript {
+  intro: string;
+  segments: AudioSegment[];
+  outro: string;
+}
+
 export interface VerifiedSource {
   title: string;
   url: string;
@@ -40,12 +71,16 @@ export interface MissionTags {
   '[[TOPIC_TITLE]]': string;
   '[[TOPIC_SUBTITLE]]': string;
   '[[ESTIMATED_MIN]]': number;
+  '[[ELI12_ANALOGY]]'?: string;
   '[[MATCH_PAIR_1]]'?: MatchPair;
   '[[MATCH_PAIR_2]]'?: MatchPair;
   '[[MATCH_PAIR_3]]'?: MatchPair;
   '[[MATCH_PAIR_4]]'?: MatchPair;
+  '[[GAME_CHALLENGES]]'?: GameChallenge[];
   '[[VISUAL_PRESET]]'?: VisualPreset;
+  '[[ANIMATION_STEPS]]'?: AnimationStep[];
   '[[CHEAT_SHEET]]'?: ReadSheet;
+  '[[AUDIO_SCRIPT]]'?: AudioScript;
   '[[QUIZ_PROMPT]]': string;
   '[[CHARACTER_CHEER]]': string;
   '[[SOURCE_TITLE]]'?: string;

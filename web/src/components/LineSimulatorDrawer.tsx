@@ -539,8 +539,13 @@ export function LineSimulatorDrawer({
 
           {busy && (
             <div className="flex items-start">
-              <div className="rounded-2xl bg-white border border-[#E2E8F0] px-3.5 py-2 text-xs text-[#71717A]">
-                กำลังตอบกลับผ่าน Reply Token...
+              <div className="rounded-2xl rounded-bl-sm bg-white border border-[#E2E8F0] px-3.5 py-2.5 text-xs text-[#52525B] flex items-center gap-2 shadow-xs">
+                <span className="inline-flex items-center gap-1" aria-hidden="true">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#06C755] animate-bounce [animation-delay:-0.3s]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#06C755] animate-bounce [animation-delay:-0.15s]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#06C755] animate-bounce" />
+                </span>
+                <span>กำลังค้นข้อมูลจริงและสร้างบทเรียน...</span>
               </div>
             </div>
           )}

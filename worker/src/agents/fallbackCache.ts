@@ -1,4 +1,7 @@
 import type {
+  AnimationStep,
+  AudioScript,
+  GameChallenge,
   MatchPair,
   MissionTags,
   ReadSheet,
@@ -11,6 +14,10 @@ interface TopicFallbackTemplates {
   title: string;
   subtitle: string;
   estimatedMin: number;
+  eli12Analogy: string;
+  audioScript: AudioScript;
+  animationSteps: AnimationStep[];
+  gameChallenges: GameChallenge[];
   matching: {
     pairs: [MatchPair, MatchPair, MatchPair, MatchPair];
     quizPrompt: string;
@@ -26,6 +33,11 @@ interface TopicFallbackTemplates {
     quizPrompt: string;
     cheer: string;
   };
+  audio: {
+    sheet: ReadSheet;
+    quizPrompt: string;
+    cheer: string;
+  };
 }
 
 const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
@@ -33,6 +45,100 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
     title: 'AI Prompting 101: สูตรสั่ง AI ให้แม่นในครั้งเดียว',
     subtitle: 'ใช้โครงสร้าง Role + Context + Task + Format ลดเวลาแก้คำตอบซ้ำ',
     estimatedMin: 3,
+    eli12Analogy:
+      'สั่ง AI ก็เหมือนสั่งชานมไข่มุกที่ร้าน: ถ้าบอกแค่ "เอาแก้วหนึ่ง" บาริสต้าก็ต้องเดา แต่ถ้าบอกว่า "ชานมไต้หวัน หวาน 25% ไข่มุกน้อย แก้วกลาง" (Role + Context + Task + Format) ก็ได้แก้วที่ถูกใจในครั้งเดียว!',
+    audioScript: {
+      intro: 'สวัสดีครับ! วันนี้เรามาคุยเรื่องสั่ง AI ยังไงให้ได้คำตอบตรงใจในรอบเดียวแบบไม่ต้องพิมพ์แก้ 5 รอบกัน',
+      segments: [
+        {
+          speaker: 'เพื่อนคู่เรียน',
+          text: 'ทำไมเวลาเราพิมพ์ถาม AI สั้นๆ แล้วชอบได้คำตอบกว้างๆ ไม่ค่อยตรงกับที่อยากใช้เลยล่ะ?',
+          keyWord: 'Prompt กว้างไป'
+        },
+        {
+          speaker: 'ผู้เชี่ยวชาญ',
+          text: 'เพราะ AI ต้องเดาเองหมดเลยครับ ลองจำสูตร 4 ช่องง่ายๆ คือ Role ให้บทบาทเขา, Context บอกสถานการณ์เรา, Task สั่งงานให้ชัด และ Format ล็อกหน้าตาคำตอบ',
+          keyWord: 'Role + Context + Task + Format'
+        },
+        {
+          speaker: 'เพื่อนคู่เรียน',
+          text: 'อ๋อ! เหมือนบอกเชฟว่าช่วยทำมื้อเย็นโปรตีนสูง ไม่ใส่ถั่ว ตอบเป็นรายการช้อปปิ้ง 5 ข้อใช่ไหม?',
+          keyWord: 'ล็อก Format'
+        },
+        {
+          speaker: 'ผู้เชี่ยวชาญ',
+          text: 'เป๊ะเลยครับ แค่ใส่ Format ชัดว่าอยากได้ตารางหรือข้อสั้นๆ คุณจะประหยัดเวลาแก้งานไปได้เกินครึ่งเลย',
+          keyWord: 'ประหยัดเวลา'
+        }
+      ],
+      outro: 'ลองนึก 1 งานวันนี้แล้วใส่ Role กับ Format ให้ AI ดูนะครับ พร้อมแล้วไปจดสรุป 1 บรรทัดส่งงานกัน!'
+    },
+    animationSteps: [
+      {
+        step: 1,
+        title: 'Prompt กว้าง (AI ต้องเดาเอง)',
+        caption: 'เมื่อพิมพ์แค่ "ช่วยวางแผนอ่านหนังสือ" AI ไม่รู้ระดับความรู้และเวลาที่มี คำตอบจึงยาวและกว้าง',
+        leftNode: 'คำสั่งสั้นเกินไป',
+        actionLabel: 'AI เดาบริบทเอง',
+        rightNode: 'คำตอบกว้าง ใช้จริงยาก',
+        highlightRatio: 25,
+        badge: 'Step 1 · ปัญหา'
+      },
+      {
+        step: 2,
+        title: 'ใส่ Role + Context ให้ชัด',
+        caption: 'กำหนดบทบาทผู้ช่วยและข้อจำกัดของเรา เช่น "เป็นติวเตอร์สรุปให้มือใหม่ที่มีเวลา 15 นาที"',
+        leftNode: 'Role + Context',
+        actionLabel: 'จำกัดกรอบคำตอบ',
+        rightNode: 'AI เข้าใจระดับผู้ฟัง',
+        highlightRatio: 55,
+        badge: 'Step 2 · โฟกัส'
+      },
+      {
+        step: 3,
+        title: 'ระบุ Task ชัดเจน',
+        caption: 'เปลี่ยนจาก "ช่วยดูหน่อย" เป็นคำกริยาชัดๆ เช่น "เปรียบเทียบข้อดี-ข้อเสีย 3 ข้อ"',
+        leftNode: 'คำสั่งเจาะจง',
+        actionLabel: 'คัดประเด็นตรงจุด',
+        rightNode: 'เนื้อหาแม่นยำขึ้น',
+        highlightRatio: 80,
+        badge: 'Step 3 · สั่งงาน'
+      },
+      {
+        step: 4,
+        title: 'ล็อก Format พร้อมใช้งาน',
+        caption: 'ปิดท้ายด้วยรูปแบบที่ต้องการ เช่น "สรุปเป็นตาราง 3 ช่อง อ่านจบใน 1 นาที" ได้คำตอบเป๊ะทันที!',
+        leftNode: 'ครบ 4 องค์ประกอบ',
+        actionLabel: 'จัดรูปผลลัพธ์',
+        rightNode: 'ใช้ได้ทันทีในครั้งเดียว',
+        highlightRatio: 100,
+        badge: 'Step 4 · สำเร็จ'
+      }
+    ],
+    gameChallenges: [
+      {
+        id: 'gc1',
+        scenario: 'คุณอยากให้ AI ช่วยร่างข้อความขอเลื่อนนัดลูกค้าแบบสุภาพและสั้นมาก ส่วนไหนที่ขาดไม่ได้เพื่อให้ได้ 3 บรรทัดจบ?',
+        options: [
+          'ใส่ Format: "ขอความยาวไม่เกิน 3 บรรทัด น้ำเสียงสุภาพ"',
+          'พิมพ์แค่คำว่า "ช่วยเขียนแชทหน่อย" แล้วรอลุ้น',
+          'ใส่คำขอบคุณยาวๆ ท้าย Prompt 10 บรรทัด'
+        ],
+        correctIndex: 0,
+        explanation: 'การล็อก Format และโทนภาษาช่วยให้ AI คุมความยาวและรูปแบบข้อความได้ตรงใจตั้งแต่ครั้งแรก'
+      },
+      {
+        id: 'gc2',
+        scenario: 'ข้อใดใส่ Role และ Context ได้ดีที่สุดสำหรับมือใหม่หัดทำอาหาร?',
+        options: [
+          '"บอกสูตรอาหารหน่อย"',
+          '"คุณคือเชฟเมนูง่ายๆ ฉันมีแค่กระทะไฟฟ้ากับไข่ 2 ฟอง ช่วยแนะนำ 1 เมนู"',
+          '"จงเขียนเรียงความประวัติศาสตร์การทำอาหาร"'
+        ],
+        correctIndex: 1,
+        explanation: 'มีทั้ง Role (เชฟเมนูง่ายๆ) และ Context (อุปกรณ์และวัตถุดิบที่มีจริง) ทำให้คำตอบนำไปใช้ได้ทันที'
+      }
+    ],
     matching: {
       pairs: [
         {
@@ -88,12 +194,116 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
       },
       quizPrompt: 'ลองพิมพ์ Prompt แบบ 1 ประโยคสำหรับงานที่คุณต้องทำวันนี้ โดยใช้สูตร Role + Task + Format',
       cheer: 'สุดยอด! ได้ Cheat Sheet พร้อมก๊อปไปใช้จริงทันทีแล้ว'
+    },
+    audio: {
+      sheet: {
+        line1: '1. Role + Context: บอก AI ว่าเขาคือใคร และข้อจำกัดของคุณมีอะไรบ้าง',
+        line2: '2. Task ชัดเจน: ระบุสิ่งที่อยากให้ทำตรงๆ เช่น สรุป 3 ข้อ หรือร่างข้อความ',
+        line3: '3. Format: ล็อกความยาวและรูปแบบคำตอบเพื่อไม่ต้องพิมพ์แก้หลายรอบ',
+        example: 'สูตรจำติดหู: "บทบาท + บริบท + งาน + หน้าตาคำตอบ"'
+      },
+      quizPrompt: 'ฟังจบแล้วลองพิมพ์สูตร Prompt 1 ประโยคที่คุณจะเอาไปใช้กับ AI วันนี้ดูครับ',
+      cheer: 'ฟังจบไวเข้าใจทันที! ลองเอาสูตร 4 คำนี้ไปใช้ดูนะครับ'
     }
   },
   'personal-finance-503020': {
     title: 'Personal Finance 50/30/20: แบ่งเงินเดือนให้เหลือเก็บ',
     subtitle: 'สมดุลรายจ่ายจำเป็น 50% ความสุข 30% และเงินออม/ลงทุน 20%',
     estimatedMin: 3,
+    eli12Analogy:
+      'คิดซะว่าเงินเดือนคือ "ถาดข้าว 3 ช่อง": ช่องใหญ่สุด 50% ไว้เติมพลังชีวิต (ค่าห้อง-ข้าว), ช่องกลาง 30% เป็นขนมที่ชอบกินได้ไม่รู้สึกผิด และช่อง 20% คือเมล็ดพันธุ์ที่รีบเก็บใส่กระปุกตั้งแต่วันแรกก่อนใครจะมากินหมด!',
+    audioScript: {
+      intro: 'สวัสดีครับ! ใครเคยเจอปัญหาเงินเดือนออกปุ๊บ ช่วงปลายเดือนเงินหายไปไหนไม่รู้ วันนี้มาคุยสูตร 50/30/20 แบบเข้าใจใน 2 นาทีกัน',
+      segments: [
+        {
+          speaker: 'เพื่อนคู่เรียน',
+          text: 'พยายามออมเงินทีไร พอสิ้นเดือนก็เหลือศูนย์ทุกทีเลยครับ ต้องจดรายจ่ายละเอียดยิบเลยไหม?',
+          keyWord: 'เงินหมดก่อนสิ้นเดือน'
+        },
+        {
+          speaker: 'ผู้เชี่ยวชาญ',
+          text: 'ไม่ต้องจดทุกบาทก็ได้ครับ แค่เปลี่ยนลำดับจาก "ใช้ก่อนค่อยออม" มาเป็น "หัก 20% เก็บตั้งแต่วันเงินเข้า" ก่อนเลย ที่เหลือ 50% เป็นค่ากินอยู่จำเป็น และ 30% ไว้ซื้อความสุข',
+          keyWord: 'Pay Yourself First 20%'
+        },
+        {
+          speaker: 'เพื่อนคู่เรียน',
+          text: 'แปลว่าอีก 30% เราเอาไปกินชาบูหรือซื้อของที่ชอบได้เลยโดยไม่รู้สึกผิดใช่ไหมครับ?',
+          keyWord: '30% Wants อย่างสบายใจ'
+        },
+        {
+          speaker: 'ผู้เชี่ยวชาญ',
+          text: 'ใช่เลยครับ เพราะเราล็อกเงินเก็บ 20% ไว้เรียบร้อยแล้ว เงินที่เหลือคือพื้นที่ปลอดภัยที่ใช้ได้อย่างสบายใจครับ',
+          keyWord: 'สมดุลชีวิตและเงินออม'
+        }
+      ],
+      outro: 'ลองนึกตัวเลขเงินเดือนหรือค่าขนมของตัวเอง แล้วสรุปแผนแบ่งเงิน 1 บรรทัดส่งมาได้เลยครับ!'
+    },
+    animationSteps: [
+      {
+        step: 1,
+        title: 'เงินเดือนเข้าบัญชี (วันแรก)',
+        caption: 'จุดเริ่มต้นสำคัญที่สุด: ก่อนสแกนจ่ายหรือช้อปปิ้ง ต้องแยกเงินเป็น 3 กองทันที',
+        leftNode: 'เงินเดือนเข้า 100%',
+        actionLabel: 'ตั้งกฎแบ่ง 3 กอง',
+        rightNode: 'เตรียมโอนอัตโนมัติ',
+        highlightRatio: 100,
+        badge: 'Step 1 · วันเงินออก'
+      },
+      {
+        step: 2,
+        title: 'ล็อก 20% เข้าบัญชีออมก่อน (Pay Yourself First)',
+        caption: 'หัก 20% แยกไปอีกบัญชีที่ไม่มีแอปสแกนจ่าย เพื่อให้เงินเก็บไม่ปนกับเงินใช้ประจำวัน',
+        leftNode: 'บัญชีหลัก',
+        actionLabel: 'โอนออมทันที 20%',
+        rightNode: 'เงินเก็บสะสมโตขึ้น',
+        highlightRatio: 20,
+        badge: 'Step 2 · 20% Savings'
+      },
+      {
+        step: 3,
+        title: 'กัน 50% สำหรับรายจ่ายจำเป็น (Needs)',
+        caption: 'ค่าเช่า ค่าเดินทาง ค่าอาหารหลัก และบิลจำเป็น คุมให้ไม่เกินครึ่งหนึ่งของรายได้',
+        leftNode: 'รายจ่ายพื้นฐาน',
+        actionLabel: 'คุมกรอบไม่เกินครึ่ง',
+        rightNode: 'ชีวิตมั่นคงไม่สะดุด',
+        highlightRatio: 50,
+        badge: 'Step 3 · 50% Needs'
+      },
+      {
+        step: 4,
+        title: 'ใช้ 30% เพื่อความสุขได้อย่างสบายใจ (Wants)',
+        caption: 'งบกาแฟ ดูหนัง ท่องเที่ยว หรือให้รางวัลตัวเองโดยไม่เบียดเบียนเงินเก็บ',
+        leftNode: 'งบความสุข 30%',
+        actionLabel: 'ใช้ได้ไม่รู้สึกผิด',
+        rightNode: 'ออมได้ต่อเนื่องระยะยาว',
+        highlightRatio: 30,
+        badge: 'Step 4 · 30% Wants'
+      }
+    ],
+    gameChallenges: [
+      {
+        id: 'gc1',
+        scenario: 'เงินเดือน 20,000 บาทเข้าบัญชีวันนี้ ตามหลัก 50/30/20 สิ่งแรกที่ควรทำทันทีคือข้อใด?',
+        options: [
+          'โอน 4,000 บาท (20%) แยกเข้าบัญชีออมก่อน แล้วค่อยใช้ส่วนที่เหลือ',
+          'รอสิ้นเดือนถ้าเหลือค่อยโอนเข้าบัญชีออม',
+          'ใช้จ่ายค่าความสุข 10,000 บาทก่อนแล้วค่อยวางแผน'
+        ],
+        correctIndex: 0,
+        explanation: 'Pay Yourself First! การโอน 20% (4,000 บาท) ออกไปก่อนช่วยให้มีเงินเก็บแน่นอนทุกเดือน'
+      },
+      {
+        id: 'gc2',
+        scenario: 'รายการใดจัดอยู่ในหมวด "Needs (50%)" แทนที่จะเป็น "Wants (30%)"?',
+        options: [
+          'ค่าอัปเกรดมือถือรุ่นใหม่ทั้งที่เครื่องเดิมยังใช้ได้ดี',
+          'ค่าเดินทางไปทำงานและค่าเช่าห้องพื้นฐาน',
+          'ค่าชานมไข่มุกแก้วที่ 3 ของสัปดาห์'
+        ],
+        correctIndex: 1,
+        explanation: 'Needs คือค่าใช้จ่ายที่จำเป็นต่อการดำรงชีวิตและการทำงาน ส่วนสิ่งที่ไม่กระทบชีวิตหากไม่มีคือ Wants'
+      }
+    ],
     matching: {
       pairs: [
         {
@@ -149,12 +359,116 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
       },
       quizPrompt: 'ลองสรุปแผนแบ่งเงิน 1 ประโยคจากรายได้หรือค่าขนมของคุณในสัปดาห์นี้',
       cheer: 'ชัดเจนมาก! แค่ตั้งโอนอัตโนมัติ 1 ครั้ง ระบบก็ช่วยเก็บเงินแทนคุณทุกเดือน'
+    },
+    audio: {
+      sheet: {
+        line1: '1. 50% Needs: ค่ากินอยู่และที่พักที่จำเป็นต่อชีวิตประจำวัน',
+        line2: '2. 30% Wants: งบความสุขและรางวัลตัวเองที่วางกรอบไว้ล่วงหน้า',
+        line3: '3. 20% Savings: หักเก็บทันทีตั้งแต่วันเงินเดือนออก (Pay Yourself First)',
+        example: 'จำสั้นๆ: เงินเข้าปุ๊บ โอน 20% เข้าบัญชีออมก่อนเสมอ'
+      },
+      quizPrompt: 'ฟังจบแล้วลองสรุปแผนออมเงิน 1 บรรทัดสำหรับเดือนนี้ดูครับ',
+      cheer: 'สุดยอด! แค่แยกบัญชีออมตั้งแต่ต้นเดือน เงินเก็บก็โตอัตโนมัติ'
     }
   },
   'git-branching': {
     title: 'Git Branching & PR Flow: แยกโค้ดทำงานแบบไม่พัง',
-    subtitle: 'เข้าใจ main, feature branch, commit และ Pull Request ภายใน 3 นาที',
+    subtitle: 'เข้าใจ main, feature branch, commit และ Pull Request ใน 3 นาที',
     estimatedMin: 3,
+    eli12Analogy:
+      'Git Branch เหมือนการ "ถ่ายเอกสารต้นฉบับงานกลุ่ม" ออกมาแก้ในชุดของตัวเอง (feature branch) พอแก้เสร็จและเช็กจนชัวร์แล้ว ค่อยเปิด Pull Request ให้เพื่อนช่วยตรวจก่อนเอาไปรวมเข้าเล่มจริง (main)!',
+    audioScript: {
+      intro: 'สวัสดีครับ! วันนี้มาฟังเรื่อง Git Branching แบบไม่ต้องท่องคำสั่งยากๆ กันครับ',
+      segments: [
+        {
+          speaker: 'เพื่อนคู่เรียน',
+          text: 'ทำไมเราไม่แก้โค้ดใน main เลยล่ะครับ แก้ตรงๆ ก็เร็วดีออก?',
+          keyWord: 'main branch'
+        },
+        {
+          speaker: 'ผู้เชี่ยวชาญ',
+          text: 'ลองนึกภาพเพื่อน 3 คนแก้ไฟล์เดียวกันบน main พร้อมกันครับ ถ้าคนหนึ่งทำพัง เว็บจริงก็ล่มทั้งทีม เลยต้องแตก feature branch ออกมาทำแยกก่อน',
+          keyWord: 'feature branch'
+        },
+        {
+          speaker: 'เพื่อนคู่เรียน',
+          text: 'แล้วพอเราแก้บน branch ของเราไปทีละขั้น เราบันทึกยังไงไม่ให้งานหายครับ?',
+          keyWord: 'commit'
+        },
+        {
+          speaker: 'ผู้เชี่ยวชาญ',
+          text: 'กด commit เหมือนเซฟเกมเป็นจุดๆ พร้อมโน้ตสั้นๆ พอเสร็จครบค่อยเปิด Pull Request ให้เพื่อนช่วยรีวิวก่อนรวมเข้า main อย่างปลอดภัยครับ',
+          keyWord: 'Pull Request (PR)'
+        }
+      ],
+      outro: 'จำลำดับง่ายๆ: แตก Branch -> Save Commit -> เปิด PR ให้เพื่อนตรวจ ลองสรุป 1 บรรทัดส่งงานได้เลย!'
+    },
+    animationSteps: [
+      {
+        step: 1,
+        title: 'ดึงโค้ดล่าสุดจาก main',
+        caption: 'main คือโค้ดชุดหลักที่เสถียรและใช้งานจริงอยู่ เราไม่แก้ตรงๆ บนสายนี้',
+        leftNode: 'main (เสถียร)',
+        actionLabel: 'สร้างกิ่งแยก',
+        rightNode: 'feat/new-ui',
+        highlightRatio: 25,
+        badge: 'Step 1 · Branch'
+      },
+      {
+        step: 2,
+        title: 'พัฒนาและ Commit เป็นระยะ',
+        caption: 'ทำงานบน branch ตัวเองแล้วบันทึก commit สั้นๆ ชัดเจน เหมือนจุดเซฟเกม',
+        leftNode: 'แก้โค้ดย่อย',
+        actionLabel: 'git commit',
+        rightNode: 'จุดเซฟย้อนกลับได้',
+        highlightRatio: 55,
+        badge: 'Step 2 · Commit'
+      },
+      {
+        step: 3,
+        title: 'เปิด Pull Request (PR) ให้ทีมช่วยตรวจ',
+        caption: 'ส่งคำขอรวมโค้ดเพื่อให้เพื่อนร่วมทีมรีวิวและเทสต์อัตโนมัติเช็กก่อน',
+        leftNode: 'feat/new-ui',
+        actionLabel: 'Code Review',
+        rightNode: 'Approved PR',
+        highlightRatio: 80,
+        badge: 'Step 3 · Review'
+      },
+      {
+        step: 4,
+        title: 'Merge เข้า main อย่างปลอดภัย',
+        caption: 'เมื่อผ่านการตรวจแล้วจึงรวมเข้า main ทีมได้ฟีเจอร์ใหม่โดยไม่ทำของเดิมพัง!',
+        leftNode: 'Approved PR',
+        actionLabel: 'Merge',
+        rightNode: 'main อัปเดตสมบูรณ์',
+        highlightRatio: 100,
+        badge: 'Step 4 · Merge'
+      }
+    ],
+    gameChallenges: [
+      {
+        id: 'gc1',
+        scenario: 'หัวหน้าทีมสั่งให้คุณเพิ่มปุ่ม Login ใหม่ในโปรเจกต์ที่เพื่อนกำลังแก้หน้า Dashboard อยู่ ควรทำอย่างไรก่อน?',
+        options: [
+          'แตก feature branch ใหม่ชื่อ feat/login-button จาก main',
+          'แก้ทับไฟล์บน main แล้ว force push ทันที',
+          'ก๊อปไฟล์โปรเจกต์ใส่แฟลชไดรฟ์แล้วส่งทางแชท'
+        ],
+        correctIndex: 0,
+        explanation: 'การแตก feature branch แยกพื้นที่ทำงานไม่ให้ไปชนหรือทับโค้ดของเพื่อนที่กำลังทำอยู่'
+      },
+      {
+        id: 'gc2',
+        scenario: 'ข้อใดเป็นประโยชน์หลักของการเปิด Pull Request (PR) ก่อนรวมเข้า main?',
+        options: [
+          'ช่วยให้ลบโค้ดเพื่อนได้เร็วขึ้น',
+          'ให้เพื่อนช่วยรีวิวหาบั๊กและเช็กผลเทสต์ก่อนโค้ดขึ้นระบบจริง',
+          'ทำให้ขนาดไฟล์โค้ดเล็กลงครึ่งหนึ่ง'
+        ],
+        correctIndex: 1,
+        explanation: 'PR เป็นด่านตรวจคุณภาพโค้ดร่วมกันในทีม ช่วยลดบั๊กก่อน merge เข้า main'
+      }
+    ],
     matching: {
       pairs: [
         {
@@ -210,12 +524,116 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
       },
       quizPrompt: 'เขียนลำดับคำสั่งหรือขั้นตอนที่คุณจะใช้ก่อนแก้โค้ดงานหน้า 1 บรรทัด',
       cheer: 'จำสูตร Pull -> Branch -> Commit -> PR ได้ครบ งานทีมลื่นไหลแน่นอน!'
+    },
+    audio: {
+      sheet: {
+        line1: '1. Pull & Branch: อัปเดต main แล้วแตก branch ย่อยสำหรับงานของเรา',
+        line2: '2. Commit: เซฟความคืบหน้าเป็นระยะพร้อมข้อความสั้นๆ',
+        line3: '3. Pull Request: ส่งให้ทีมรีวิวก่อน merge เข้า main',
+        example: 'สูตรจำง่าย: แตก Branch -> เซฟ Commit -> เปิด PR -> Merge'
+      },
+      quizPrompt: 'ฟังจบแล้วลองสรุปเหตุผลที่ต้องแตก Branch ก่อนแก้โค้ดมา 1 บรรทัดครับ',
+      cheer: 'เข้าใจลูป Git ครบแล้ว ต่อไปเขียนโค้ดกับทีมได้อย่างมั่นใจ!'
     }
   },
   'ui-visual-hierarchy': {
     title: 'UI Visual Hierarchy: จัดลำดับสายตาให้หน้าจออ่านง่าย',
     subtitle: 'ใช้ Size, Contrast และ Whitespace นำสายตาผู้ใช้สู่ปุ่มสำคัญ',
     estimatedMin: 3,
+    eli12Analogy:
+      'หน้าจอที่ไม่มี Visual Hierarchy ก็เหมือนป้ายประกาศที่ตัวอักษรใหญ่เท่ากันหมดและใช้สีนีออนทุกบรรทัด — คนอ่านไม่รู้จะมองตรงไหนก่อน! แต่ถ้าทำหัวข้อใหญ่ ช่องว่างสบายตา และปุ่มหลักสีเด่นปุ่มเดียว สายตาก็พุ่งไปถูกจุดใน 1 วินาที',
+    audioScript: {
+      intro: 'สวัสดีครับ! ทำไมบางแอปเปิดปุ๊บก็รู้ทันทีว่าต้องกดปุ่มไหน แต่บางเว็บดูแล้วตาลาย วันนี้มาดูความลับเรื่อง Visual Hierarchy กัน',
+      segments: [
+        {
+          speaker: 'เพื่อนคู่เรียน',
+          text: 'เวลาออกแบบหน้าจอ อยากให้ผู้ใช้เห็นทุกอย่างสำคัญหมดเลย เลยทำปุ่มสีเขียวเด่นทุกปุ่ม แบบนี้ดีไหมครับ?',
+          keyWord: 'เด่นทุกจุด = ไม่เด่นเลย'
+        },
+        {
+          speaker: 'ผู้เชี่ยวชาญ',
+          text: 'ถ้าทุกอย่างเด่นหมด สายตาผู้ใช้จะสับสนครับ กฎทองคือ "1 หน้าจอ มีปุ่มหลักสีเด่นแค่ 1 ปุ่ม" ส่วนปุ่มรองให้ใช้สีเรียบหรือเส้นขอบแทน',
+          keyWord: 'Primary CTA เด่นปุ่มเดียว'
+        },
+        {
+          speaker: 'เพื่อนคู่เรียน',
+          text: 'แล้วตัวหนังสือกับระยะห่างล่ะครับ ควรจัดยังไงให้อ่านไว?',
+          keyWord: 'Size & Whitespace'
+        },
+        {
+          speaker: 'ผู้เชี่ยวชาญ',
+          text: 'ให้หัวข้อใหญ่กว่าเนื้อหาประมาณ 1.5 เท่า และใช้ช่องว่าง (Whitespace) จัดกลุ่มข้อมูลที่เกี่ยวข้องกันแทนการตีกรอบเยอะๆ ครับ',
+          keyWord: '1.5x Type Scale'
+        }
+      ],
+      outro: 'จำกฎ 3 วิ: ลองหรี่ตามองหน้าจอ ถ้าเห็นหัวข้อกับปุ่มหลักชัดสุด แปลว่าสำเร็จ! ส่งสรุป 1 บรรทัดกันเลย'
+    },
+    animationSteps: [
+      {
+        step: 1,
+        title: 'ทุกองค์ประกอบเท่ากันหมด (สายตาสับสน)',
+        caption: 'ขนาดตัวอักษรเท่ากันและสีปุ่มเหมือนกันหมด ผู้ใช้ต้องอ่านทุกบรรทัดกว่าจะหาปุ่มเจอ',
+        leftNode: 'ปุ่มเด่น 4 ปุ่ม',
+        actionLabel: 'สายตาหลงทาง',
+        rightNode: 'ผู้ใช้ลังเลไม่กล้ากด',
+        highlightRatio: 20,
+        badge: 'Step 1 · แน่น/งง'
+      },
+      {
+        step: 2,
+        title: 'เพิ่ม Size & Scale ให้หัวข้อใหญ่ขึ้น 1.6x',
+        caption: 'แยกหัวข้อหลักออกจากคำอธิบายย่อยด้วยขนาดและน้ำหนักตัวอักษร',
+        leftNode: 'หัวข้อใหญ่ 1.6x',
+        actionLabel: 'นำสายตาจุดแรก',
+        rightNode: 'สแกนใจความใน 1 วิ',
+        highlightRatio: 55,
+        badge: 'Step 2 · Size'
+      },
+      {
+        step: 3,
+        title: 'เปิดพื้นที่ว่าง (Whitespace) และจัดกลุ่ม',
+        caption: 'วางข้อมูลกลุ่มเดียวกันชิดกัน และเว้นระยะห่างรอบข้างให้อ่านสบายไม่อึดอัด',
+        leftNode: 'ข้อมูลจัดกลุ่ม',
+        actionLabel: 'เว้น Whitespace',
+        rightNode: 'หน้าจอโล่งอ่านง่าย',
+        highlightRatio: 80,
+        badge: 'Step 3 · Whitespace'
+      },
+      {
+        step: 4,
+        title: 'ปุ่มหลัก (Primary CTA) สีเด่นเพียงปุ่มเดียว',
+        caption: 'เน้นสี Contrast สูงเฉพาะปุ่มสำคัญสุด ปุ่มรองใช้สีเรียบ ทำให้คลิกถูกจุดทันที!',
+        leftNode: '1 Primary CTA',
+        actionLabel: 'ดึงสายตาทันที',
+        rightNode: 'ผู้ใช้กดถูกต้อง 100%',
+        highlightRatio: 100,
+        badge: 'Step 4 · Contrast'
+      }
+    ],
+    gameChallenges: [
+      {
+        id: 'gc1',
+        scenario: 'ในหน้าชำระเงินมี 2 ปุ่มคู่กันคือ "ยืนยันจ่ายเงิน" และ "ยกเลิก" ควรออกแบบปุ่มอย่างไรตามหลัก Visual Hierarchy?',
+        options: [
+          'ใช้สีเขียวทึบเด่นกับ "ยืนยันจ่ายเงิน" และใช้ปุ่มขอบบางสีเทากับ "ยกเลิก"',
+          'ใช้สีแดงสดและขนาดใหญ่เท่ากันทั้งสองปุ่ม',
+          'ซ่อนทั้งสองปุ่มไว้ในเมนูมุมขวาบน'
+        ],
+        correctIndex: 0,
+        explanation: 'การใช้สี Contrast สูงเฉพาะ Primary CTA และลดน้ำหนักปุ่มรองช่วยให้ผู้ใช้ไม่กดพลาด'
+      },
+      {
+        id: 'gc2',
+        scenario: 'ถ้าหน้าจอรู้สึกแน่นและอ่านยาก วิธีแก้ที่ดีที่สุดอันดับแรกคืออะไร?',
+        options: [
+          'ตีเส้นกรอบหนาๆ รอบทุกตัวอักษร',
+          'เพิ่ม Whitespace ระหว่างกลุ่มข้อมูลและลดจำนวนสีที่แข่งกันเด่น',
+          'ปรับตัวอักษรทุกบรรทัดให้เป็นตัวหนาทั้งหมด'
+        ],
+        correctIndex: 1,
+        explanation: 'Whitespace ช่วยแยกกลุ่มข้อมูลตามธรรมชาติได้สะอาดตาและอ่านง่ายกว่าการตีกรอบ'
+      }
+    ],
     matching: {
       pairs: [
         {
@@ -271,6 +689,16 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
       },
       quizPrompt: 'ลองอธิบายกติกา "3 ระดับข้อมูล" ด้วยภาษาของคุณเอง 1 ประโยค',
       cheer: 'เยี่ยมเลย! เช็กลิสต์ 3 วินี้ใช้ตรวจได้ทุกหน้าจอทั้งเว็บและมือถือ'
+    },
+    audio: {
+      sheet: {
+        line1: '1. Primary CTA ปุ่มเดียว: คุมปุ่มสำคัญสุดให้สีเด่นแค่ 1 ปุ่มต่อหน้าจอ',
+        line2: '2. Size ต่างกัน 1.5x+: แยกหัวข้อกับเนื้อหาด้วยขนาดและน้ำหนักตัวอักษร',
+        line3: '3. Whitespace: ใช้ช่องว่างจัดกลุ่มแทนการตีกรอบสี่เหลี่ยมเยอะๆ',
+        example: 'ทดสอบ 3 วิ: หรี่ตามองหน้าจอแล้วต้องเห็นจุดโฟกัสหลักทันที'
+      },
+      quizPrompt: 'ฟังจบแล้วลองสรุปเทคนิคทำให้หน้าจออ่านง่ายขึ้น 1 บรรทัดครับ',
+      cheer: 'สายตานักออกแบบมาเต็ม! ลองเอาไปเช็กหน้าจอแรกของคุณได้เลย'
     }
   }
 };
@@ -282,10 +710,109 @@ function buildCustomTopicFallback(
   varkMode: VarkMode
 ): MissionTags {
   const shortTitle = topicTitle.slice(0, 60);
+  const eli12Analogy = `ลองนึกภาพ "${shortTitle}" เหมือนการประกอบเลโก้ 3 ชิ้น: เริ่มจากรู้จักชิ้นส่วนหลัก 1 ชิ้นที่สำคัญที่สุด แล้วลองต่อใช้งานเล็กๆ ใน 3 นาทีให้เห็นผลจริงก่อนค่อยต่อยอดครับ`;
+
+  const audioScript: AudioScript = {
+    intro: `สวัสดีครับ! วันนี้เรามาลองทำความเข้าใจเรื่อง "${shortTitle}" แบบสั้นๆ เข้าใจง่ายใน 2 นาทีกัน`,
+    segments: [
+      {
+        speaker: 'เพื่อนคู่เรียน',
+        text: `เรื่อง "${shortTitle}" ฟังดูใหญ่จัง สำหรับมือใหม่ควรเริ่มจับจุดไหนก่อนดีครับ?`,
+        keyWord: 'เริ่มจากแก่นหลัก'
+      },
+      {
+        speaker: 'ผู้เชี่ยวชาญ',
+        text: `เริ่มจากถามตัวเองว่า "${shortTitle}" ช่วยแก้ปัญหาอะไรได้เร็วที่สุด แล้วเลือกฝึกแค่ 1 ขั้นตอนเล็กๆ ที่ลองทำได้ทันทีในวันนี้ครับ`,
+        keyWord: 'Micro-Step 3 นาที'
+      },
+      {
+        speaker: 'เพื่อนคู่เรียน',
+        text: 'แปลว่าไม่ต้องรออ่านทฤษฎีจบทั้งเล่ม แค่เข้าใจภาพรวมแล้วทดลองสรุปเป็นภาษาตัวเองก็เริ่มได้เลยใช่ไหม?',
+        keyWord: 'สรุปเป็นภาษาตัวเอง'
+      },
+      {
+        speaker: 'ผู้เชี่ยวชาญ',
+        text: 'ถูกต้องเลยครับ ยิ่งอธิบายสั้นๆ 1 บรรทัดให้เพื่อนฟังรู้เรื่อง แปลว่าคุณเข้าใจแก่นของมันแล้วจริงๆ',
+        keyWord: 'เข้าใจจริง'
+      }
+    ],
+    outro: `ลองสรุปสิ่งที่คุณได้ไอเดียจาก "${shortTitle}" มา 1 บรรทัดกันนะครับ!`
+  };
+
+  const animationSteps: AnimationStep[] = [
+    {
+      step: 1,
+      title: `รู้จักปัญหาของ ${shortTitle}`,
+      caption: 'มองให้ออกก่อนว่าทักษะนี้เข้ามาช่วยลดความยุ่งยากตรงไหนในงานจริง',
+      leftNode: 'ปัญหาเดิม',
+      actionLabel: 'ตั้งโจทย์ให้ชัด',
+      rightNode: 'เป้าหมายที่ต้องการ',
+      highlightRatio: 25,
+      badge: 'Step 1 · Why'
+    },
+    {
+      step: 2,
+      title: 'จับแก่นสำคัญ 1 อย่าง',
+      caption: 'โฟกัสเฉพาะหลักการพื้นฐานที่ให้ผลลัพธ์ 80% ก่อนลงรายละเอียดลึก',
+      leftNode: 'เนื้อหาทั้งหมด',
+      actionLabel: 'คัดเหลือแก่น 20%',
+      rightNode: 'ภาพรวมชัดเจน',
+      highlightRatio: 55,
+      badge: 'Step 2 · Core'
+    },
+    {
+      step: 3,
+      title: 'ทดลองลงมือทำขั้นเล็ก (3 นาที)',
+      caption: 'ลงมือลองกับตัวอย่างจริง 1 ชิ้นทันที เพื่อเปลี่ยนความรู้ให้เป็นทักษะ',
+      leftNode: 'ทฤษฎีสั้นๆ',
+      actionLabel: 'ทดลองใช้จริง',
+      rightNode: 'เห็นผลลัพธ์ทันที',
+      highlightRatio: 85,
+      badge: 'Step 3 · Action'
+    },
+    {
+      step: 4,
+      title: 'สรุป 1 บรรทัดเก็บเป็น Skill Proof',
+      caption: 'เขียนสรุปด้วยภาษาตัวเองเพื่อย้ำความเข้าใจและบันทึกความคืบหน้า',
+      leftNode: 'ประสบการณ์ตรง',
+      actionLabel: 'กลั่นเป็น 1 บรรทัด',
+      rightNode: 'Verified Micro-Artifact',
+      highlightRatio: 100,
+      badge: 'Step 4 · Proof'
+    }
+  ];
+
+  const gameChallenges: GameChallenge[] = [
+    {
+      id: 'gc1',
+      scenario: `เมื่อเพิ่งเริ่มต้นเรียนรู้เรื่อง "${shortTitle}" วิธีใดช่วยให้จำแม่นและไม่ท้อเร็วที่สุด?`,
+      options: [
+        'เริ่มจากตัวอย่างเล็กๆ ที่ทำเสร็จได้ใน 3 นาที แล้วสรุป 1 บรรทัด',
+        'ท่องจำคำศัพท์ทั้งหมด 100 คำรวดเดียวก่อนเริ่มลอง',
+        'รอให้มีเวลาว่าง 5 ชั่วโมงติดกันถึงค่อยเริ่ม'
+      ],
+      correctIndex: 0,
+      explanation: 'การเริ่มจาก Micro-Step 3 นาทีและสรุปเป็นภาษาตัวเองช่วยให้สมองเชื่อมโยงและทำต่อเนื่องได้จริง'
+    },
+    {
+      id: 'gc2',
+      scenario: 'สิ่งใดสำคัญที่สุดเพื่อเช็กว่าเราเข้าใจหัวข้อนี้แล้วจริงๆ?',
+      options: [
+        'อ่านผ่านตาเร็วๆ โดยไม่ทดลอง',
+        'อธิบายแก่นสำคัญให้คนอื่นเข้าใจได้ใน 1-2 ประโยคง่ายๆ',
+        'ก๊อปปี้คำนิยามยาวๆ เก็บไว้โดยไม่อ่าน'
+      ],
+      correctIndex: 1,
+      explanation: 'ถ้าสามารถย่อยเรื่องยากให้เป็นประโยคสั้นๆ ที่เข้าใจง่ายได้ แสดงว่าคุณเข้าใจแก่นแท้ของเรื่องนั้นแล้ว'
+    }
+  ];
+
   const base: MissionTags = {
     '[[TOPIC_TITLE]]': shortTitle,
     '[[TOPIC_SUBTITLE]]': topicSubtitle,
     '[[ESTIMATED_MIN]]': 3,
+    '[[ELI12_ANALOGY]]': eli12Analogy,
+    '[[AUDIO_SCRIPT]]': audioScript,
     '[[QUIZ_PROMPT]]': `สรุปความเข้าใจหลักของ "${shortTitle}" ที่คุณจะลองนำไปใช้ภายในวันนี้ 1 ประโยค`,
     '[[CHARACTER_CHEER]]': `เก่งมาก! คุณเพิ่งปลดล็อกพื้นฐานเรื่อง "${shortTitle}" ในสไตล์ ${varkMode} สำเร็จแล้ว`
   };
@@ -311,6 +838,7 @@ function buildCustomTopicFallback(
       term: 'Common Pitfall (จุดพลาดบ่อย)',
       meaning: 'ความเข้าใจผิดของมือใหม่ที่ควรระวังตั้งแต่เริ่มต้น'
     };
+    base['[[GAME_CHALLENGES]]'] = gameChallenges;
   } else if (templateType === 'visual') {
     base['[[VISUAL_PRESET]]'] = {
       presetId: 'custom-practice-depth',
@@ -328,6 +856,7 @@ function buildCustomTopicFallback(
         '20-30 นาที/วัน: เหมาะกับการต่อยอดเป็นโปรเจกต์หรือเชื่อมโยงหลายแนวคิด'
       ]
     };
+    base['[[ANIMATION_STEPS]]'] = animationSteps;
   } else {
     base['[[CHEAT_SHEET]]'] = {
       line1: `1. รู้ขอบเขต: ตั้งคำถามว่า "${shortTitle}" ใช้แก้ปัญหาอะไร และผลลัพธ์ที่ดีหน้าตาเป็นแบบไหน`,
@@ -361,6 +890,8 @@ export function getFallbackTags(params: {
     '[[TOPIC_TITLE]]': curated.title,
     '[[TOPIC_SUBTITLE]]': curated.subtitle,
     '[[ESTIMATED_MIN]]': curated.estimatedMin,
+    '[[ELI12_ANALOGY]]': curated.eli12Analogy,
+    '[[AUDIO_SCRIPT]]': curated.audioScript,
     '[[QUIZ_PROMPT]]': curated[params.templateType].quizPrompt,
     '[[CHARACTER_CHEER]]': curated[params.templateType].cheer
   };
@@ -371,8 +902,12 @@ export function getFallbackTags(params: {
     base['[[MATCH_PAIR_2]]'] = p2;
     base['[[MATCH_PAIR_3]]'] = p3;
     base['[[MATCH_PAIR_4]]'] = p4;
+    base['[[GAME_CHALLENGES]]'] = curated.gameChallenges;
   } else if (params.templateType === 'visual') {
     base['[[VISUAL_PRESET]]'] = curated.visual.preset;
+    base['[[ANIMATION_STEPS]]'] = curated.animationSteps;
+  } else if (params.templateType === 'audio') {
+    base['[[CHEAT_SHEET]]'] = curated.audio.sheet;
   } else {
     base['[[CHEAT_SHEET]]'] = curated.read.sheet;
   }

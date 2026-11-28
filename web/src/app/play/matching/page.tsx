@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import {
   Sparkles,
   CheckCircle2,
-  AlertCircle,
   ArrowRight,
   RotateCcw,
   Clock,
@@ -14,10 +13,23 @@ import {
   HeartHandshake,
   ExternalLink,
   ShieldCheck,
+  Zap,
+  HelpCircle,
+  Trophy,
+  Star,
+  Swords,
+  Lightbulb,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
-import { generateMission, getActiveMission, type MatchPair, type MissionTagPayload } from '@/lib/api';
+import {
+  generateMission,
+  getActiveMission,
+  type MatchPair,
+  type MissionTagPayload,
+  type GameChallenge,
+} from '@/lib/api';
 
 interface TermCardItem {
   id: string;
@@ -42,6 +54,16 @@ export default function MatchingPlayPage() {
   const [shakeMeaningId, setShakeMeaningId] = useState<string | null>(null);
   const [termItems, setTermItems] = useState<TermCardItem[]>([]);
   const [meaningItems, setMeaningItems] = useState<MeaningCardItem[]>([]);
+
+  // Stage 1 Combo Streak
+  const [streak, setStreak] = useState<number>(0);
+  const [maxStreak, setMaxStreak] = useState<number>(0);
+  const [lastMatchedTime, setLastMatchedTime] = useState<number>(0);
+
+  // Stage 2 Boss Challenges
+  const [challengeIndex, setChallengeIndex] = useState<number>(0);
+  const [selectedOptions, setSelectedOptions] = useState<Record<number, number>>({});
+  const [challengeScore, setChallengeScore] = useState<number>(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,6 +126,10 @@ export default function MatchingPlayPage() {
     return list;
   }, [mission]);
 
+  const challenges: GameChallenge[] = useMemo(() => {
+    return mission?.tags?.['[[GAME_CHALLENGES]]'] || [];
+  }, [mission]);
+
   // Shuffle terms and meanings independently when pairs change
   const setupGame = (items: MatchPair[]) => {
     if (items.length === 0) return;
@@ -118,7 +144,6 @@ export default function MatchingPlayPage() {
       pairId: p.id || `pair_${idx}`,
     }));
 
-    // Deterministic/light shuffle
     setTermItems([...terms].sort(() => Math.random() - 0.5));
     setMeaningItems([...meanings].sort(() => Math.random() - 0.5));
     setMatchedPairIds([]);
@@ -126,6 +151,11 @@ export default function MatchingPlayPage() {
     setSelectedMeaningId(null);
     setShakeTermId(null);
     setShakeMeaningId(null);
+    setStreak(0);
+    setMaxStreak(0);
+    setSelectedOptions({});
+    setChallengeScore(0);
+    setChallengeIndex(0);
   };
 
   useEffect(() => {
@@ -172,8 +202,15 @@ export default function MatchingPlayPage() {
       setMatchedPairIds((prev) => [...prev, term.pairId]);
       setSelectedTermId(null);
       setSelectedMeaningId(null);
+
+      // Streak combo calculation
+      const nextStreak = streak + 1;
+      setStreak(nextStreak);
+      if (nextStreak > maxStreak) setMaxStreak(nextStreak);
+      setLastMatchedTime(Date.now());
     } else {
-      // Mismatch: trigger shake and reset selection
+      // Mismatch: reset streak & trigger shake
+      setStreak(0);
       setShakeTermId(term.id);
       setShakeMeaningId(meaning.id);
       setTimeout(() => {
@@ -181,7 +218,17 @@ export default function MatchingPlayPage() {
         setShakeMeaningId(null);
         setSelectedTermId(null);
         setSelectedMeaningId(null);
-      }, 700);
+      }, 650);
+    }
+  };
+
+  const handleSelectChallengeOption = (optIndex: number) => {
+    if (selectedOptions[challengeIndex] !== undefined) return;
+    setSelectedOptions((prev) => ({ ...prev, [challengeIndex]: optIndex }));
+
+    const currentChallenge = challenges[challengeIndex];
+    if (currentChallenge && optIndex === currentChallenge.correctIndex) {
+      setChallengeScore((prev) => prev + 1);
     }
   };
 
@@ -204,18 +251,22 @@ export default function MatchingPlayPage() {
 
   const totalPairs = pairs.length || 4;
   const completedCount = matchedPairIds.length;
-  const isFinished = totalPairs > 0 && completedCount === totalPairs;
+  const isStage1Finished = totalPairs > 0 && completedCount === totalPairs;
+
+  const totalChallenges = challenges.length;
+  const answeredChallengesCount = Object.keys(selectedOptions).length;
+  const isStage2Finished = totalChallenges === 0 || answeredChallengesCount >= totalChallenges;
 
   if (!mission) {
     return (
-      <AppShell title="ภารกิจจับคู่คำศัพท์" backHref="/mission">
+      <AppShell title="ภารกิจจับคู่คำศัพท์ & Mini-Game" backHref="/mission">
         <div className="space-y-6 pt-6">
           <div className="bg-white rounded-2xl p-6 border border-[#E7E1D4] text-center shadow-xs">
             <div className="w-12 h-12 rounded-2xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center mx-auto mb-3">
               <Layers className="w-6 h-6" />
             </div>
             <h2 className="text-base font-bold text-[#18181B] mb-1">
-              ยังไม่มีภารกิจที่กำลังเล่นอยู่
+              กำลังเตรียมเกมทดสอบ...
             </h2>
             <p className="text-xs text-[#71717A] leading-relaxed mb-5">
               คุณสามารถโหลดตัวอย่างภารกิจจับคู่คำศัพท์ 4 คู่ หรือกลับไปเลือกหัวข้อที่ต้องการในหน้าภารกิจ
@@ -250,8 +301,12 @@ export default function MatchingPlayPage() {
   const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'ภารกิจจับคู่คำศัพท์';
   const topicSubtitle = mission.tags?.['[[TOPIC_SUBTITLE]]'] || '';
   const estimatedMin = mission.tags?.['[[ESTIMATED_MIN]]'] || 3;
+  const analogyText = mission.tags?.['[[ELI12_ANALOGY]]'] || '';
+  const audioScript = mission.tags?.['[[AUDIO_SCRIPT]]'];
   const cheerText =
-    mission.tags?.['[[CHARACTER_CHEER]]'] || 'ยอดเยี่ยมมาก! คุณจับคู่คำศัพท์และเข้าใจแก่นสำคัญได้ครบแล้ว';
+    mission.tags?.['[[CHARACTER_CHEER]]'] || 'ยอดเยี่ยมมาก! คุณจับคู่คำศัพท์และพิชิตโจทย์ท้าทายครบแล้ว';
+
+  const currentChallenge = challenges[challengeIndex];
 
   return (
     <AppShell title={topicTitle} subtitle={topicSubtitle} backHref="/mission">
@@ -259,7 +314,10 @@ export default function MatchingPlayPage() {
         {/* Mission Info Bar */}
         <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs">
           <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
-            <span className="font-semibold text-[#18181B]">โหมดจับคู่ 4 คู่ความหมาย</span>
+            <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
+              <Swords className="w-4 h-4 text-[#06C755]" />
+              2-Stage Mini-Game (จับคู่ + Boss Challenge)
+            </span>
             <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
               <Clock className="w-3 h-3 text-[#F59E0B]" />
               {estimatedMin} นาที
@@ -270,10 +328,33 @@ export default function MatchingPlayPage() {
             <p className="text-xs text-[#71717A] mt-1 leading-relaxed">{topicSubtitle}</p>
           )}
 
-          {/* Progress Bar */}
-          <div className="mt-3">
+          {/* ELI12 10-Second Analogy Highlight Card */}
+          {analogyText && (
+            <div className="mt-3 bg-amber-50/70 border border-[#F59E0B]/30 rounded-xl p-3 flex items-start gap-2.5">
+              <Lightbulb className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E] block">
+                  เข้าใจง่ายๆ ใน 10 วิ (ELI12)
+                </span>
+                <p className="text-xs text-[#78350F] font-medium leading-relaxed mt-0.5">
+                  &ldquo;{analogyText}&rdquo;
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Progress Bar & Combo Streak */}
+          <div className="mt-3 pt-2.5 border-t border-[#E7E1D4]/70">
             <div className="flex items-center justify-between text-[11px] mb-1">
-              <span className="text-[#71717A] font-medium">ความคืบหน้าการจับคู่</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[#71717A] font-medium">Stage 1: จับคู่คำศัพท์</span>
+                {streak >= 2 && (
+                  <span className="inline-flex items-center gap-1 font-bold text-[#D97706] bg-amber-100/80 px-1.5 py-0.2 rounded-md text-[10px] animate-pulse">
+                    <Zap className="w-3 h-3 fill-amber-500 text-amber-500" />
+                    Combo x{streak}!
+                  </span>
+                )}
+              </div>
               <span className="font-bold text-[#06C755]">
                 {completedCount} / {totalPairs} คู่
               </span>
@@ -287,101 +368,211 @@ export default function MatchingPlayPage() {
           </div>
         </div>
 
-        {/* Guidance Prompt */}
-        {!isFinished && (
-          <div className="bg-[#FAF8F5] border border-[#E7E1D4] rounded-xl px-3.5 py-2 text-xs text-[#71717A] flex items-center justify-between">
-            <span>แตะคำศัพท์ซ้าย แล้วแตะคำอธิบายขวาที่ตรงกัน</span>
-            <button
-              type="button"
-              onClick={() => setupGame(pairs)}
-              title="เริ่มสลับใหม่"
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#18181B] hover:text-[#06C755] cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>สับเปลี่ยน</span>
-            </button>
+        {/* Collapsible Audio Story Player (Voice Buddy) */}
+        <AudioStoryPlayer
+          title={topicTitle}
+          analogy={analogyText}
+          audioScript={audioScript}
+          fallbackText={analogyText || topicSubtitle || topicTitle}
+          defaultCollapsed={true}
+          label="ฟังเสียงประกอบเกม · Voice Buddy"
+        />
+
+        {/* STAGE 1: Interactive Matching Game Arena */}
+        {!isStage1Finished && (
+          <div className="space-y-3">
+            <div className="bg-[#FAF8F5] border border-[#E7E1D4] rounded-xl px-3.5 py-2 text-xs text-[#71717A] flex items-center justify-between">
+              <span>แตะคำศัพท์ซ้าย แล้วแตะคำอธิบายขวาที่คู่กัน</span>
+              <button
+                type="button"
+                onClick={() => setupGame(pairs)}
+                title="เริ่มสลับใหม่"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#18181B] hover:text-[#06C755] cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>สลับการ์ด</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {/* Terms Column (Left) */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold tracking-wide uppercase text-[#71717A] px-1">
+                  คำศัพท์ / หลักการ
+                </div>
+                {termItems.map((item) => {
+                  const isMatched = matchedPairIds.includes(item.pairId);
+                  const isSelected = selectedTermId === item.id;
+                  const isShaking = shakeTermId === item.id;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={isMatched}
+                      onClick={() => handleSelectTerm(item)}
+                      className={`w-full text-left p-3 rounded-xl border text-xs font-semibold transition-all duration-150 cursor-pointer flex items-center justify-between gap-1.5 min-h-[64px] ${
+                        isMatched
+                          ? 'bg-[#06C755]/10 border-[#06C755]/40 text-[#05A847] opacity-80 cursor-default'
+                          : isShaking
+                          ? 'bg-rose-50 border-rose-400 text-rose-700 animate-bounce'
+                          : isSelected
+                          ? 'bg-[#18181B] border-[#18181B] text-white shadow-sm ring-2 ring-[#06C755]/40'
+                          : 'bg-white border-[#E7E1D4] text-[#18181B] hover:border-[#18181B]/40 shadow-xs'
+                      }`}
+                    >
+                      <span className="line-clamp-2 leading-tight">{item.text}</span>
+                      {isMatched && <CheckCircle2 className="w-4 h-4 text-[#06C755] shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Meanings Column (Right) */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold tracking-wide uppercase text-[#71717A] px-1">
+                  ความหมาย / หน้าที่
+                </div>
+                {meaningItems.map((item) => {
+                  const isMatched = matchedPairIds.includes(item.pairId);
+                  const isSelected = selectedMeaningId === item.id;
+                  const isShaking = shakeMeaningId === item.id;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={isMatched}
+                      onClick={() => handleSelectMeaning(item)}
+                      className={`w-full text-left p-3 rounded-xl border text-xs font-normal transition-all duration-150 cursor-pointer flex items-center justify-between gap-1.5 min-h-[64px] ${
+                        isMatched
+                          ? 'bg-[#06C755]/10 border-[#06C755]/40 text-[#05A847] opacity-80 cursor-default'
+                          : isShaking
+                          ? 'bg-rose-50 border-rose-400 text-rose-700 animate-bounce'
+                          : isSelected
+                          ? 'bg-[#18181B] border-[#18181B] text-white shadow-sm ring-2 ring-[#06C755]/40 font-medium'
+                          : 'bg-white border-[#E7E1D4] text-[#27272A] hover:border-[#18181B]/40 shadow-xs'
+                      }`}
+                    >
+                      <span className="line-clamp-3 leading-snug">{item.text}</span>
+                      {isMatched && <CheckCircle2 className="w-4 h-4 text-[#06C755] shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Interactive Game Arena */}
-        <div className="grid grid-cols-2 gap-2.5">
-          {/* Terms Column (Left) */}
-          <div className="space-y-2">
-            <div className="text-[11px] font-bold tracking-wide uppercase text-[#71717A] px-1">
-              คำศัพท์ / หลักการ
+        {/* STAGE 2: Boss Challenges (Unlocked after matching complete) */}
+        {isStage1Finished && challenges.length > 0 && (
+          <div className="bg-white rounded-2xl p-4.5 border border-[#E7E1D4] shadow-xs space-y-4 animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E7E1D4]">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[#F59E0B]/15 text-[#B45309] flex items-center justify-center font-bold text-xs">
+                  <Trophy className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold text-[#18181B]">Stage 2: Boss Challenge</h3>
+                  <span className="text-[10px] text-[#71717A]">
+                    โจทย์สถานการณ์จริง ({challengeIndex + 1}/{totalChallenges})
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 text-[11px] font-bold text-[#B45309]">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                <span>{challengeScore}/{totalChallenges} คะแนน</span>
+              </div>
             </div>
-            {termItems.map((item) => {
-              const isMatched = matchedPairIds.includes(item.pairId);
-              const isSelected = selectedTermId === item.id;
-              const isShaking = shakeTermId === item.id;
 
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={isMatched}
-                  onClick={() => handleSelectTerm(item)}
-                  className={`w-full text-left p-3 rounded-xl border text-xs font-semibold transition-all duration-150 cursor-pointer flex items-center justify-between gap-1.5 min-h-[64px] ${
-                    isMatched
-                      ? 'bg-[#06C755]/10 border-[#06C755]/40 text-[#05A847] opacity-80 cursor-default'
-                      : isShaking
-                      ? 'bg-rose-50 border-rose-400 text-rose-700 animate-bounce'
-                      : isSelected
-                      ? 'bg-[#18181B] border-[#18181B] text-white shadow-sm ring-2 ring-[#06C755]/40'
-                      : 'bg-white border-[#E7E1D4] text-[#18181B] hover:border-[#18181B]/40 shadow-xs'
-                  }`}
-                >
-                  <span className="line-clamp-2 leading-tight">{item.text}</span>
-                  {isMatched && <CheckCircle2 className="w-4 h-4 text-[#06C755] shrink-0" />}
-                </button>
-              );
-            })}
+            {currentChallenge && (
+              <div className="space-y-3">
+                <p className="text-xs font-bold text-[#18181B] leading-relaxed">
+                  {currentChallenge.scenario}
+                </p>
+
+                <div className="space-y-2">
+                  {currentChallenge.options.map((optText, optIdx) => {
+                    const selected = selectedOptions[challengeIndex];
+                    const isPicked = selected === optIdx;
+                    const isAnswered = selected !== undefined;
+                    const isCorrect = optIdx === currentChallenge.correctIndex;
+
+                    let btnClass = 'bg-[#FAF8F5] border-[#E7E1D4] text-[#18181B] hover:border-[#18181B]/40';
+                    if (isAnswered) {
+                      if (isCorrect) {
+                        btnClass = 'bg-[#06C755]/15 border-[#06C755] text-[#05A847] font-bold';
+                      } else if (isPicked) {
+                        btnClass = 'bg-rose-50 border-rose-400 text-rose-700 font-bold';
+                      } else {
+                        btnClass = 'bg-[#FAF8F5]/60 border-[#E7E1D4]/60 text-[#71717A] opacity-60';
+                      }
+                    }
+
+                    return (
+                      <button
+                        key={optIdx}
+                        type="button"
+                        disabled={isAnswered}
+                        onClick={() => handleSelectChallengeOption(optIdx)}
+                        className={`w-full text-left p-3 rounded-xl border text-xs transition-all cursor-pointer flex items-center justify-between gap-2 ${btnClass}`}
+                      >
+                        <span className="leading-snug">{optText}</span>
+                        {isAnswered && isCorrect && (
+                          <CheckCircle2 className="w-4 h-4 text-[#06C755] shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Explanation feedback */}
+                {selectedOptions[challengeIndex] !== undefined && (
+                  <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E7E1D4] text-xs space-y-1 animate-in fade-in">
+                    <span className="text-[10px] font-bold text-[#71717A] uppercase tracking-wider block">
+                      เฉลย & คำอธิบาย
+                    </span>
+                    <p className="text-xs text-[#27272A] leading-relaxed">
+                      {currentChallenge.explanation}
+                    </p>
+
+                    {challengeIndex < totalChallenges - 1 && (
+                      <div className="pt-2 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setChallengeIndex((prev) => prev + 1)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#18181B] text-white text-[11px] font-bold hover:bg-[#27272A] cursor-pointer"
+                        >
+                          <span>ข้อถัดไป</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-
-          {/* Meanings Column (Right) */}
-          <div className="space-y-2">
-            <div className="text-[11px] font-bold tracking-wide uppercase text-[#71717A] px-1">
-              ความหมาย / หน้าที่
-            </div>
-            {meaningItems.map((item) => {
-              const isMatched = matchedPairIds.includes(item.pairId);
-              const isSelected = selectedMeaningId === item.id;
-              const isShaking = shakeMeaningId === item.id;
-
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={isMatched}
-                  onClick={() => handleSelectMeaning(item)}
-                  className={`w-full text-left p-3 rounded-xl border text-xs font-normal transition-all duration-150 cursor-pointer flex items-center justify-between gap-1.5 min-h-[64px] ${
-                    isMatched
-                      ? 'bg-[#06C755]/10 border-[#06C755]/40 text-[#05A847] opacity-80 cursor-default'
-                      : isShaking
-                      ? 'bg-rose-50 border-rose-400 text-rose-700 animate-bounce'
-                      : isSelected
-                      ? 'bg-[#18181B] border-[#18181B] text-white shadow-sm ring-2 ring-[#06C755]/40 font-medium'
-                      : 'bg-white border-[#E7E1D4] text-[#27272A] hover:border-[#18181B]/40 shadow-xs'
-                  }`}
-                >
-                  <span className="line-clamp-3 leading-snug">{item.text}</span>
-                  {isMatched && <CheckCircle2 className="w-4 h-4 text-[#06C755] shrink-0" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        )}
 
         {/* Completion Card & Next Step */}
-        {isFinished ? (
+        {isStage1Finished && isStage2Finished ? (
           <div className="bg-[#06C755]/10 border border-[#06C755]/30 rounded-2xl p-4.5 space-y-3.5 shadow-xs animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-xl bg-[#06C755] text-white flex items-center justify-center shrink-0 shadow-xs">
                 <HeartHandshake className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-xs font-bold text-[#05A847]">สำเร็จภารกิจจับคู่ครบ 4 คู่!</h3>
+                <h3 className="text-xs font-bold text-[#05A847]">
+                  พิชิต Mini-Game สำเร็จสมบูรณ์!
+                </h3>
                 <p className="text-xs text-[#18181B] mt-0.5 leading-relaxed">{cheerText}</p>
+                {maxStreak > 1 && (
+                  <span className="inline-block mt-1 text-[10px] font-bold text-[#92400E] bg-[#F59E0B]/20 px-2 py-0.5 rounded-full">
+                    Max Combo: x{maxStreak} · Boss Score: {challengeScore}/{totalChallenges}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -395,13 +586,7 @@ export default function MatchingPlayPage() {
               </Link>
             </div>
           </div>
-        ) : (
-          <div className="text-center pt-2">
-            <p className="text-[11px] text-[#71717A]">
-              จับคู่ถูกครบทั้ง 4 คู่เพื่อปลดล็อกการสร้าง Verified Micro-Artifact
-            </p>
-          </div>
-        )}
+        ) : null}
 
         {/* Verified Grounded Source & Crew Trace */}
         {(mission.sources?.length || mission.tags?.['[[SOURCE_URL]]']) && (

@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS proofs (
   user_hash TEXT NOT NULL,
   mission_id TEXT NOT NULL,
   topic_title TEXT NOT NULL,
-  template_type TEXT NOT NULL CHECK (template_type IN ('matching', 'visual', 'read')),
+  template_type TEXT NOT NULL CHECK (template_type IN ('matching', 'visual', 'read', 'audio')),
   vark_mode TEXT NOT NULL CHECK (vark_mode IN ('V', 'A', 'R', 'K')),
   sanitized_summary TEXT NOT NULL,
   redacted_pii_types TEXT NOT NULL DEFAULT '[]',
@@ -35,7 +35,7 @@ CREATE INDEX IF NOT EXISTS idx_proofs_user_hash ON proofs(user_hash, created_at 
 CREATE TABLE IF NOT EXISTS mission_cache (
   cache_key TEXT PRIMARY KEY,
   topic_id TEXT NOT NULL,
-  template_type TEXT NOT NULL CHECK (template_type IN ('matching', 'visual', 'read')),
+  template_type TEXT NOT NULL CHECK (template_type IN ('matching', 'visual', 'read', 'audio')),
   vark_mode TEXT NOT NULL CHECK (vark_mode IN ('V', 'A', 'R', 'K')),
   payload_json TEXT NOT NULL,
   source TEXT NOT NULL,

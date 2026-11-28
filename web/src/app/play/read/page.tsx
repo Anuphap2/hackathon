@@ -8,17 +8,23 @@ import {
   Clock,
   Sparkles,
   RotateCcw,
-  CheckCircle,
   HelpCircle,
   Copy,
   Check,
   Lightbulb,
   ExternalLink,
   ShieldCheck,
+  Headphones,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
-import { generateMission, getActiveMission, type MissionTagPayload, type ReadSheet } from '@/lib/api';
+import {
+  generateMission,
+  getActiveMission,
+  type MissionTagPayload,
+  type ReadSheet,
+} from '@/lib/api';
 
 export default function ReadPlayPage() {
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
@@ -109,7 +115,7 @@ export default function ReadPlayPage() {
               <BookOpen className="w-6 h-6" />
             </div>
             <h2 className="text-base font-bold text-[#18181B] mb-1">
-              ยังไม่มีภารกิจที่กำลังเล่นอยู่
+              กำลังเตรียม Cheat Sheet...
             </h2>
             <p className="text-xs text-[#71717A] leading-relaxed mb-5">
               คุณสามารถโหลดตัวอย่าง Cheat Sheet 1 การ์ดกระชับสำหรับสายอ่าน หรือกลับไปเลือกหัวข้อที่ต้องการ
@@ -144,6 +150,8 @@ export default function ReadPlayPage() {
   const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'ภารกิจ Cheat Sheet 1 การ์ด';
   const topicSubtitle = mission.tags?.['[[TOPIC_SUBTITLE]]'] || '';
   const estimatedMin = mission.tags?.['[[ESTIMATED_MIN]]'] || 3;
+  const analogyText = mission.tags?.['[[ELI12_ANALOGY]]'] || '';
+  const audioScript = mission.tags?.['[[AUDIO_SCRIPT]]'];
   const quizPrompt = mission.tags?.['[[QUIZ_PROMPT]]'] || 'ลองทบทวน 3 ข้อนี้ว่าคุณจะนำไปประยุกต์ใช้อย่างไร?';
   const cheerText = mission.tags?.['[[CHARACTER_CHEER]]'] || 'ยอดเยี่ยมมาก! อ่านจบใน 3 นาทีพร้อมสรุปความจำสั้น';
 
@@ -160,7 +168,10 @@ export default function ReadPlayPage() {
         {/* Mission Info Bar */}
         <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs">
           <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
-            <span className="font-semibold text-[#18181B]">โหมด 1-Card Cheat Sheet</span>
+            <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
+              <BookOpen className="w-4 h-4 text-[#06C755]" />
+              1-Card Cheat Sheet & Voice Buddy
+            </span>
             <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
               <Clock className="w-3 h-3 text-[#F59E0B]" />
               {estimatedMin} นาที
@@ -170,7 +181,32 @@ export default function ReadPlayPage() {
           {topicSubtitle && (
             <p className="text-xs text-[#71717A] mt-1 leading-relaxed">{topicSubtitle}</p>
           )}
+
+          {/* ELI12 10-Second Analogy Highlight Card */}
+          {analogyText && (
+            <div className="mt-3 bg-amber-50/70 border border-[#F59E0B]/30 rounded-xl p-3 flex items-start gap-2.5">
+              <Lightbulb className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E] block">
+                  เข้าใจง่ายๆ ใน 10 วิ (ELI12)
+                </span>
+                <p className="text-xs text-[#78350F] font-medium leading-relaxed mt-0.5">
+                  &ldquo;{analogyText}&rdquo;
+                </p>
+              </div>
+            </div>
+          )}
         </div>
+
+        {/* PROMINENT AudioStoryPlayer: ไม่สะดวกอ่าน? กดฟังได้เลย */}
+        <AudioStoryPlayer
+          title={topicTitle}
+          analogy={analogyText}
+          audioScript={audioScript}
+          fallbackText={`${sheet.line1} ${sheet.line2} ${sheet.line3}`}
+          defaultCollapsed={false}
+          label="ไม่สะดวกอ่าน? กดฟังได้เลย · Voice Buddy"
+        />
 
         {/* 1-Card Cheat Sheet Card */}
         <div className="bg-white rounded-2xl p-5 border border-[#E7E1D4] shadow-sm space-y-4 relative overflow-hidden">

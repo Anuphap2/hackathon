@@ -7,6 +7,7 @@ import { fillMissionTags } from './agents/tagFiller.js';
 import { createStorageAdapter, type StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
 import { getEnvValue, hasLineMessagingCreds } from './env.js';
+import { synthesizeSpeechWav } from './tts.js';
 import {
   handleLineWebhook,
   verifyLineSignature,
@@ -25,7 +26,13 @@ function isValidVark(val: unknown): val is VarkMode {
 }
 
 function isValidTemplate(val: unknown): val is TemplateType | 'auto' {
-  return val === 'auto' || val === 'matching' || val === 'visual' || val === 'read';
+  return (
+    val === 'auto' ||
+    val === 'matching' ||
+    val === 'visual' ||
+    val === 'read' ||
+    val === 'audio'
+  );
 }
 
 export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: WorkerEnv }> {
@@ -196,7 +203,8 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     const templateType: TemplateType =
       body.templateType === 'matching' ||
       body.templateType === 'visual' ||
-      body.templateType === 'read'
+      body.templateType === 'read' ||
+      body.templateType === 'audio'
         ? body.templateType
         : 'read';
 
@@ -251,7 +259,8 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     const byTemplate: Record<TemplateType, number> = {
       matching: 0,
       visual: 0,
-      read: 0
+      read: 0,
+      audio: 0
     };
     for (const item of artifacts) {
       byTemplate[item.templateType] = (byTemplate[item.templateType] ?? 0) + 1;
@@ -290,6 +299,35 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       deleted: true,
       userHash,
       ...result
+    });
+  });
+
+  app.post('/api/tts', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body.text !== 'string' || !body.text.trim()) {
+      return c.json({ ok: false, error: 'text is required' }, 400);
+    }
+
+    const env = resolveEnv(c.env);
+    const wavBytes = await synthesizeSpeechWav({
+      text: body.text,
+      voiceName: typeof body.voiceName === 'string' ? body.voiceName : undefined,
+      env,
+      fetchImpl: options.fetchImpl
+    });
+
+    if (!wavBytes) {
+      return c.json({ ok: false, fallback: 'web_speech' }, 503);
+    }
+
+    const copy = new Uint8Array(wavBytes.byteLength);
+    copy.set(wavBytes);
+    return new Response(copy.buffer, {
+      status: 200,
+      headers: {
+        'Content-Type': 'audio/wav',
+        'Cache-Control': 'no-store'
+      }
     });
   });
 

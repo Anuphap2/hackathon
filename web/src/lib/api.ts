@@ -8,6 +8,10 @@ import type {
 } from '@sparkstep/shared';
 
 export type {
+  AnimationStep,
+  AudioScript,
+  AudioSegment,
+  GameChallenge,
   MatchPair,
   MissionTagPayload,
   MissionTags,
@@ -320,4 +324,29 @@ export async function sendWebhookSim(
       events: [event],
     }),
   });
+}
+
+export async function fetchTtsAudioBlob(text: string): Promise<Blob | null> {
+  const clean = text.trim();
+  if (!clean) return null;
+  try {
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ text: clean.slice(0, 650) }),
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('audio')) {
+      return null;
+    }
+    const blob = await res.blob();
+    return blob.size > 0 ? blob : null;
+  } catch {
+    return null;
+  }
 }

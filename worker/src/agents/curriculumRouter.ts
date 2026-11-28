@@ -163,11 +163,7 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
         templateType = 'read';
         break;
       case 'A':
-        // Aural learners get matching call-and-response for terminology-heavy presets, read script otherwise
-        templateType =
-          preset && (preset.id === 'ai-prompting' || preset.id === 'git-branching')
-            ? 'matching'
-            : 'read';
+        templateType = 'audio';
         break;
       default:
         templateType = preset?.recommendedTemplates[0] ?? 'read';

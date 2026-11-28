@@ -75,7 +75,8 @@ export function redactPii(text: string): PiiRedactionResult {
 const TEMPLATE_LABEL: Record<TemplateType, string> = {
   matching: 'Matching Sprint',
   visual: 'Visual Canvas',
-  read: '1-Card Cheat Sheet'
+  read: '1-Card Cheat Sheet',
+  audio: 'Listen-First Audio'
 };
 
 function buildAuditorFeedback(

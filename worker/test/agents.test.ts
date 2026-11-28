@@ -363,7 +363,10 @@ test('Webhook Live Mode: calls ONLY /v2/bot/message/reply and surfaces API statu
   assert.equal(data.mode, 'line_live');
   assert.equal(data.pushCalls, 0);
   assert.equal(data.lineApiStatus, 200);
-  assert.deepEqual(calledUrls, ['https://api.line.me/v2/bot/message/reply']);
+  assert.deepEqual(calledUrls, [
+    'https://api.line.me/v2/bot/chat/loading/start',
+    'https://api.line.me/v2/bot/message/reply'
+  ]);
 
   const badTokenApp = createApp({
     storage,
@@ -687,9 +690,12 @@ test('LINE Stateless Channel Access Token: exchanges oauth2/v3/token, caches in 
   assert.equal(json1.lineApiStatus, 200);
   assert.equal(tokenCalls.length, 1);
   assert.ok(tokenCalls[0].includes('grant_type=client_credentials'));
-  assert.equal(replyCalls.length, 1);
-  assert.equal(replyCalls[0].url, 'https://api.line.me/v2/bot/message/reply');
-  assert.equal(replyCalls[0].auth, 'Bearer stateless_tok_abc');
+  const actualReplies1 = replyCalls.filter((r) => r.url === 'https://api.line.me/v2/bot/message/reply');
+  assert.equal(actualReplies1.length, 1);
+  assert.equal(actualReplies1[0].auth, 'Bearer stateless_tok_abc');
+  assert.ok(
+    replyCalls.some((r) => r.url === 'https://api.line.me/v2/bot/chat/loading/start')
+  );
 
   // 4. Second event reuses cached stateless token (no second oauth2/v3/token call)
   const event2Payload = JSON.stringify({
@@ -705,7 +711,8 @@ test('LINE Stateless Channel Access Token: exchanges oauth2/v3/token, caches in 
   });
   assert.equal(res2.status, 200);
   assert.equal(tokenCalls.length, 1);
-  assert.equal(replyCalls.length, 2);
+  const actualReplies2 = replyCalls.filter((r) => r.url === 'https://api.line.me/v2/bot/message/reply');
+  assert.equal(actualReplies2.length, 2);
 });
 
 test('Crew Pipeline: Researcher extracts Google Search + Wikipedia sources, Groq synthesizes crew_grounded tags, and Webhook renders อ่านแหล่งอ้างอิงจริง', async () => {
@@ -957,4 +964,121 @@ test('Researcher: falls back to ASCII keyword extraction on Wikipedia when full 
   assert.ok(wikiQueries.includes('en.wikipedia.org:Docker Container VM'));
   assert.equal(dossier.sources[0]?.provider, 'wikipedia');
   assert.ok(dossier.sources[0]?.url.includes('en.wikipedia.org/wiki/Docker_(software)'));
+});
+
+test('Interactive Templates: varkMode A -> /play/audio + [[AUDIO_SCRIPT]], V -> [[ANIMATION_STEPS]], K -> [[GAME_CHALLENGES]]', async () => {
+  const audioRoute = routeCurriculum({ topicId: 'ai-prompting', varkMode: 'A' });
+  assert.equal(audioRoute.templateType, 'audio');
+  assert.equal(audioRoute.route, '/play/audio');
+
+  const audioMission = await fillMissionTags(audioRoute, { env: {}, forceFallback: true });
+  assert.ok(audioMission.tags['[[ELI12_ANALOGY]]']);
+  assert.ok((audioMission.tags['[[AUDIO_SCRIPT]]']?.segments.length ?? 0) >= 3);
+  assert.ok(audioMission.tags['[[CHEAT_SHEET]]']?.line1);
+
+  const visualRoute = routeCurriculum({ topicId: 'personal-finance-503020', varkMode: 'V' });
+  const visualMission = await fillMissionTags(visualRoute, { env: {}, forceFallback: true });
+  assert.equal(visualMission.templateType, 'visual');
+  assert.equal(visualMission.tags['[[ANIMATION_STEPS]]']?.length, 4);
+  assert.ok(visualMission.tags['[[ELI12_ANALOGY]]']);
+
+  const matchingRoute = routeCurriculum({ topicId: 'git-branching', varkMode: 'K' });
+  const matchingMission = await fillMissionTags(matchingRoute, { env: {}, forceFallback: true });
+  assert.equal(matchingMission.templateType, 'matching');
+  assert.ok((matchingMission.tags['[[GAME_CHALLENGES]]']?.length ?? 0) >= 2);
+  assert.ok(matchingMission.tags['[[AUDIO_SCRIPT]]']?.segments.length);
+});
+
+test('TTS: pcm16ToWav writes valid 44-byte RIFF/WAVE header and POST /api/tts returns 503 fallback or 200 audio/wav', async () => {
+  const { pcm16ToWav } = await import('../src/tts.js');
+  const pcm = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const wav = pcm16ToWav(pcm, 24000, 1, 16);
+  assert.equal(wav.byteLength, 44 + 8);
+  assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF');
+  assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE');
+  assert.equal(String.fromCharCode(...wav.slice(12, 16)), 'fmt ');
+  assert.equal(String.fromCharCode(...wav.slice(36, 40)), 'data');
+  const view = new DataView(wav.buffer);
+  assert.equal(view.getUint32(4, true), 36 + 8);
+  assert.equal(view.getUint32(24, true), 24000);
+  assert.equal(view.getUint32(40, true), 8);
+
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const noKeyApp = createApp({ storage, env: {} });
+  const fallbackRes = await noKeyApp.request('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'สวัสดี SparkStep' })
+  });
+  assert.equal(fallbackRes.status, 503);
+  const fallbackJson = (await fallbackRes.json()) as { ok: boolean; fallback: string };
+  assert.equal(fallbackJson.ok, false);
+  assert.equal(fallbackJson.fallback, 'web_speech');
+
+  const liveTtsApp = createApp({
+    storage,
+    env: { GEMINI_API_KEY: 'test-tts-key' },
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: 'audio/L16;codec=pcm;rate=24000',
+                      data: btoa(String.fromCharCode(10, 20, 30, 40))
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+  });
+  const wavRes = await liveTtsApp.request('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'สวัสดีครับ' })
+  });
+  assert.equal(wavRes.status, 200);
+  assert.equal(wavRes.headers.get('Content-Type'), 'audio/wav');
+  const outBuf = new Uint8Array(await wavRes.arrayBuffer());
+  assert.equal(String.fromCharCode(...outBuf.slice(0, 4)), 'RIFF');
+  assert.equal(outBuf.byteLength, 48);
+});
+
+test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {
+  const { handleLineWebhook } = await import('../src/webhook.js');
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const calls: Array<{ url: string; body: string }> = [];
+
+  const result = await handleLineWebhook({
+    body: {
+      events: [
+        {
+          type: 'follow',
+          replyToken: 'rt_loading_1',
+          source: { userId: 'Uloading123' }
+        }
+      ]
+    },
+    storage,
+    env: { LINE_CHANNEL_ACCESS_TOKEN: 'tok_loading_test' },
+    isSimulator: false,
+    forceFallback: true,
+    fetchImpl: async (input, init) => {
+      calls.push({ url: String(input), body: String(init?.body ?? '') });
+      return new Response('{}', { status: 200 });
+    }
+  });
+
+  assert.equal(result.pushCalls, 0);
+  assert.equal(calls[0]?.url, 'https://api.line.me/v2/bot/chat/loading/start');
+  assert.ok(calls[0]?.body.includes('"chatId":"Uloading123"'));
+  assert.ok(calls[0]?.body.includes('"loadingSeconds":20'));
+  assert.equal(calls[1]?.url, 'https://api.line.me/v2/bot/message/reply');
 });

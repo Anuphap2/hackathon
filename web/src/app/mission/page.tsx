@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
+  CheckCircle2,
   Clock,
   Eye,
   Headphones,
@@ -13,6 +14,7 @@ import {
   Loader2,
   Play,
   SearchCheck,
+  ShieldCheck,
   Sliders,
   Sparkles,
   Wrench,
@@ -50,9 +52,16 @@ const TEMPLATE_OPTIONS: {
   desc: string;
 }[] = [
   { value: 'auto', label: 'Auto (Agent 1)', desc: 'จัดเส้นทางตาม VARK อัตโนมัติ' },
-  { value: 'matching', label: 'Matching', desc: 'เกมจับคู่ 4 คู่' },
-  { value: 'visual', label: 'Visual Canvas', desc: 'ภาพปรับค่า & เปรียบเทียบ' },
-  { value: 'read', label: 'Cheat Sheet', desc: 'การ์ดสรุป 3 บรรทัด' },
+  { value: 'matching', label: 'Matching เกม', desc: 'จับคู่ + บอสด่านจำลอง' },
+  { value: 'visual', label: 'Visual Animation', desc: 'แอนิเมชัน + ปรับค่า' },
+  { value: 'read', label: 'Cheat Sheet', desc: 'สรุปเข้าใจง่าย + ฟังได้' },
+  { value: 'audio', label: 'ฟังแทนอ่าน', desc: 'Voice Buddy เล่าให้ฟัง' },
+];
+
+const GENERATION_STEPS = [
+  'Safety Sentinel ตรวจหัวข้อ',
+  'Agent 1 ค้นข้อมูลจริง (Google Search + Wikipedia)',
+  'Agent 2 กำลังสร้างเกม / แอนิเมชัน / บทฟัง',
 ];
 
 export default function MissionPage() {
@@ -66,9 +75,24 @@ export default function MissionPage() {
   const [templateChoice, setTemplateChoice] = useState<'auto' | TemplateType>('auto');
   const [loadingUser, setLoadingUser] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
+  const [genStep, setGenStep] = useState<number>(0);
   const [switchingVark, setSwitchingVark] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [recentMission, setRecentMission] = useState<MissionTagPayload | null>(null);
+
+  useEffect(() => {
+    if (!generating) {
+      setGenStep(0);
+      return;
+    }
+    setGenStep(0);
+    const t1 = setTimeout(() => setGenStep(1), 600);
+    const t2 = setTimeout(() => setGenStep(2), 2100);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [generating]);
 
   useEffect(() => {
     setRecentMission(loadActiveMission());
@@ -342,24 +366,51 @@ export default function MissionPage() {
           </span>
         </div>
 
-        <button
-          type="button"
-          disabled={generating}
-          onClick={() => handleGenerate()}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] hover:bg-[#05A847] disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer"
-        >
-          {generating ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Crew AI กำลังค้นหาแหล่งข้อมูลจริง &amp; จัดภารกิจ...</span>
-            </>
-          ) : (
-            <>
-              <Play className="w-4 h-4 fill-current" />
-              <span>เริ่มภารกิจ 3 นาทีเลย</span>
-            </>
-          )}
-        </button>
+        {generating ? (
+          <div className="rounded-2xl border border-[#06C755]/35 bg-white p-4 shadow-xs space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#05A847]">
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              <span>Crew AI กำลังเตรียมภารกิจ 3 นาทีให้คุณ...</span>
+            </div>
+            <div className="space-y-2">
+              {GENERATION_STEPS.map((stepText, idx) => {
+                const done = idx < genStep;
+                const active = idx === genStep;
+                return (
+                  <div
+                    key={stepText}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs transition-colors ${
+                      active
+                        ? 'bg-[#06C755]/10 text-[#18181B] font-semibold'
+                        : done
+                          ? 'bg-[#FAF8F5] text-[#05A847]'
+                          : 'bg-[#FAF8F5]/60 text-[#A1A1AA]'
+                    }`}
+                  >
+                    {done ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#06C755] shrink-0" />
+                    ) : active ? (
+                      <Loader2 className="w-4 h-4 text-[#06C755] animate-spin shrink-0" />
+                    ) : (
+                      <ShieldCheck className="w-4 h-4 text-[#D4D4D8] shrink-0" />
+                    )}
+                    <span>{stepText}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={generating}
+            onClick={() => handleGenerate()}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] hover:bg-[#05A847] disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer"
+          >
+            <Play className="w-4 h-4 fill-current" />
+            <span>เริ่มภารกิจ 3 นาทีเลย</span>
+          </button>
+        )}
       </div>
     </AppShell>
   );

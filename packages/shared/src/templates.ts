@@ -42,7 +42,8 @@ export const PRESET_TOPICS: MissionTopic[] = [
 export const TEMPLATE_TO_ROUTE: Record<TemplateType, PlayRoute> = {
   matching: '/play/matching',
   visual: '/play/visual',
-  read: '/play/read'
+  read: '/play/read',
+  audio: '/play/audio'
 };
 
 /**

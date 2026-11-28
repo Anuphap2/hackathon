@@ -14,16 +14,33 @@ import {
   HelpCircle,
   ExternalLink,
   ShieldCheck,
+  Play,
+  Pause,
+  ChevronLeft,
+  ChevronRight,
+  Activity,
+  Lightbulb,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
-import { generateMission, getActiveMission, type MissionTagPayload, type VisualPreset } from '@/lib/api';
+import {
+  generateMission,
+  getActiveMission,
+  type MissionTagPayload,
+  type VisualPreset,
+  type AnimationStep,
+} from '@/lib/api';
 
 export default function VisualPlayPage() {
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
   const [loadingSample, setLoadingSample] = useState(false);
   const [sliderValue, setSliderValue] = useState<number>(50);
   const [comparisonSide, setComparisonSide] = useState<'left' | 'right'>('left');
+
+  // Animated Explainer State
+  const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
+  const [isPlayingAnim, setIsPlayingAnim] = useState<boolean>(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,6 +106,58 @@ export default function VisualPlayPage() {
     };
   }, []);
 
+  const animationSteps: AnimationStep[] = mission?.tags?.['[[ANIMATION_STEPS]]'] || [
+    {
+      step: 1,
+      title: 'เริ่มต้นการวิเคราะห์',
+      caption: 'กำหนดตัวแปรต้นเพื่อสังเกตแนวโน้มของระบบ',
+      leftNode: 'จุดเริ่มต้น (Input)',
+      actionLabel: 'ส่งสัญญาณประมวลผล',
+      rightNode: 'ระบบประเมินผล',
+      highlightRatio: 25,
+      badge: 'Step 1: Input',
+    },
+    {
+      step: 2,
+      title: 'ปรับสมดุลสัดส่วน',
+      caption: 'ระบบจัดสรรทรัพยากรตามค่าที่ผู้ใช้กำหนด',
+      leftNode: 'ระบบประเมินผล',
+      actionLabel: 'กระจายสัดส่วนตามสูตร',
+      rightNode: 'โครงสร้างหลัก',
+      highlightRatio: 50,
+      badge: 'Step 2: Balance',
+    },
+    {
+      step: 3,
+      title: 'ตรวจสอบจุดสมดุล',
+      caption: 'สังเกตค่าเบี่ยงเบนและผลกระทบต่อภาพรวม',
+      leftNode: 'โครงสร้างหลัก',
+      actionLabel: 'ตรวจวัดประสิทธิภาพ',
+      rightNode: 'จุดวิกฤต/โอกาส',
+      highlightRatio: 75,
+      badge: 'Step 3: Evaluate',
+    },
+    {
+      step: 4,
+      title: 'ผลลัพธ์ที่ปรับแต่งแล้ว',
+      caption: 'ระบบพร้อมทำงานได้อย่างมีเสถียรภาพและยั่งยืน',
+      leftNode: 'แผนการที่เลือก',
+      actionLabel: 'บันทึกเป็นแนวปฏิบัติ',
+      rightNode: 'เป้าหมายสำเร็จ (Success)',
+      highlightRatio: 100,
+      badge: 'Step 4: Output',
+    },
+  ];
+
+  // Auto-advance animation timer
+  useEffect(() => {
+    if (!isPlayingAnim || animationSteps.length === 0) return;
+    const interval = setInterval(() => {
+      setCurrentStepIdx((prev) => (prev + 1) % animationSteps.length);
+    }, 3500);
+    return () => clearInterval(interval);
+  }, [isPlayingAnim, animationSteps.length]);
+
   const handleLoadSample = async () => {
     setLoadingSample(true);
     try {
@@ -112,14 +181,14 @@ export default function VisualPlayPage() {
 
   if (!mission) {
     return (
-      <AppShell title="ภารกิจแผนภาพ Interactive" backHref="/mission">
+      <AppShell title="ภารกิจแผนภาพ Interactive & Animation" backHref="/mission">
         <div className="space-y-6 pt-6">
           <div className="bg-white rounded-2xl p-6 border border-[#E7E1D4] text-center shadow-xs">
             <div className="w-12 h-12 rounded-2xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center mx-auto mb-3">
               <Eye className="w-6 h-6" />
             </div>
             <h2 className="text-base font-bold text-[#18181B] mb-1">
-              ยังไม่มีภารกิจที่กำลังเล่นอยู่
+              กำลังเตรียมแอนิเมชัน...
             </h2>
             <p className="text-xs text-[#71717A] leading-relaxed mb-5">
               คุณสามารถโหลดตัวอย่างแผนภาพ Interactive สำหรับสายภาพ หรือกลับไปเลือกหัวข้อที่ต้องการ
@@ -151,9 +220,11 @@ export default function VisualPlayPage() {
     );
   }
 
-  const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'ภารกิจแผนภาพ Interactive';
+  const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'ภารกิจแผนภาพ Interactive & Animation';
   const topicSubtitle = mission.tags?.['[[TOPIC_SUBTITLE]]'] || '';
   const estimatedMin = mission.tags?.['[[ESTIMATED_MIN]]'] || 3;
+  const analogyText = mission.tags?.['[[ELI12_ANALOGY]]'] || '';
+  const audioScript = mission.tags?.['[[AUDIO_SCRIPT]]'];
   const quizPrompt = mission.tags?.['[[QUIZ_PROMPT]]'] || 'คุณสังเกตเห็นการเปลี่ยนแปลงอย่างไรเมื่อปรับค่า?';
   const cheerText = mission.tags?.['[[CHARACTER_CHEER]]'] || 'ยอดเยี่ยมมาก! คุณเข้าใจความสัมพันธ์ผ่านภาพชัดเจนแล้ว';
 
@@ -178,10 +249,11 @@ export default function VisualPlayPage() {
   const maxVal = preset.max ?? 100;
   const normalizedRatio = Math.max(0, Math.min(1, (sliderValue - minVal) / (maxVal - minVal || 1)));
 
-  // Dynamic geometry calculations
   const leftPercent = Math.round(normalizedRatio * 100);
   const rightPercent = 100 - leftPercent;
   const barHeight = Math.max(24, Math.round(normalizedRatio * 140));
+
+  const currentStep = animationSteps[currentStepIdx] || animationSteps[0];
 
   return (
     <AppShell title={topicTitle} subtitle={topicSubtitle} backHref="/mission">
@@ -189,7 +261,10 @@ export default function VisualPlayPage() {
         {/* Mission Info Bar */}
         <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs">
           <div className="flex items-center justify-between text-xs text-[#71717A] mb-1.5">
-            <span className="font-semibold text-[#18181B]">โหมดภาพ Interactive & Canvas</span>
+            <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
+              <Activity className="w-4 h-4 text-[#06C755]" />
+              Animation Explainer & Live Lab
+            </span>
             <span className="inline-flex items-center gap-1 font-medium bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E7E1D4]">
               <Clock className="w-3 h-3 text-[#F59E0B]" />
               {estimatedMin} นาที
@@ -199,50 +274,160 @@ export default function VisualPlayPage() {
           {topicSubtitle && (
             <p className="text-xs text-[#71717A] mt-1 leading-relaxed">{topicSubtitle}</p>
           )}
+
+          {/* ELI12 10-Second Analogy Card */}
+          {analogyText && (
+            <div className="mt-3 bg-amber-50/70 border border-[#F59E0B]/30 rounded-xl p-3 flex items-start gap-2.5">
+              <Lightbulb className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#92400E] block">
+                  เปรียบเทียบให้เห็นภาพใน 10 วิ (ELI12)
+                </span>
+                <p className="text-xs text-[#78350F] font-medium leading-relaxed mt-0.5">
+                  &ldquo;{analogyText}&rdquo;
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Comparison Toggle */}
+        {/* Collapsible Audio Story Player */}
+        <AudioStoryPlayer
+          title={topicTitle}
+          analogy={analogyText}
+          audioScript={audioScript}
+          fallbackText={analogyText || topicSubtitle || topicTitle}
+          defaultCollapsed={true}
+          label="ฟังคำอธิบายประกอบแอนิเมชัน · Voice Buddy"
+        />
+
+        {/* FEATURE 1: Animated Step-by-Step Visual Explainer */}
         <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs space-y-3">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-[#18181B] flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-[#06C755]" />
-              เปรียบเทียบ 2 มุมมอง
+              <Eye className="w-4 h-4 text-[#06C755]" />
+              แอนิเมชันจำลองลำดับขั้นตอน (Animated Flow)
             </span>
-            <span className="text-[11px] text-[#71717A]">แตะเพื่อสลับเปรียบเทียบ</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setIsPlayingAnim((prev) => !prev)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E7E1D4] bg-[#FAF8F5] text-[10px] font-bold text-[#18181B] hover:border-[#18181B] cursor-pointer"
+              >
+                {isPlayingAnim ? (
+                  <>
+                    <Pause className="w-3 h-3 text-[#F59E0B]" />
+                    <span>หยุดชั่วคราว</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3 h-3 text-[#06C755]" />
+                    <span>เล่นอัตโนมัติ</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 p-1 bg-[#FAF8F5] rounded-xl border border-[#E7E1D4]">
-            <button
-              type="button"
-              onClick={() => setComparisonSide('left')}
-              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                comparisonSide === 'left'
-                  ? 'bg-white text-[#18181B] shadow-xs border border-[#E7E1D4]'
-                  : 'text-[#71717A] hover:text-[#18181B]'
-              }`}
-            >
-              {preset.leftLabel || 'มุมมองก่อน / A'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setComparisonSide('right')}
-              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                comparisonSide === 'right'
-                  ? 'bg-white text-[#18181B] shadow-xs border border-[#E7E1D4]'
-                  : 'text-[#71717A] hover:text-[#18181B]'
-              }`}
-            >
-              {preset.rightLabel || 'มุมมองหลัง / B'}
-            </button>
+          {/* SVG Animated Flow Canvas */}
+          <div className="bg-[#FAF8F5] rounded-xl border border-[#E7E1D4] p-3.5 space-y-3 relative overflow-hidden">
+            <div className="flex items-center justify-between">
+              <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#18181B] text-white">
+                {currentStep.badge}
+              </span>
+              <span className="text-[11px] font-bold text-[#06C755]">
+                {currentStep.title}
+              </span>
+            </div>
+
+            {/* Dynamic Diagram Node Flow */}
+            <div className="flex items-center justify-between gap-2 py-3 px-1">
+              {/* Left Node */}
+              <div className="flex-1 bg-white border border-[#E7E1D4] rounded-xl p-2.5 text-center shadow-xs transition-all duration-300 transform">
+                <span className="text-[10px] text-[#71717A] block font-medium">ต้นทาง</span>
+                <span className="text-xs font-bold text-[#18181B] line-clamp-2 mt-0.5">
+                  {currentStep.leftNode}
+                </span>
+              </div>
+
+              {/* Animated Center Arrow & Pulse */}
+              <div className="flex flex-col items-center justify-center shrink-0 w-20 px-1">
+                <span className="text-[9px] font-bold text-[#05A847] text-center leading-tight mb-1 truncate max-w-[76px]">
+                  {currentStep.actionLabel}
+                </span>
+                <div className="relative w-full flex items-center justify-center">
+                  <div className="w-full h-1 bg-[#06C755]/20 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#06C755] rounded-full transition-all duration-500 animate-pulse"
+                      style={{ width: `${currentStep.highlightRatio}%` }}
+                    />
+                  </div>
+                  <div className="absolute right-0 w-2 h-2 rounded-full bg-[#06C755] animate-ping" />
+                </div>
+              </div>
+
+              {/* Right Node */}
+              <div className="flex-1 bg-white border border-[#06C755]/40 rounded-xl p-2.5 text-center shadow-xs transition-all duration-300">
+                <span className="text-[10px] text-[#05A847] block font-medium">ปลายทาง</span>
+                <span className="text-xs font-bold text-[#18181B] line-clamp-2 mt-0.5">
+                  {currentStep.rightNode}
+                </span>
+              </div>
+            </div>
+
+            {/* Caption */}
+            <p className="text-xs text-[#52525B] text-center leading-relaxed font-medium bg-white/80 p-2.5 rounded-lg border border-[#E7E1D4]">
+              {currentStep.caption}
+            </p>
+
+            {/* Navigation Dots & Buttons */}
+            <div className="flex items-center justify-between pt-1">
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentStepIdx((prev) =>
+                    prev === 0 ? animationSteps.length - 1 : prev - 1
+                  )
+                }
+                className="w-7 h-7 rounded-lg border border-[#E7E1D4] bg-white flex items-center justify-center text-[#18181B] hover:border-[#18181B] cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-center gap-1.5">
+                {animationSteps.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setCurrentStepIdx(idx)}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      currentStepIdx === idx
+                        ? 'w-6 bg-[#06C755]'
+                        : 'w-2 bg-[#E7E1D4] hover:bg-[#71717A]'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentStepIdx((prev) => (prev + 1) % animationSteps.length)
+                }
+                className="w-7 h-7 rounded-lg border border-[#E7E1D4] bg-white flex items-center justify-center text-[#18181B] hover:border-[#18181B] cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Dynamic Interactive SVG Canvas & Visual Diagram */}
+        {/* FEATURE 2: Interactive Parameter Slider Lab */}
         <div className="bg-white rounded-2xl p-4 border border-[#E7E1D4] shadow-xs space-y-4">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-[#18181B] flex items-center gap-1.5">
               <Sliders className="w-4 h-4 text-[#F59E0B]" />
-              ปรับค่าจำลอง: {preset.paramName}
+              ห้องทดลองปรับค่าจริง: {preset.paramName}
             </span>
             <span className="font-bold text-[#06C755] bg-[#06C755]/10 px-2.5 py-0.5 rounded-full">
               {sliderValue} {preset.paramUnit}
@@ -250,14 +435,13 @@ export default function VisualPlayPage() {
           </div>
 
           {/* SVG Diagram Canvas */}
-          <div className="relative bg-[#FAF8F5] rounded-xl border border-[#E7E1D4] p-3 flex flex-col items-center justify-center min-h-[180px]">
+          <div className="relative bg-[#FAF8F5] rounded-xl border border-[#E7E1D4] p-3 flex flex-col items-center justify-center min-h-[175px]">
             <svg
               className="w-full h-40 max-w-[320px] transition-all duration-200"
               viewBox="0 0 300 160"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
             >
-              {/* Background grid dots */}
               <defs>
                 <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
                   <circle cx="2" cy="2" r="1" fill="#E7E1D4" />
@@ -273,7 +457,7 @@ export default function VisualPlayPage() {
               </defs>
               <rect width="300" height="160" fill="url(#grid)" rx="8" />
 
-              {/* Dynamic Bar 1: Needs / Parameter 1 */}
+              {/* Dynamic Bar 1 */}
               <rect
                 x="45"
                 y={140 - barHeight}
@@ -297,7 +481,7 @@ export default function VisualPlayPage() {
                 {comparisonSide === 'left' ? 'ฝั่งหลัก' : 'ปรับเปลี่ยน'}
               </text>
 
-              {/* Dynamic Bar 2: Wants / Balance Parameter */}
+              {/* Dynamic Bar 2 */}
               <rect
                 x="175"
                 y={140 - Math.max(24, Math.round((1 - normalizedRatio) * 140))}
@@ -355,6 +539,32 @@ export default function VisualPlayPage() {
               <span>ลากเพื่อดูการเปลี่ยนรูปทรงและสัดส่วน</span>
               <span>สูงสุด ({maxVal}{preset.paramUnit})</span>
             </div>
+          </div>
+
+          {/* Comparison Toggle */}
+          <div className="grid grid-cols-2 gap-2 p-1 bg-[#FAF8F5] rounded-xl border border-[#E7E1D4] mt-2">
+            <button
+              type="button"
+              onClick={() => setComparisonSide('left')}
+              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                comparisonSide === 'left'
+                  ? 'bg-white text-[#18181B] shadow-xs border border-[#E7E1D4]'
+                  : 'text-[#71717A] hover:text-[#18181B]'
+              }`}
+            >
+              {preset.leftLabel || 'มุมมองมาตรฐาน'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setComparisonSide('right')}
+              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                comparisonSide === 'right'
+                  ? 'bg-white text-[#18181B] shadow-xs border border-[#E7E1D4]'
+                  : 'text-[#71717A] hover:text-[#18181B]'
+              }`}
+            >
+              {preset.rightLabel || 'มุมมองปรับแต่ง'}
+            </button>
           </div>
         </div>
 

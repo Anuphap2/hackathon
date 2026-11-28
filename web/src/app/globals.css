@@ -30,3 +30,13 @@ body {
 .animate-shake {
   animation: gentle-shake 0.35s ease-in-out;
 }
+
+@keyframes soundwave-bar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+.animate-soundwave {
+  animation: soundwave-bar 0.85s ease-in-out infinite;
+  transform-origin: bottom;
+}

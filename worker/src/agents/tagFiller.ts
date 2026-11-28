@@ -1,4 +1,8 @@
 import type {
+  AnimationStep,
+  AudioScript,
+  AudioSegment,
+  GameChallenge,
   MatchPair,
   MissionTagPayload,
   MissionTags,
@@ -66,6 +70,97 @@ function isValidReadSheet(val: unknown): val is ReadSheet {
   );
 }
 
+function validateAnimationSteps(val: unknown): AnimationStep[] | undefined {
+  if (!Array.isArray(val) || val.length < 2) return undefined;
+  const valid: AnimationStep[] = [];
+  for (let i = 0; i < val.length; i += 1) {
+    const item = val[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object') continue;
+    if (
+      !isNonEmptyString(item.title) ||
+      !isNonEmptyString(item.caption) ||
+      !isNonEmptyString(item.leftNode) ||
+      !isNonEmptyString(item.actionLabel) ||
+      !isNonEmptyString(item.rightNode)
+    ) {
+      continue;
+    }
+    valid.push({
+      step: typeof item.step === 'number' ? item.step : i + 1,
+      title: item.title.trim(),
+      caption: item.caption.trim(),
+      leftNode: item.leftNode.trim(),
+      actionLabel: item.actionLabel.trim(),
+      rightNode: item.rightNode.trim(),
+      highlightRatio:
+        typeof item.highlightRatio === 'number'
+          ? Math.min(100, Math.max(0, Math.round(item.highlightRatio)))
+          : Math.round(((i + 1) / val.length) * 100),
+      badge: isNonEmptyString(item.badge) ? item.badge.trim() : `Step ${i + 1}`
+    });
+  }
+  return valid.length >= 2 ? valid.slice(0, 6) : undefined;
+}
+
+function validateGameChallenges(val: unknown): GameChallenge[] | undefined {
+  if (!Array.isArray(val) || val.length < 1) return undefined;
+  const valid: GameChallenge[] = [];
+  for (let i = 0; i < val.length; i += 1) {
+    const item = val[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object') continue;
+    if (
+      !isNonEmptyString(item.scenario) ||
+      !Array.isArray(item.options) ||
+      item.options.length !== 3 ||
+      !item.options.every(isNonEmptyString) ||
+      !isNonEmptyString(item.explanation)
+    ) {
+      continue;
+    }
+    const rawIdx = typeof item.correctIndex === 'number' ? Math.round(item.correctIndex) : 0;
+    const correctIndex = rawIdx >= 0 && rawIdx <= 2 ? rawIdx : 0;
+    valid.push({
+      id: isNonEmptyString(item.id) ? item.id.trim() : `gc_${i + 1}`,
+      scenario: item.scenario.trim(),
+      options: [item.options[0].trim(), item.options[1].trim(), item.options[2].trim()],
+      correctIndex,
+      explanation: item.explanation.trim()
+    });
+  }
+  return valid.length >= 1 ? valid.slice(0, 4) : undefined;
+}
+
+function validateAudioScript(val: unknown): AudioScript | undefined {
+  if (!val || typeof val !== 'object') return undefined;
+  const obj = val as Record<string, unknown>;
+  if (!isNonEmptyString(obj.intro) || !isNonEmptyString(obj.outro) || !Array.isArray(obj.segments)) {
+    return undefined;
+  }
+  const segments: AudioSegment[] = [];
+  for (const seg of obj.segments) {
+    if (!seg || typeof seg !== 'object') continue;
+    const s = seg as Record<string, unknown>;
+    if (!isNonEmptyString(s.text)) continue;
+    const speaker: AudioSegment['speaker'] =
+      s.speaker === 'เพื่อนคู่เรียน' || s.speaker === 'ผู้เชี่ยวชาญ'
+        ? s.speaker
+        : segments.length % 2 === 0
+          ? 'เพื่อนคู่เรียน'
+          : 'ผู้เชี่ยวชาญ';
+    segments.push({
+      speaker,
+      text: s.text.trim(),
+      keyWord: isNonEmptyString(s.keyWord) ? s.keyWord.trim() : 'Key Point'
+    });
+  }
+  if (segments.length < 2) return undefined;
+  return {
+    intro: obj.intro.trim(),
+    segments: segments.slice(0, 6),
+    outro: obj.outro.trim()
+  };
+}
+
 function validateSynthesizedTags(
   raw: unknown,
   templateType: TemplateType
@@ -95,6 +190,15 @@ function validateSynthesizedTags(
     '[[CHARACTER_CHEER]]': obj['[[CHARACTER_CHEER]]'].trim()
   };
 
+  if (isNonEmptyString(obj['[[ELI12_ANALOGY]]'])) {
+    result['[[ELI12_ANALOGY]]'] = obj['[[ELI12_ANALOGY]]'].trim();
+  }
+
+  const audioScript = validateAudioScript(obj['[[AUDIO_SCRIPT]]']);
+  if (audioScript) {
+    result['[[AUDIO_SCRIPT]]'] = audioScript;
+  }
+
   if (templateType === 'matching') {
     if (
       !isValidMatchPair(obj['[[MATCH_PAIR_1]]']) ||
@@ -108,12 +212,20 @@ function validateSynthesizedTags(
     result['[[MATCH_PAIR_2]]'] = obj['[[MATCH_PAIR_2]]'];
     result['[[MATCH_PAIR_3]]'] = obj['[[MATCH_PAIR_3]]'];
     result['[[MATCH_PAIR_4]]'] = obj['[[MATCH_PAIR_4]]'];
+    const challenges = validateGameChallenges(obj['[[GAME_CHALLENGES]]']);
+    if (challenges) {
+      result['[[GAME_CHALLENGES]]'] = challenges;
+    }
   } else if (templateType === 'visual') {
     if (!isValidVisualPreset(obj['[[VISUAL_PRESET]]'])) {
       return null;
     }
     result['[[VISUAL_PRESET]]'] = obj['[[VISUAL_PRESET]]'];
-  } else if (templateType === 'read') {
+    const steps = validateAnimationSteps(obj['[[ANIMATION_STEPS]]']);
+    if (steps) {
+      result['[[ANIMATION_STEPS]]'] = steps;
+    }
+  } else if (templateType === 'read' || templateType === 'audio') {
     if (!isValidReadSheet(obj['[[CHEAT_SHEET]]'])) {
       return null;
     }
@@ -123,7 +235,7 @@ function validateSynthesizedTags(
   return result;
 }
 
-function buildGroundedSynthesisPrompt(
+function buildSynthesizerPrompt(
   route: CurriculumRouteResult,
   dossier: ResearchDossier
 ): string {
@@ -132,9 +244,19 @@ function buildGroundedSynthesisPrompt(
       ? `"[[MATCH_PAIR_1]]": {"id":"p1","term":"...","meaning":"..."},
   "[[MATCH_PAIR_2]]": {"id":"p2","term":"...","meaning":"..."},
   "[[MATCH_PAIR_3]]": {"id":"p3","term":"...","meaning":"..."},
-  "[[MATCH_PAIR_4]]": {"id":"p4","term":"...","meaning":"..."},`
+  "[[MATCH_PAIR_4]]": {"id":"p4","term":"...","meaning":"..."},
+  "[[GAME_CHALLENGES]]": [
+    {"id":"gc1","scenario":"fun practical scenario in Thai","options":["opt A","opt B","opt C"],"correctIndex":0,"explanation":"short Thai explanation"},
+    {"id":"gc2","scenario":"another scenario","options":["opt A","opt B","opt C"],"correctIndex":1,"explanation":"short Thai explanation"}
+  ],`
       : route.templateType === 'visual'
-        ? `"[[VISUAL_PRESET]]": {"presetId":"custom","mode":"slider","leftLabel":"...","rightLabel":"...","paramName":"...","paramUnit":"...","min":1,"max":10,"defaultValue":5,"takeaways":["...","...","..."]},`
+        ? `"[[VISUAL_PRESET]]": {"presetId":"custom","mode":"slider","leftLabel":"...","rightLabel":"...","paramName":"...","paramUnit":"...","min":1,"max":10,"defaultValue":5,"takeaways":["...","...","..."]},
+  "[[ANIMATION_STEPS]]": [
+    {"step":1,"title":"...","caption":"...","leftNode":"...","actionLabel":"...","rightNode":"...","highlightRatio":25,"badge":"Step 1"},
+    {"step":2,"title":"...","caption":"...","leftNode":"...","actionLabel":"...","rightNode":"...","highlightRatio":55,"badge":"Step 2"},
+    {"step":3,"title":"...","caption":"...","leftNode":"...","actionLabel":"...","rightNode":"...","highlightRatio":80,"badge":"Step 3"},
+    {"step":4,"title":"...","caption":"...","leftNode":"...","actionLabel":"...","rightNode":"...","highlightRatio":100,"badge":"Step 4"}
+  ],`
         : `"[[CHEAT_SHEET]]": {"line1":"...","line2":"...","line3":"...","example":"..."},`;
 
   const factsBlock =
@@ -144,7 +266,9 @@ function buildGroundedSynthesisPrompt(
           .join('\n')}\n`
       : '';
 
-  return `You are SparkStep Agent 2 (Grounded Tag Synthesizer). Fill a Thai+English 3-minute micro-learning mission payload strictly as JSON.
+  return `You are SparkStep Agent 2 (Grounded Tag Synthesizer).
+Write in warm, beginner-friendly conversational Thai with relatable everyday analogies — NEVER dry textbook sentences! Make it genuinely fun, concrete, and easy for a complete beginner to grasp in 3 minutes.
+
 Topic: "${route.topicTitle}"
 Subtitle context: "${route.topicSubtitle}"
 VARK learning preference: ${route.varkMode}
@@ -152,9 +276,20 @@ Template: ${route.templateType}
 ${factsBlock}
 Return ONLY valid JSON matching this exact key structure (keep keys wrapped in [[...]]):
 {
-  "[[TOPIC_TITLE]]": "concise Thai+English title",
+  "[[TOPIC_TITLE]]": "concise engaging Thai+English title",
   "[[TOPIC_SUBTITLE]]": "1-sentence practical takeaway",
   "[[ESTIMATED_MIN]]": 3,
+  "[[ELI12_ANALOGY]]": "fun everyday analogy in Thai explaining the core idea in 10 seconds",
+  "[[AUDIO_SCRIPT]]": {
+    "intro": "friendly 1-sentence Thai podcast intro",
+    "segments": [
+      {"speaker":"เพื่อนคู่เรียน","text":"curious beginner question in spoken Thai","keyWord":"2-4 word keyword"},
+      {"speaker":"ผู้เชี่ยวชาญ","text":"clear relatable answer using everyday analogy","keyWord":"2-4 word keyword"},
+      {"speaker":"เพื่อนคู่เรียน","text":"aha follow-up question","keyWord":"2-4 word keyword"},
+      {"speaker":"ผู้เชี่ยวชาญ","text":"concrete actionable takeaway","keyWord":"2-4 word keyword"}
+    ],
+    "outro": "warm 1-sentence invitation to submit 1-line summary"
+  },
   ${templateSchemaHint}
   "[[QUIZ_PROMPT]]": "1-line Thai reflection prompt for the user",
   "[[CHARACTER_CHEER]]": "short supportive Thai cheer from learning buddy"
@@ -199,17 +334,17 @@ async function tryGroqSynthesize(
           {
             role: 'system',
             content:
-              'You are SparkStep Agent 2 (Grounded Tag Synthesizer). Output ONLY valid JSON matching the requested [[TAG]] schema.'
+              'You are SparkStep Agent 2 (Grounded Tag Synthesizer). Output ONLY valid JSON matching the requested [[TAG]] schema in warm, engaging conversational Thai.'
           },
           {
             role: 'user',
-            content: buildGroundedSynthesisPrompt(route, dossier)
+            content: buildSynthesizerPrompt(route, dossier)
           }
         ],
         reasoning_effort: 'low',
         response_format: { type: 'json_object' },
-        max_tokens: 1200,
-        temperature: 0.3
+        max_tokens: 2200,
+        temperature: 0.35
       })
     });
 
@@ -251,13 +386,13 @@ async function tryGeminiSynthesize(
         contents: [
           {
             role: 'user',
-            parts: [{ text: buildGroundedSynthesisPrompt(route, dossier) }]
+            parts: [{ text: buildSynthesizerPrompt(route, dossier) }]
           }
         ],
         generationConfig: {
           responseMimeType: 'application/json',
-          temperature: 0.3,
-          maxOutputTokens: 1024
+          temperature: 0.35,
+          maxOutputTokens: 2200
         }
       })
     });
@@ -290,9 +425,30 @@ function pickPrimarySource(sources: VerifiedSource[]): VerifiedSource | undefine
   return direct ?? valid[0];
 }
 
+function backfillRichOptionalTags(
+  synthesized: MissionTags,
+  fallback: MissionTags,
+  templateType: TemplateType
+): MissionTags {
+  const merged: MissionTags = { ...synthesized };
+  if (!merged['[[ELI12_ANALOGY]]'] && fallback['[[ELI12_ANALOGY]]']) {
+    merged['[[ELI12_ANALOGY]]'] = fallback['[[ELI12_ANALOGY]]'];
+  }
+  if (!merged['[[AUDIO_SCRIPT]]'] && fallback['[[AUDIO_SCRIPT]]']) {
+    merged['[[AUDIO_SCRIPT]]'] = fallback['[[AUDIO_SCRIPT]]'];
+  }
+  if (templateType === 'matching' && !merged['[[GAME_CHALLENGES]]'] && fallback['[[GAME_CHALLENGES]]']) {
+    merged['[[GAME_CHALLENGES]]'] = fallback['[[GAME_CHALLENGES]]'];
+  }
+  if (templateType === 'visual' && !merged['[[ANIMATION_STEPS]]'] && fallback['[[ANIMATION_STEPS]]']) {
+    merged['[[ANIMATION_STEPS]]'] = fallback['[[ANIMATION_STEPS]]'];
+  }
+  return merged;
+}
+
 /**
  * Agent 2: Grounded Tag Synthesizer
- * Crew Pipeline: Safety Sentinel (done in Agent 1) -> Real-Source Researcher -> Groq/Gemini Synthesizer -> Fallback Cache.
+ * Crew Pipeline: Safety Sentinel -> Real-Source Researcher -> Groq/Gemini Synthesizer -> Fallback Cache.
  */
 export async function fillMissionTags(
   route: CurriculumRouteResult,
@@ -332,6 +488,14 @@ export async function fillMissionTags(
     });
   }
 
+  const fallbackTags = getFallbackTags({
+    topicId: route.topicId,
+    topicTitle: route.topicTitle,
+    topicSubtitle: route.topicSubtitle,
+    templateType: route.templateType,
+    varkMode: route.varkMode
+  });
+
   let tags: MissionTags | null = null;
   let usedProvider: 'groq' | 'gemini' | 'fallback_cache' = 'fallback_cache';
   let synthesizerLabel = 'fallback_cache';
@@ -346,7 +510,7 @@ export async function fillMissionTags(
       fetchImpl
     );
     if (groqTags) {
-      tags = groqTags;
+      tags = backfillRichOptionalTags(groqTags, fallbackTags, route.templateType);
       usedProvider = 'groq';
       synthesizerLabel = `groq:${groqModel}`;
     }
@@ -362,20 +526,14 @@ export async function fillMissionTags(
       fetchImpl
     );
     if (geminiTags) {
-      tags = geminiTags;
+      tags = backfillRichOptionalTags(geminiTags, fallbackTags, route.templateType);
       usedProvider = 'gemini';
       synthesizerLabel = `gemini:${geminiModel}`;
     }
   }
 
   if (!tags) {
-    tags = getFallbackTags({
-      topicId: route.topicId,
-      topicTitle: route.topicTitle,
-      topicSubtitle: route.topicSubtitle,
-      templateType: route.templateType,
-      varkMode: route.varkMode
-    });
+    tags = fallbackTags;
     usedProvider = 'fallback_cache';
     synthesizerLabel = 'fallback_cache';
   }
