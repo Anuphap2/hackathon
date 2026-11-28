@@ -60,7 +60,7 @@ const TEMPLATE_OPTIONS: {
 
 const GENERATION_STEPS = [
   'Safety Sentinel ตรวจหัวข้อ',
-  'Agent 1 ค้นข้อมูลจริง (Google Search + Wikipedia)',
+  'Agent 1 ค้นข้อมูลจริง (University OER & OpenAlex)',
   'Agent 2 กำลังสร้างเกม / แอนิเมชัน / บทฟัง',
 ];
 
@@ -361,7 +361,7 @@ export default function MissionPage() {
           <SearchCheck className="w-4 h-4 text-[#06C755] shrink-0 mt-0.5" />
           <span>
             <strong className="text-[#18181B]">Crew AI Grounded Pipeline:</strong>{' '}
-            Agent 1 จะค้นหาแหล่งอ้างอิงจริง (Google Search / Wikipedia) ก่อนส่งให้ Agent 2
+            Agent 1 จะค้นหาแหล่งอ้างอิงจากมหาวิทยาลัยและงานวิจัยจริง (OpenAlex / University OER) ก่อนส่งให้ Agent 2
             เรียบเรียงเป็นภารกิจ 3 นาทีพร้อมลิงก์อ้างอิงที่ตรวจสอบได้
           </span>
         </div>

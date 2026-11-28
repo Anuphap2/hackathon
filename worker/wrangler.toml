@@ -4,7 +4,8 @@ compatibility_date = "2025-04-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-GEMINI_MODEL = "gemini-2.5-flash-lite"
+GEMINI_MODEL = "gemini-flash-lite-latest"
+GEMINI_SEARCH_MODEL = "gemini-flash-latest"
 
 # Uncomment and configure after running:
 # npx wrangler d1 create sparkstep-db

@@ -15,23 +15,17 @@ export interface ResearcherOptions {
   timeoutMs?: number;
 }
 
-const DEFAULT_SEARCH_MODEL = 'gemini-2.5-flash';
+const DEFAULT_SEARCH_MODEL = 'gemini-flash-latest';
 const DEFAULT_RESEARCH_TIMEOUT_MS = 12000;
-
-function stripHtmlTags(raw: string): string {
-  return raw
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/&#039;/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 function isValidHttpsUrl(url: unknown): url is string {
   if (typeof url !== 'string') return false;
   const trimmed = url.trim();
   return trimmed.startsWith('https://') && trimmed.length <= 1500;
+}
+
+function isWikipediaUrl(url: string): boolean {
+  return /wikipedia\.org/i.test(url);
 }
 
 async function fetchWithTimeout(
@@ -60,7 +54,8 @@ async function searchGeminiGroundings(
     model
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const prompt = `Search for accurate, verifiable facts and concise definitions for the learning topic: "${route.topicTitle}" (${route.topicSubtitle}).
+  const prompt = `Search for accurate, verifiable facts and free university open-courseware / textbook explanations for the learning topic: "${route.topicTitle}" (${route.topicSubtitle}).
+Prioritize credible university and open-education sources such as MIT OpenCourseWare (ocw.mit.edu), OpenStax (openstax.org), ThaiMOOC (thaimooc.org), .edu, .ac.th, Khan Academy, or peer-reviewed academic publications. Do NOT cite Wikipedia.
 Return 3-5 factual bullet points in Thai/English based on grounded search results.`;
 
   const res = await fetchWithTimeout(
@@ -110,11 +105,15 @@ Return 3-5 factual bullet points in Thai/English based on grounded search result
   for (const chunk of chunks) {
     const uri = chunk.web?.uri;
     const title = chunk.web?.title?.trim();
-    if (isValidHttpsUrl(uri) && title) {
+    if (isValidHttpsUrl(uri) && title && !isWikipediaUrl(uri)) {
+      const isUniversityOer =
+        /\.(edu|ac\.th)\b|ocw\.mit\.edu|openstax\.org|thaimooc\.org|khanacademy\.org|coursera\.org|edx\.org/i.test(
+          uri
+        );
       sources.push({
         title,
         url: uri.trim(),
-        provider: 'google_search'
+        provider: isUniversityOer ? 'university_oer' : 'google_search'
       });
     }
   }
@@ -122,15 +121,47 @@ Return 3-5 factual bullet points in Thai/English based on grounded search result
   return { facts, sources: sources.slice(0, 4) };
 }
 
-async function queryWikipediaLang(
-  lang: 'th' | 'en',
+function reconstructAbstract(inverted?: Record<string, number[]>): string {
+  if (!inverted || typeof inverted !== 'object') return '';
+  const words: Array<[number, string]> = [];
+  for (const [word, positions] of Object.entries(inverted)) {
+    if (!Array.isArray(positions)) continue;
+    for (const pos of positions) {
+      if (typeof pos === 'number' && pos >= 0 && pos < 60) {
+        words.push([pos, word]);
+      }
+    }
+  }
+  words.sort((a, b) => a[0] - b[0]);
+  return words
+    .map(([, w]) => w)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+interface OpenAlexWork {
+  title?: string;
+  publication_year?: number;
+  doi?: string;
+  primary_location?: {
+    landing_page_url?: string;
+    source?: { display_name?: string };
+  };
+  authorships?: Array<{
+    institutions?: Array<{ display_name?: string }>;
+  }>;
+  abstract_inverted_index?: Record<string, number[]>;
+}
+
+async function queryOpenAlex(
   query: string,
   timeoutMs: number,
   fetchImpl: typeof fetch
 ): Promise<{ facts: string[]; sources: VerifiedSource[] }> {
-  const endpoint = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+  const endpoint = `https://api.openalex.org/works?search=${encodeURIComponent(
     query
-  )}&format=json&srlimit=2`;
+  )}&per-page=3&select=id,title,publication_year,primary_location,authorships,doi,abstract_inverted_index`;
 
   const res = await fetchWithTimeout(
     fetchImpl,
@@ -138,7 +169,7 @@ async function queryWikipediaLang(
     {
       method: 'GET',
       headers: {
-        'User-Agent': 'SparkStep-1stEp/1.0 (https://sparkstep.local)',
+        'User-Agent': 'SparkStep-1stEp/1.0 (mailto:sparkstep@example.com)',
         Accept: 'application/json'
       }
     },
@@ -149,40 +180,40 @@ async function queryWikipediaLang(
     return { facts: [], sources: [] };
   }
 
-  const data = (await res.json()) as {
-    query?: {
-      search?: Array<{
-        title?: string;
-        snippet?: string;
-      }>;
-    };
-  };
-
-  const hits = data.query?.search ?? [];
+  const data = (await res.json()) as { results?: OpenAlexWork[] };
+  const works = data.results ?? [];
   const facts: string[] = [];
   const sources: VerifiedSource[] = [];
 
-  for (const hit of hits) {
-    const title = hit.title?.trim();
+  for (const work of works) {
+    const title = work.title?.trim();
     if (!title) continue;
-    const cleanSnippet = stripHtmlTags(hit.snippet ?? '');
-    if (cleanSnippet) {
-      facts.push(`${title}: ${cleanSnippet}`);
-    }
-    const wikiUrl = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(
-      title.replace(/ /g, '_')
-    )}`;
+
+    const url = work.primary_location?.landing_page_url?.trim() || work.doi?.trim();
+    if (!isValidHttpsUrl(url)) continue;
+
+    const inst = work.authorships?.[0]?.institutions?.[0]?.display_name?.trim();
+    const journal = work.primary_location?.source?.display_name?.trim();
+    const year = work.publication_year;
+    const attribution = [inst || journal, year ? String(year) : null].filter(Boolean).join(', ');
+
+    const abstractSnippet = reconstructAbstract(work.abstract_inverted_index);
+    const factLine = abstractSnippet
+      ? `${title}${attribution ? ` (${attribution})` : ''}: ${abstractSnippet}`
+      : `${title}${attribution ? ` (${attribution})` : ''}`;
+    facts.push(factLine);
+
     sources.push({
-      title: `${title} (Wikipedia ${lang.toUpperCase()})`,
-      url: wikiUrl,
-      provider: 'wikipedia'
+      title: attribution ? `${title} (${attribution})` : title,
+      url,
+      provider: 'openalex'
     });
   }
 
   return { facts, sources };
 }
 
-async function searchWikipedia(
+async function searchAcademicSources(
   route: CurriculumRouteResult,
   timeoutMs: number,
   fetchImpl: typeof fetch
@@ -191,36 +222,22 @@ async function searchWikipedia(
     ? route.matchedPreset.keywords[0] || route.topicTitle
     : route.topicTitle;
 
-  const th = await queryWikipediaLang('th', query, timeoutMs, fetchImpl).catch(() => ({
+  const direct = await queryOpenAlex(query, timeoutMs, fetchImpl).catch(() => ({
     facts: [],
     sources: []
   }));
-  if (th.sources.length > 0) {
-    return th;
-  }
-
-  const en = await queryWikipediaLang('en', query, timeoutMs, fetchImpl).catch(() => ({
-    facts: [],
-    sources: []
-  }));
-  if (en.sources.length > 0) {
-    return en;
+  if (direct.sources.length > 0) {
+    return direct;
   }
 
   const asciiTerms = query.match(/[a-zA-Z0-9.+_-]{2,}/g)?.slice(0, 3).join(' ');
   if (asciiTerms && asciiTerms.toLowerCase() !== query.toLowerCase()) {
-    const enAscii = await queryWikipediaLang('en', asciiTerms, timeoutMs, fetchImpl).catch(
-      () => ({ facts: [], sources: [] })
-    );
-    if (enAscii.sources.length > 0) {
-      return enAscii;
-    }
-
-    const thAscii = await queryWikipediaLang('th', asciiTerms, timeoutMs, fetchImpl).catch(
-      () => ({ facts: [], sources: [] })
-    );
-    if (thAscii.sources.length > 0) {
-      return thAscii;
+    const asciiRes = await queryOpenAlex(asciiTerms, timeoutMs, fetchImpl).catch(() => ({
+      facts: [],
+      sources: []
+    }));
+    if (asciiRes.sources.length > 0) {
+      return asciiRes;
     }
   }
 
@@ -229,7 +246,7 @@ async function searchWikipedia(
 
 /**
  * Agent 1: Real-Source Researcher (Crew Fact-Finder & Grounding Agent)
- * Queries Gemini Google Search Grounding + live Wikipedia API in parallel.
+ * Queries Gemini Google Search Grounding (university OER priority) + live OpenAlex academic API in parallel.
  * Never fabricates URLs — only includes URLs returned by live sources.
  */
 export async function researchRealTopic(
@@ -245,7 +262,7 @@ export async function researchRealTopic(
   if (geminiKey) {
     tasks.push(searchGeminiGroundings(route, geminiKey, searchModel, timeoutMs, fetchImpl));
   }
-  tasks.push(searchWikipedia(route, timeoutMs, fetchImpl));
+  tasks.push(searchAcademicSources(route, timeoutMs, fetchImpl));
 
   const settled = await Promise.allSettled(tasks);
   const allFacts: string[] = [];
@@ -267,10 +284,12 @@ export async function researchRealTopic(
 
   const sources = Array.from(dedupedSources.values()).slice(0, 6);
   const googleCount = sources.filter((s) => s.provider === 'google_search').length;
-  const wikiCount = sources.filter((s) => s.provider === 'wikipedia').length;
+  const oerCount = sources.filter((s) => s.provider === 'university_oer').length;
+  const openAlexCount = sources.filter((s) => s.provider === 'openalex').length;
   const traceParts: string[] = [];
+  if (oerCount > 0) traceParts.push(`university_oer:${oerCount}`);
   if (googleCount > 0) traceParts.push(`google_search:${googleCount}`);
-  if (wikiCount > 0) traceParts.push(`wikipedia:${wikiCount}`);
+  if (openAlexCount > 0) traceParts.push(`openalex:${openAlexCount}`);
 
   return {
     verifiedFacts: allFacts.slice(0, 6),

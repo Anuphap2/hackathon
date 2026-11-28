@@ -64,7 +64,7 @@ export interface AudioScript {
 export interface VerifiedSource {
   title: string;
   url: string;
-  provider: 'google_search' | 'wikipedia' | 'curated';
+  provider: 'google_search' | 'openalex' | 'university_oer' | 'curated' | 'wikipedia';
 }
 
 export interface MissionTags {

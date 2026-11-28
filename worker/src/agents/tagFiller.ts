@@ -420,7 +420,10 @@ function pickPrimarySource(sources: VerifiedSource[]): VerifiedSource | undefine
   );
   if (valid.length === 0) return undefined;
   const direct = valid.find(
-    (s) => s.provider === 'wikipedia' || !s.url.includes('vertexaisearch.cloud.google.com')
+    (s) =>
+      s.provider === 'openalex' ||
+      s.provider === 'university_oer' ||
+      !s.url.includes('vertexaisearch.cloud.google.com')
   );
   return direct ?? valid[0];
 }

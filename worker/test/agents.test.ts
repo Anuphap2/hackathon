@@ -718,7 +718,7 @@ test('LINE Stateless Channel Access Token: exchanges oauth2/v3/token, caches in 
   assert.equal(actualReplies2.length, 2);
 });
 
-test('Crew Pipeline: Researcher extracts Google Search + Wikipedia sources, Groq synthesizes crew_grounded tags, and Webhook renders อ่านแหล่งอ้างอิงจริง', async () => {
+test('Crew Pipeline: Researcher extracts Google Search / University OER + OpenAlex sources, Groq synthesizes crew_grounded tags, and Webhook renders อ่านแหล่งอ้างอิงจริง', async () => {
   const { researchRealTopic } = await import('../src/agents/researcher.js');
   const route = routeCurriculum({
     customTopic: 'Compound Interest ดอกเบี้ยทบต้น',
@@ -744,8 +744,8 @@ test('Crew Pipeline: Researcher extracts Google Search + Wikipedia sources, Groq
                 groundingChunks: [
                   {
                     web: {
-                      title: 'Investopedia: Compound Interest',
-                      uri: 'https://www.investopedia.com/terms/c/compoundinterest.asp'
+                      title: 'MIT OpenCourseWare: Compound Interest & Finance',
+                      uri: 'https://ocw.mit.edu/courses/compound-interest'
                     }
                   }
                 ]
@@ -756,17 +756,23 @@ test('Crew Pipeline: Researcher extracts Google Search + Wikipedia sources, Groq
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
-    if (url.includes('th.wikipedia.org')) {
+    if (url.includes('api.openalex.org')) {
       return new Response(
         JSON.stringify({
-          query: {
-            search: [
-              {
-                title: 'ดอกเบี้ยทบต้น',
-                snippet: '<span class="searchmatch">ดอกเบี้ยทบต้น</span> คือดอกเบี้ยที่คิดจากเงินต้นรวมกับดอกเบี้ยสะสม'
+          results: [
+            {
+              title: 'Compound Interest and Financial Literacy',
+              publication_year: 2023,
+              doi: 'https://doi.org/10.1016/j.jfineco.2023.01.001',
+              authorships: [{ institutions: [{ display_name: 'Chulalongkorn University' }] }],
+              abstract_inverted_index: {
+                Compound: [0],
+                interest: [1],
+                grows: [2],
+                exponentially: [3]
               }
-            ]
-          }
+            }
+          ]
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
@@ -806,8 +812,8 @@ test('Crew Pipeline: Researcher extracts Google Search + Wikipedia sources, Groq
     fetchImpl: mockCrewFetch
   });
   assert.ok(dossier.verifiedFacts.length >= 2);
-  assert.ok(dossier.sources.some((s) => s.provider === 'google_search'));
-  assert.ok(dossier.sources.some((s) => s.provider === 'wikipedia'));
+  assert.ok(dossier.sources.some((s) => s.provider === 'university_oer'));
+  assert.ok(dossier.sources.some((s) => s.provider === 'openalex'));
 
   const storage = new LocalJsonStorageAdapter(':memory:');
   const mission = await fillMissionTags(route, {
@@ -930,43 +936,43 @@ test('Agent 3 Async Auditor: redacts PII locally BEFORE calling Groq/Gemini so r
   assert.ok(artifact.redactedPiiTypes.includes('thai_national_id'));
 });
 
-test('Researcher: falls back to ASCII keyword extraction on Wikipedia when full Thai+English query has 0 hits', async () => {
+test('Researcher: falls back to ASCII keyword extraction on OpenAlex when full Thai+English query has 0 hits', async () => {
   const { researchRealTopic } = await import('../src/agents/researcher.js');
   const route = routeCurriculum({
     customTopic: 'หลักการ Docker Container และความแตกต่างจาก VM',
     varkMode: 'V'
   });
 
-  const wikiQueries: string[] = [];
-  const mockWikiFetch: typeof fetch = async (input) => {
+  const openAlexQueries: string[] = [];
+  const mockOpenAlexFetch: typeof fetch = async (input) => {
     const url = new URL(String(input));
-    const srsearch = url.searchParams.get('srsearch') ?? '';
-    wikiQueries.push(`${url.hostname}:${srsearch}`);
-    if (url.hostname === 'en.wikipedia.org' && srsearch === 'Docker Container VM') {
+    const search = url.searchParams.get('search') ?? '';
+    openAlexQueries.push(`${url.hostname}:${search}`);
+    if (url.hostname === 'api.openalex.org' && search === 'Docker Container VM') {
       return new Response(
         JSON.stringify({
-          query: {
-            search: [
-              {
-                title: 'Docker (software)',
-                snippet: 'Docker is a set of platform as a service products that use OS-level virtualization.'
-              }
-            ]
-          }
+          results: [
+            {
+              title: 'Container Virtualization Architecture',
+              publication_year: 2022,
+              doi: 'https://doi.org/10.1145/1234567',
+              authorships: [{ institutions: [{ display_name: 'MIT CSAIL' }] }]
+            }
+          ]
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
-    return new Response(JSON.stringify({ query: { search: [] } }), {
+    return new Response(JSON.stringify({ results: [] }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });
   };
 
-  const dossier = await researchRealTopic(route, { fetchImpl: mockWikiFetch });
-  assert.ok(wikiQueries.includes('en.wikipedia.org:Docker Container VM'));
-  assert.equal(dossier.sources[0]?.provider, 'wikipedia');
-  assert.ok(dossier.sources[0]?.url.includes('en.wikipedia.org/wiki/Docker_(software)'));
+  const dossier = await researchRealTopic(route, { fetchImpl: mockOpenAlexFetch });
+  assert.ok(openAlexQueries.includes('api.openalex.org:Docker Container VM'));
+  assert.equal(dossier.sources[0]?.provider, 'openalex');
+  assert.ok(dossier.sources[0]?.url.includes('doi.org/10.1145/1234567'));
 });
 
 test('Interactive Templates: varkMode A -> /play/audio + [[AUDIO_SCRIPT]], V -> [[ANIMATION_STEPS]], K -> [[GAME_CHALLENGES]]', async () => {
