@@ -167,6 +167,7 @@
       font-weight: 700;
       transform: rotate(-3deg);
       white-space: nowrap;
+      gap: 4px;
     }
 
     .header-copy {
@@ -462,7 +463,30 @@
       gap: 12px;
     }
 
+    /* Icons: lucide-react 0.475 (same as the app), stroke 2, sizes 14 / 16 / 20 only */
+    .lucide { flex-shrink: 0; }
+    .ic-xs { width: 14px; height: 14px; }
+    .ic-sm { width: 16px; height: 16px; }
+    .ic-md { width: 20px; height: 20px; }
+
+    .tile-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      margin-top: 0;
+      color: var(--brand);
+      flex-shrink: 0;
+    }
+
+    .choice-tile.is-selected .tile-icon {
+      color: var(--accent);
+    }
+
     .tile-title {
+      flex: 1;
+      min-width: 0;
       font-size: 16px;
       line-height: 1.45;
       font-weight: 600;
@@ -477,6 +501,9 @@
     }
 
     .tile-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       font-size: 13px;
       line-height: 1.5;
       font-weight: 500;
@@ -619,6 +646,13 @@
       line-height: 1.65;
       font-weight: 400;
       color: var(--ink);
+    }
+
+    .record-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-right: 12px;
     }
 
     .record-meta {
@@ -813,12 +847,9 @@
         <header class="screen-header">
           <div class="header-top">
             <button type="button" class="back-btn" aria-label="ย้อนกลับ">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m12 19-7-7 7-7"/>
-                <path d="M19 12H5"/>
-              </svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left ic-md" aria-hidden="true" focusable="false"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
             </button>
-            <span class="level-sticker">Lv.2 ดาวไฟแรง · 3 วันติด</span>
+            <span class="level-sticker"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-flame ic-xs" aria-hidden="true" focusable="false"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>Lv.2 ดาวไฟแรง · 3 วันติด</span>
           </div>
           <div class="header-copy">
             <h1 class="display-title">เลือกเรื่องที่อยากเริ่ม</h1>
@@ -918,46 +949,42 @@
             <div class="tile-list" data-choice-group="topics">
               <button type="button" class="choice-tile is-selected" aria-pressed="true">
                 <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-square-text tile-icon-svg" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M13 8H7"></path><path d="M17 12H7"></path></svg></span>
                   <span class="tile-title">AI Prompting 101: สูตรสั่ง AI ให้แม่นในครั้งเดียว</span>
-                  <svg class="tile-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20 6 9 17l-5-5"/>
-                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
                 </span>
                 <span class="tile-desc">Role + Context + Task + Format เพื่อลดการแก้คำตอบซ้ำ</span>
-                <span class="tile-meta">3 นาที</span>
+                <span class="tile-meta"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock ic-sm" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>3 นาที</span>
               </button>
 
               <button type="button" class="choice-tile" aria-pressed="false">
                 <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-piggy-bank tile-icon-svg" aria-hidden="true" focusable="false"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"></path><path d="M2 9v1c0 1.1.9 2 2 2h1"></path><path d="M16 11h.01"></path></svg></span>
                   <span class="tile-title">Personal Finance 50/30/20: แบ่งเงินเดือนให้เหลือเก็บ</span>
-                  <svg class="tile-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20 6 9 17l-5-5"/>
-                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
                 </span>
                 <span class="tile-desc">สูตร Need 50% / Want 30% / Savings 20% ที่ปรับตามรายได้จริงได้</span>
-                <span class="tile-meta">3 นาที</span>
+                <span class="tile-meta"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock ic-sm" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>3 นาที</span>
               </button>
 
               <button type="button" class="choice-tile" aria-pressed="false">
                 <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-git-branch tile-icon-svg" aria-hidden="true" focusable="false"><line x1="6" x2="6" y1="3" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg></span>
                   <span class="tile-title">Git Branching &amp; PR Flow: แยกโค้ดทำงานแบบไม่พัง</span>
-                  <svg class="tile-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20 6 9 17l-5-5"/>
-                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
                 </span>
                 <span class="tile-desc">เข้าใจ main, feature branch, commit และ Pull Request ใน 3 นาที</span>
-                <span class="tile-meta">3 นาที</span>
+                <span class="tile-meta"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock ic-sm" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>3 นาที</span>
               </button>
 
               <button type="button" class="choice-tile" aria-pressed="false">
                 <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panels-top-left tile-icon-svg" aria-hidden="true" focusable="false"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg></span>
                   <span class="tile-title">UI Visual Hierarchy: จัดลำดับสายตาให้หน้าจออ่านง่าย</span>
-                  <svg class="tile-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20 6 9 17l-5-5"/>
-                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
                 </span>
                 <span class="tile-desc">ใช้ Size, Contrast และ Whitespace นำสายตาผู้ใช้สู่ปุ่มสำคัญ</span>
-                <span class="tile-meta">3 นาที</span>
+                <span class="tile-meta"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock ic-sm" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>3 นาที</span>
               </button>
             </div>
           </section>
@@ -967,40 +994,36 @@
             <div class="tile-grid-2x2" data-choice-group="vark">
               <button type="button" class="choice-tile" aria-pressed="false">
                 <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye tile-icon-svg" aria-hidden="true" focusable="false"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
                   <span class="tile-title">ดู</span>
-                  <svg class="tile-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20 6 9 17l-5-5"/>
-                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
                 </span>
                 <span class="tile-desc">ภาพและแผนภาพ</span>
               </button>
 
               <button type="button" class="choice-tile" aria-pressed="false">
                 <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-headphones tile-icon-svg" aria-hidden="true" focusable="false"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path></svg></span>
                   <span class="tile-title">ฟัง</span>
-                  <svg class="tile-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20 6 9 17l-5-5"/>
-                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
                 </span>
                 <span class="tile-desc">เสียงเล่าสั้น 90 วินาที</span>
               </button>
 
               <button type="button" class="choice-tile is-selected" aria-pressed="true">
                 <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open tile-icon-svg" aria-hidden="true" focusable="false"><path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path></svg></span>
                   <span class="tile-title">อ่าน</span>
-                  <svg class="tile-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20 6 9 17l-5-5"/>
-                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
                 </span>
                 <span class="tile-desc">สรุป 1 การ์ด</span>
               </button>
 
               <button type="button" class="choice-tile" aria-pressed="false">
                 <span class="tile-head">
+                  <span class="tile-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-puzzle tile-icon-svg" aria-hidden="true" focusable="false"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"></path></svg></span>
                   <span class="tile-title">ลงมือ</span>
-                  <svg class="tile-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20 6 9 17l-5-5"/>
-                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check tile-check" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>
                 </span>
                 <span class="tile-desc">เกมจับคู่</span>
               </button>
@@ -1009,7 +1032,7 @@
         </div>
 
         <footer class="sticky-footer">
-          <button type="button" class="btn btn-primary">เริ่ม 3 นาทีแรก</button>
+          <button type="button" class="btn btn-primary">เริ่ม 3 นาทีแรก<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right ic-md" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
         </footer>
       </section>
     </div>
@@ -1023,10 +1046,7 @@
         <header class="screen-header">
           <div class="header-top">
             <button type="button" class="back-btn" aria-label="ย้อนกลับ">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m12 19-7-7 7-7"/>
-                <path d="M19 12H5"/>
-              </svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left ic-md" aria-hidden="true" focusable="false"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
             </button>
           </div>
           <div class="header-copy header-copy--wide">
@@ -1147,7 +1167,7 @@
             <div class="example-divider">
               <p class="example-quote" id="prompt-example">คุณคือ Mentor ด้าน UX ช่วยสรุป 3 จุดที่ควรแก้ในหน้าสมัครสมาชิกนี้ ตอบเป็นข้อสั้นๆ ไม่เกิน 80 คำ</p>
               <div class="example-actions">
-                <button type="button" class="btn btn-secondary" data-copy-target="prompt-example">คัดลอก</button>
+                <button type="button" class="btn btn-secondary" data-copy-target="prompt-example"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy ic-sm" aria-hidden="true" focusable="false"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>คัดลอก</button>
               </div>
             </div>
           </article>
@@ -1160,7 +1180,7 @@
         </div>
 
         <footer class="sticky-footer">
-          <button type="button" class="btn btn-primary">ไปสรุปสิ่งที่ได้</button>
+          <button type="button" class="btn btn-primary">ไปสรุปสิ่งที่ได้<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right ic-md" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
         </footer>
       </section>
     </div>
@@ -1185,10 +1205,7 @@
 
           <div class="header-top">
             <button type="button" class="back-btn" aria-label="ย้อนกลับ">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m12 19-7-7 7-7"/>
-                <path d="M19 12H5"/>
-              </svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left ic-md" aria-hidden="true" focusable="false"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
             </button>
           </div>
           <div class="header-copy">
@@ -1286,11 +1303,9 @@
             <p class="record-label">บันทึกการเรียนรู้ · 28 พ.ย. 2569</p>
             <h2 class="record-topic">AI Prompting 101</h2>
             <p class="record-quote">"prompt ที่ดีต้องบอกบทบาท บริบท งาน และรูปแบบผลลัพธ์ให้ชัด"</p>
-            <p class="record-meta">วิธีเรียน: อ่าน · ใช้เวลา 3 นาที</p>
+            <p class="record-meta"><span><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-open ic-sm" aria-hidden="true" focusable="false"><path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path></svg>วิธีเรียน: อ่าน</span><span><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock ic-sm" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>ใช้เวลา 3 นาที</span></p>
             <div class="record-guard">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M20 6 9 17l-5-5"/>
-              </svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-check ic-md" aria-hidden="true" focusable="false"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>
               <span>ตรวจคำและข้อมูลส่วนตัวให้แล้ว</span>
             </div>
           </article>
@@ -1303,8 +1318,8 @@
             </svg>
             <span>ส่งเข้าแชต LINE</span>
           </button>
-          <button type="button" class="btn btn-secondary btn-secondary--full">ไปขั้นถัดไป</button>
-          <button type="button" class="btn-text btn-text--footer">ดูคลังบันทึกของฉัน</button>
+          <button type="button" class="btn btn-secondary btn-secondary--full">ไปขั้นถัดไป<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right ic-md" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+          <button type="button" class="btn-text btn-text--footer"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-library ic-sm" aria-hidden="true" focusable="false"><path d="m16 6 4 14"></path><path d="M12 6v14"></path><path d="M8 8v12"></path><path d="M4 4v16"></path></svg>ดูคลังบันทึกของฉัน</button>
         </footer>
       </section>
     </div>

@@ -91,7 +91,12 @@ Bold (600-700) only for display, headings, buttons, and one highlighted phrase p
 - **Card**: white, 1px `line`, radius 20px, 16px padding. Used for content that must be read as one unit (cheat sheet, record). Not used to wrap a whole section.
 - **Section**: H2 + content, 28px gap between sections. No border, no background.
 - **Mascot + speech bubble**: mascot stands on the page, never inside a card. Bubble is white with a 1px `line` border, `shadow-soft-sm` and a tail.
-- **Icons**: lucide, 20px, stroke 2. Only where the icon carries meaning (play, lock, check, back, send). Remove icons that only decorate a heading.
+- **Icons**: `lucide-react` (same package as the app), stroke 2, three sizes only: 14px (inside the level sticker), 16px (meta rows, small buttons, text buttons), 20px (tiles, primary buttons, back, status lines). Always `aria-hidden` when next to visible text. Use them where they help recognition or action:
+  - topic tiles: one icon per topic (AI Prompting `MessageSquareText`, Finance `PiggyBank`, Git `GitBranch`, UI `PanelsTopLeft`), brand colour, yellow when the tile is selected
+  - VARK tiles: ดู `Eye`, ฟัง `Headphones`, อ่าน `BookOpen`, ลงมือ `Puzzle`
+  - meta: `Clock` for duration, `BookOpen` for learning mode; level sticker `Flame`
+  - actions: back `ArrowLeft`, forward buttons trailing `ArrowRight`, copy `Copy`, archive link `Library`, safety line `ShieldCheck`, selected `Check`
+  - not on section headings or card titles (decoration only); LINE glyph is a brand mark, not lucide
 
 ## 8. Motion
 
