@@ -175,22 +175,8 @@ function topicQuickReplies(): SimulatorQuickReply[] {
   }));
 }
 
-function varkQuizQuickReplies(questionNumber: 1 | 2 | 3): SimulatorQuickReply[] {
-  return [
-    { label: 'ภาพ/แผนภาพ (V)', actionData: `action=quiz&q=${questionNumber}&ans=V` },
-    { label: 'ฟังเล่า/เสียง (A)', actionData: `action=quiz&q=${questionNumber}&ans=A` },
-    { label: 'อ่านสรุปสั้น (R)', actionData: `action=quiz&q=${questionNumber}&ans=R` },
-    { label: 'ลองทำ/จับคู่ (K)', actionData: `action=quiz&q=${questionNumber}&ans=K` }
-  ];
-}
-
-function varkMenuQuickReplies(): SimulatorQuickReply[] {
-  return [
-    { label: 'V: Visual ภาพ', actionData: 'action=set_vark&mode=V' },
-    { label: 'A: Aural เสียง', actionData: 'action=set_vark&mode=A' },
-    { label: 'R: Read อ่าน/เขียน', actionData: 'action=set_vark&mode=R' },
-    { label: 'K: Kinesthetic ทำ', actionData: 'action=set_vark&mode=K' }
-  ];
+function skipQuizQuickReplies(): SimulatorQuickReply[] {
+  return [{ label: 'ข้ามไปเลือกหัวข้อเลย', actionData: 'action=skip_vark_quiz' }];
 }
 
 
@@ -386,11 +372,7 @@ export async function handleLineWebhook(params: {
     eventBundles.push(
       makeBotFlexMessage(
         'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)',
-        buildPdpaFlexMessage(),
-        [
-          { label: 'ยินยอมและไปต่อ', actionData: 'action=pdpa_accept' },
-          { label: 'ดูนโยบาย PDPA', actionData: 'action=pdpa_policy' }
-        ]
+        buildPdpaFlexMessage()
       )
     );
   };
@@ -409,10 +391,7 @@ export async function handleLineWebhook(params: {
       makeBotFlexMessage(
         '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
         buildWelcomeIntroFlexMessage(),
-        [
-          { label: 'เริ่มแบบทดสอบ VARK', actionData: 'action=start_vark_quiz' },
-          { label: 'ดูนโยบาย PDPA', actionData: 'action=pdpa_policy' }
-        ]
+        skipQuizQuickReplies()
       )
     );
   };
@@ -429,7 +408,9 @@ export async function handleLineWebhook(params: {
       quizAnswers: [],
       activeMission: null
     });
-    eventBundles.push(makeBotTextMessage(introText));
+    if (introText.trim()) {
+      eventBundles.push(makeBotTextMessage(introText));
+    }
     eventBundles.push(
       makeBotFlexMessage(
         `เลือกภารกิจ 3 นาที (โหมด ${varkMode}) หรือพิมพ์หัวข้อที่อยากเรียน`,
@@ -514,7 +495,7 @@ export async function handleLineWebhook(params: {
         await sendTopicPicker(
           userHash,
           existingUser.varkMode,
-          `ยินดีต้อนรับกลับมาครับ! โหมดปัจจุบันคือ ${existingUser.varkMode} — เลือกภารกิจจากการ์ดด้านล่าง หรือพิมพ์หัวข้อที่อยากเรียนส่งมาได้เลย`,
+          '',
           eventBundles
         );
       }
@@ -545,9 +526,22 @@ export async function handleLineWebhook(params: {
           makeBotFlexMessage(
             `แบบทดสอบ VARK (1/3): ${quizQuestionText(1)}`,
             buildVarkQuizFlexMessage(1),
-            varkQuizQuickReplies(1)
+            skipQuizQuickReplies()
           )
         );
+      } else if (action === 'skip_vark_quiz') {
+        const defaultMode: VarkMode = existingUser?.varkMode ?? 'V';
+        if (!existingUser) {
+          await params.storage.upsertUser({
+            userHash,
+            varkMode: defaultMode,
+            consentCore: true,
+            consentAi: true,
+            consentAnalytics: false
+          });
+          updatedVarkMode = defaultMode;
+        }
+        await sendTopicPicker(userHash, defaultMode, '', eventBundles);
       } else if (action === 'quiz') {
         const q = search.get('q') || '';
         const ansRaw = (search.get('ans') || '').toUpperCase();
@@ -565,7 +559,7 @@ export async function handleLineWebhook(params: {
             makeBotFlexMessage(
               `แบบทดสอบ VARK (2/3): ${quizQuestionText(2)}`,
               buildVarkQuizFlexMessage(2),
-              varkQuizQuickReplies(2)
+              skipQuizQuickReplies()
             )
           );
         } else if (q === '2') {
@@ -579,7 +573,7 @@ export async function handleLineWebhook(params: {
             makeBotFlexMessage(
               `แบบทดสอบ VARK (3/3): ${quizQuestionText(3)}`,
               buildVarkQuizFlexMessage(3),
-              varkQuizQuickReplies(3)
+              skipQuizQuickReplies()
             )
           );
         } else {
@@ -604,12 +598,7 @@ export async function handleLineWebhook(params: {
         if (!existingUser) {
           await startPdpaFlow(userHash, eventBundles);
         } else {
-          await sendTopicPicker(
-            userHash,
-            existingUser.varkMode,
-            `พร้อมลุยภารกิจ 3 นาทีในโหมด ${existingUser.varkMode}! แตะเลือกจากการ์ดด้านล่าง หรือพิมพ์หัวข้อที่อยากเรียนส่งมาได้เลย`,
-            eventBundles
-          );
+          await sendTopicPicker(userHash, existingUser.varkMode, '', eventBundles);
         }
       } else if (action === 'pick_topic') {
         const topicId = search.get('topicId') || PRESET_TOPICS[0].id;
@@ -631,9 +620,6 @@ export async function handleLineWebhook(params: {
           );
         } else {
           eventBundles.push(
-            makeBotTextMessage(`คุณมี ${proofs.length} Verified Micro-Artifacts ในคลัง (ล่าสุด ${Math.min(5, proofs.length)} ชิ้น):`)
-          );
-          eventBundles.push(
             makeBotFlexMessage(
               `คลัง Skill Proof (${proofs.length} ชิ้น)`,
               buildPortfolioCarouselFlexMessage(proofs, params.env),
@@ -646,8 +632,7 @@ export async function handleLineWebhook(params: {
         eventBundles.push(
           makeBotFlexMessage(
             `เปลี่ยนโหมด VARK (ปัจจุบัน: ${current})`,
-            buildVarkMenuFlexMessage(current),
-            varkMenuQuickReplies()
+            buildVarkMenuFlexMessage(current)
           )
         );
       } else if (action === 'set_vark') {
@@ -668,11 +653,7 @@ export async function handleLineWebhook(params: {
         eventBundles.push(
           makeBotFlexMessage(
             'จัดการข้อมูลส่วนบุคคล & PDPA มาตรา 33',
-            buildPdpaMenuFlexMessage(params.env),
-            [
-              { label: 'ดูคลังข้อมูลฉัน', actionData: 'action=open_portfolio' },
-              { label: 'ลบข้อมูลทั้งหมด', actionData: 'action=pdpa_delete' }
-            ]
+            buildPdpaMenuFlexMessage(params.env)
           )
         );
       } else if (action === 'pdpa_delete') {
@@ -701,19 +682,14 @@ export async function handleLineWebhook(params: {
         eventBundles.push(
           makeBotFlexMessage(
             `เปลี่ยนโหมด VARK (ปัจจุบัน: ${current})`,
-            buildVarkMenuFlexMessage(current),
-            varkMenuQuickReplies()
+            buildVarkMenuFlexMessage(current)
           )
         );
       } else if (lower === 'pdpa' || text.includes('ลบข้อมูล')) {
         eventBundles.push(
           makeBotFlexMessage(
             'จัดการข้อมูลส่วนบุคคล & PDPA มาตรา 33',
-            buildPdpaMenuFlexMessage(params.env),
-            [
-              { label: 'ดูคลังข้อมูลฉัน', actionData: 'action=open_portfolio' },
-              { label: 'ลบข้อมูลทั้งหมด', actionData: 'action=pdpa_delete' }
-            ]
+            buildPdpaMenuFlexMessage(params.env)
           )
         );
       } else if (!existingUser) {
@@ -726,7 +702,7 @@ export async function handleLineWebhook(params: {
             makeBotFlexMessage(
               `แบบทดสอบ VARK (${step}/3): ${quizQuestionText(step)}`,
               buildVarkQuizFlexMessage(step),
-              varkQuizQuickReplies(step)
+              skipQuizQuickReplies()
             )
           );
         } else {
@@ -780,12 +756,7 @@ export async function handleLineWebhook(params: {
           )
         );
       } else if (isCommandOrGreeting(text)) {
-        await sendTopicPicker(
-          userHash,
-          existingUser.varkMode,
-          `พร้อมเรียนต่อในโหมด ${existingUser.varkMode}! แตะเลือกจากการ์ดด้านล่าง หรือพิมพ์หัวข้อที่อยากเรียนส่งมาได้เลย`,
-          eventBundles
-        );
+        await sendTopicPicker(userHash, existingUser.varkMode, '', eventBundles);
       } else {
         await dispatchTopicMission({
           userHash,

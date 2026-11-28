@@ -408,7 +408,7 @@ export function buildWelcomeIntroFlexMessage(): Record<string, unknown> {
       footer: {
         type: 'box',
         layout: 'vertical',
-        paddingAll: '14px',
+        paddingAll: '12px',
         paddingTop: '4px',
         contents: [
           {

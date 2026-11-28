@@ -258,10 +258,11 @@ test('API + Webhook: full lifecycle, Reply-Only (pushCalls: 0), Rich Menu action
   assert.equal(varkMenuRes.status, 200);
   const varkMenuJson = (await varkMenuRes.json()) as {
     pushCalls: number;
-    replies: Array<{ quickReplies?: Array<{ actionData: string }> }>;
+    replies: Array<{ type?: string; flexMessage?: { contents?: { footer?: { contents?: unknown[] } } } }>;
   };
   assert.equal(varkMenuJson.pushCalls, 0);
-  assert.equal(varkMenuJson.replies[0]?.quickReplies?.length, 4);
+  assert.equal(varkMenuJson.replies[0]?.type, 'flex');
+  assert.equal(varkMenuJson.replies[0]?.flexMessage?.contents?.footer?.contents?.length, 4);
 
   const setVarkRes = await app.request('/api/webhook', {
     method: 'POST',
@@ -504,7 +505,7 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
   });
   assert.equal(q1.replies[0]?.type, 'flex');
   assert.ok(q1.replies[0]?.text?.includes('1/3'));
-  assert.equal(q1.replies[0]?.quickReplies?.length, 4);
+  assert.equal(q1.replies[0]?.quickReplies?.[0]?.actionData, 'action=skip_vark_quiz');
 
   // 3. Quiz 1 -> 2 -> 3 (answers: R, V, R => tallied 'R') -> Topic Picker Carousel
   const q2 = await sendSim({
@@ -607,7 +608,7 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     source: { userId: rawLineUserId },
     postback: { data: 'action=open_portfolio' }
   });
-  const portCarousel = portfolioReply.replies[1]?.flexMessage?.contents as {
+  const portCarousel = portfolioReply.replies[0]?.flexMessage?.contents as {
     type?: string;
     contents?: unknown[];
   };
