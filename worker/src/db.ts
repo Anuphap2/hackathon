@@ -28,6 +28,7 @@ export interface UpsertUserInput {
 export type ChatSessionState =
   | 'idle'
   | 'awaiting_pdpa'
+  | 'learning_guide'
   | 'quiz_1'
   | 'quiz_2'
   | 'quiz_3'

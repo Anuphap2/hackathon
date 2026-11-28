@@ -385,10 +385,32 @@ export async function handleLineWebhook(params: {
     });
     eventBundles.push(
       makeBotFlexMessage(
-        'SparkStep · PDPA ม.19 ความยินยอมก่อนเริ่มเรียน 3 นาที/วัน',
+        'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)',
         buildPdpaFlexMessage(),
         [
-          { label: 'ยินยอมและเริ่มเลย', actionData: 'action=pdpa_accept' },
+          { label: 'ยินยอมและไปต่อ', actionData: 'action=pdpa_accept' },
+          { label: 'ดูนโยบาย PDPA', actionData: 'action=pdpa_policy' }
+        ]
+      )
+    );
+  };
+
+  const sendLearningGuide = async (
+    userHash: string,
+    eventBundles: Array<{ sim: SimulatorChatMessage; line: Record<string, unknown> }>
+  ) => {
+    await params.storage.upsertChatSession({
+      userHash,
+      state: 'learning_guide',
+      quizAnswers: [],
+      activeMission: null
+    });
+    eventBundles.push(
+      makeBotFlexMessage(
+        '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
+        buildWelcomeIntroFlexMessage(),
+        [
+          { label: 'เริ่มแบบทดสอบ VARK', actionData: 'action=start_vark_quiz' },
           { label: 'ดูนโยบาย PDPA', actionData: 'action=pdpa_policy' }
         ]
       )
@@ -488,16 +510,6 @@ export async function handleLineWebhook(params: {
     if (event.type === 'follow') {
       if (!existingUser) {
         await startPdpaFlow(userHash, eventBundles);
-        eventBundles.push(
-          makeBotFlexMessage(
-            '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
-            buildWelcomeIntroFlexMessage(),
-            [
-              { label: 'เริ่มแบบทดสอบ VARK', actionData: 'action=pdpa_accept' },
-              { label: 'ดูนโยบาย PDPA', actionData: 'action=pdpa_policy' }
-            ]
-          )
-        );
       } else {
         await sendTopicPicker(
           userHash,
@@ -515,12 +527,14 @@ export async function handleLineWebhook(params: {
           makeBotTextMessage(
             'นโยบาย PDPA SparkStep: 1) เก็บข้อมูลเท่าที่จำเป็น 90 วัน 2) ลบ PII อัตโนมัติก่อนบันทึก 3) ใช้ Gemini Paid Tier ไม่เทรนโมเดล 4) ลบข้อมูลทันทีได้ทุกเมื่อ (มาตรา 33)',
             [
-              { label: 'ยินยอมและเริ่มเลย', actionData: 'action=pdpa_accept' },
+              { label: 'ยินยอมและไปต่อ', actionData: 'action=pdpa_accept' },
               { label: 'ลบข้อมูลทั้งหมด', actionData: 'action=pdpa_delete' }
             ]
           )
         );
       } else if (action === 'pdpa_accept') {
+        await sendLearningGuide(userHash, eventBundles);
+      } else if (action === 'start_vark_quiz') {
         await params.storage.upsertChatSession({
           userHash,
           state: 'quiz_1',
@@ -703,7 +717,9 @@ export async function handleLineWebhook(params: {
           )
         );
       } else if (!existingUser) {
-        if (session?.state === 'quiz_1' || session?.state === 'quiz_2' || session?.state === 'quiz_3') {
+        if (session?.state === 'learning_guide') {
+          await sendLearningGuide(userHash, eventBundles);
+        } else if (session?.state === 'quiz_1' || session?.state === 'quiz_2' || session?.state === 'quiz_3') {
           const step: 1 | 2 | 3 =
             session.state === 'quiz_1' ? 1 : session.state === 'quiz_2' ? 2 : 3;
           eventBundles.push(

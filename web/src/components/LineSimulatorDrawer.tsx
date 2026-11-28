@@ -29,6 +29,7 @@ import {
   getSimulatorMessages,
   subscribeSimUpdates,
 } from '@/lib/liff-client';
+import { PdpaConsentFlexCard } from './PdpaConsentFlexCard';
 import { WelcomeIntroFlexCard } from './WelcomeIntroFlexCard';
 
 interface LineSimulatorDrawerProps {
@@ -245,6 +246,21 @@ function renderFlexPreview(
       ? flex.altText
       : 'Verified Micro-Artifact';
 
+  if (altText.includes('ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA)')) {
+    return (
+      <div className="mt-1.5">
+        <PdpaConsentFlexCard
+          onAccept={() =>
+            opts.onPostback('ยินยอมและดำเนินการต่อ', 'action=pdpa_accept')
+          }
+          onViewPolicy={() =>
+            opts.onPostback('ดูนโยบาย PDPA', 'action=pdpa_policy')
+          }
+        />
+      </div>
+    );
+  }
+
   if (altText.includes('1st-ep (SparkStep)')) {
     return (
       <div className="mt-1.5">
@@ -252,7 +268,7 @@ function renderFlexPreview(
           onStartQuiz={() =>
             opts.onPostback(
               'เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้',
-              'action=pdpa_accept'
+              'action=start_vark_quiz'
             )
           }
         />
@@ -315,21 +331,25 @@ export function LineSimulatorDrawer({
           text: 'สวัสดี! นี่คือเพื่อนคู่เรียน 1st-ep (SparkStep) บน LINE OA Simulator\nระบบใช้ Reply-Only 100% (Push = 0 = ฿0) กด Rich Menu ด้านล่างเพื่อลองสลับ VARK หรือจัดการข้อมูล PDPA ได้ทันที',
           timestamp: now,
         };
-        const introAlt =
-          '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ';
-        const introFlex: SimulatorChatMessage = {
-          id: 'welcome_intro_flex',
+        const pdpaAlt =
+          'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)';
+        const pdpaFlex: SimulatorChatMessage = {
+          id: 'welcome_pdpa_flex',
           sender: 'bot',
           type: 'flex',
-          text: introAlt,
+          text: pdpaAlt,
           flexMessage: {
             type: 'flex',
-            altText: introAlt,
+            altText: pdpaAlt,
             contents: { type: 'bubble' },
           },
+          quickReplies: [
+            { label: 'ยินยอมและไปต่อ', actionData: 'action=pdpa_accept' },
+            { label: 'ดูนโยบาย PDPA', actionData: 'action=pdpa_policy' },
+          ],
           timestamp: now,
         };
-        setMessages([welcome, introFlex]);
+        setMessages([welcome, pdpaFlex]);
       } else {
         setMessages(stored);
       }
@@ -509,13 +529,38 @@ export function LineSimulatorDrawer({
             }
 
             const isUser = msg.sender === 'user';
-            const isWelcomeIntro =
+            const flexAlt =
               msg.type === 'flex' &&
-              Boolean(
-                msg.flexMessage &&
-                  typeof msg.flexMessage.altText === 'string' &&
-                  msg.flexMessage.altText.includes('1st-ep (SparkStep)')
+              msg.flexMessage &&
+              typeof msg.flexMessage.altText === 'string'
+                ? msg.flexMessage.altText
+                : '';
+            const isPdpaConsent = flexAlt.includes(
+              'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA)'
+            );
+            const isWelcomeIntro =
+              !isPdpaConsent && flexAlt.includes('1st-ep (SparkStep)');
+
+            if (isPdpaConsent) {
+              return (
+                <div key={msg.id} className="flex flex-col items-start">
+                  <div className="w-full max-w-[96%]">
+                    <PdpaConsentFlexCard
+                      onAccept={() =>
+                        handleAction('ยินยอมและดำเนินการต่อ', {
+                          postbackData: 'action=pdpa_accept',
+                        })
+                      }
+                      onViewPolicy={() =>
+                        handleAction('ดูนโยบาย PDPA', {
+                          postbackData: 'action=pdpa_policy',
+                        })
+                      }
+                    />
+                  </div>
+                </div>
               );
+            }
 
             if (isWelcomeIntro) {
               return (
@@ -524,7 +569,7 @@ export function LineSimulatorDrawer({
                     <WelcomeIntroFlexCard
                       onStartQuiz={() =>
                         handleAction('เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้', {
-                          postbackData: 'action=pdpa_accept',
+                          postbackData: 'action=start_vark_quiz',
                         })
                       }
                     />

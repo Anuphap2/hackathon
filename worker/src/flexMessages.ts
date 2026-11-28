@@ -420,7 +420,7 @@ export function buildWelcomeIntroFlexMessage(): Record<string, unknown> {
             action: {
               type: 'postback',
               label: 'เริ่มแบบทดสอบ',
-              data: 'action=pdpa_accept',
+              data: 'action=start_vark_quiz',
               displayText: 'เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้'
             },
             contents: [
@@ -449,71 +449,208 @@ export function buildWelcomeIntroFlexMessage(): Record<string, unknown> {
 }
 
 export function buildPdpaFlexMessage(): Record<string, unknown> {
+  const pillHeader = (label: string): Record<string, unknown> => ({
+    type: 'box',
+    layout: 'vertical',
+    backgroundColor: '#FFF839',
+    cornerRadius: '99px',
+    paddingTop: '4px',
+    paddingBottom: '4px',
+    paddingStart: '12px',
+    paddingEnd: '12px',
+    contents: [
+      {
+        type: 'text',
+        text: label,
+        size: 'xs',
+        weight: 'bold',
+        color: '#18181B',
+        align: 'center'
+      }
+    ]
+  });
+
+  const infoColumn = (
+    emoji: string,
+    line1: string,
+    line2: string
+  ): Record<string, unknown> => ({
+    type: 'box',
+    layout: 'vertical',
+    flex: 1,
+    spacing: 'xs',
+    contents: [
+      {
+        type: 'text',
+        text: emoji,
+        size: 'lg',
+        align: 'center'
+      },
+      {
+        type: 'text',
+        text: line1,
+        size: 'xxs',
+        weight: 'bold',
+        color: '#18181B',
+        wrap: true,
+        align: 'center'
+      },
+      {
+        type: 'text',
+        text: line2,
+        size: 'xxs',
+        color: '#52525B',
+        wrap: true,
+        align: 'center'
+      }
+    ]
+  });
+
   return {
     type: 'flex',
-    altText: 'SparkStep · PDPA ม.19 ความยินยอมก่อนเริ่มเรียน 3 นาที/วัน',
+    altText: 'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep (SparkStep)',
     contents: {
       type: 'bubble',
-      size: 'kilo',
+      size: 'mega',
       header: {
         type: 'box',
         layout: 'vertical',
-        backgroundColor: '#06C755',
-        paddingAll: '14px',
+        backgroundColor: '#3A00F8',
+        paddingAll: '18px',
+        spacing: 'sm',
         contents: [
           {
-            type: 'text',
-            text: 'SparkStep · PDPA ม.19',
-            color: '#FFFFFF',
-            weight: 'bold',
-            size: 'xs'
-          },
-          {
-            type: 'text',
-            text: 'เพื่อนคู่เรียน 3 นาที/วัน ใน LINE OA',
-            color: '#FFFFFF',
-            weight: 'bold',
-            size: 'md',
-            wrap: true,
-            margin: 'xs'
+            type: 'box',
+            layout: 'horizontal',
+            alignItems: 'center',
+            spacing: 'md',
+            contents: [
+              {
+                type: 'text',
+                text: '⭐🛡️',
+                size: 'xxl',
+                flex: 0
+              },
+              {
+                type: 'box',
+                layout: 'vertical',
+                flex: 1,
+                spacing: 'xs',
+                contents: [
+                  {
+                    type: 'text',
+                    text: 'ขอความยินยอม',
+                    color: '#FFFFFF',
+                    weight: 'bold',
+                    size: 'lg'
+                  },
+                  {
+                    type: 'text',
+                    text: 'การใช้ข้อมูลส่วนบุคคล',
+                    color: '#FFFFFF',
+                    weight: 'bold',
+                    size: 'md',
+                    wrap: true
+                  },
+                  {
+                    type: 'box',
+                    layout: 'vertical',
+                    backgroundColor: '#FFF839',
+                    cornerRadius: '99px',
+                    paddingTop: '3px',
+                    paddingBottom: '3px',
+                    paddingStart: '12px',
+                    paddingEnd: '12px',
+                    margin: 'xs',
+                    contents: [
+                      {
+                        type: 'text',
+                        text: '(PDPA)',
+                        color: '#18181B',
+                        weight: 'bold',
+                        size: 'sm',
+                        align: 'center'
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
       body: {
         type: 'box',
         layout: 'vertical',
-        spacing: 'sm',
-        backgroundColor: '#FAF8F5',
-        paddingAll: '14px',
+        spacing: 'md',
+        backgroundColor: '#FFFFFF',
+        paddingAll: '16px',
         contents: [
           {
             type: 'text',
-            text: 'ขอความยินยอมก่อนเริ่มแบบทดสอบ VARK สั้น 3 ข้อ:',
+            text: 'เพื่อให้ 1st-ep (SparkStep) ให้บริการการเรียนรู้แบบเฉพาะบุคคล และบันทึกผลงาน (Skill Proof) เราขอความยินยอมในการเก็บและใช้ข้อมูลของคุณ',
             size: 'xs',
             color: '#18181B',
             weight: 'bold',
+            align: 'center',
             wrap: true
           },
+          pillHeader('ข้อมูลที่เก็บ'),
           {
-            type: 'text',
-            text: '• เก็บข้อมูลเท่าที่จำเป็น 90 วัน และลบได้ทันทีตาม ม.33',
-            size: 'xs',
-            color: '#52525B',
-            wrap: true
+            type: 'box',
+            layout: 'horizontal',
+            backgroundColor: '#F0EFFB',
+            cornerRadius: '14px',
+            paddingAll: '10px',
+            spacing: 'xs',
+            contents: [
+              infoColumn('💬', 'ข้อมูลบัญชี LINE', '(เช่น User ID)'),
+              { type: 'separator', color: '#D3CFF4' },
+              infoColumn('📋', 'ผลแบบทดสอบ', 'สไตล์การเรียนรู้ (VARK)'),
+              { type: 'separator', color: '#D3CFF4' },
+              infoColumn('🎓', 'ข้อมูลการเรียนรู้', 'และผลงาน (Skill Proof)')
+            ]
+          },
+          pillHeader('วัตถุประสงค์ในการใช้ข้อมูล'),
+          {
+            type: 'box',
+            layout: 'horizontal',
+            backgroundColor: '#F0EFFB',
+            cornerRadius: '14px',
+            paddingAll: '10px',
+            spacing: 'xs',
+            contents: [
+              infoColumn('🎯', 'ปรับรูปแบบการเรียนรู้', 'ให้เหมาะกับคุณ'),
+              { type: 'separator', color: '#D3CFF4' },
+              infoColumn('📊', 'ติดตามความก้าวหน้า', 'และสะสมผลงาน'),
+              { type: 'separator', color: '#D3CFF4' },
+              infoColumn('✨', 'พัฒนาคุณภาพ', 'การให้บริการ')
+            ]
           },
           {
-            type: 'text',
-            text: '• ลบ PII (เบอร์/อีเมล/บัตรประชาชน) อัตโนมัติก่อนบันทึก',
-            size: 'xs',
-            color: '#52525B',
-            wrap: true
-          },
-          {
-            type: 'text',
-            text: '• Gemini Paid Tier ไม่นำข้อความไปเทรนโมเดล AI',
-            size: 'xs',
-            color: '#52525B',
-            wrap: true
+            type: 'box',
+            layout: 'vertical',
+            backgroundColor: '#FEF9DC',
+            cornerRadius: '14px',
+            paddingAll: '12px',
+            spacing: 'xs',
+            contents: [
+              {
+                type: 'text',
+                text: '📅 เราจะเก็บข้อมูลของคุณไว้สูงสุด 90 วัน',
+                size: 'xs',
+                weight: 'bold',
+                color: '#3A00F8',
+                wrap: true
+              },
+              {
+                type: 'text',
+                text: 'คุณสามารถดูรายละเอียดนโยบายความเป็นส่วนตัวและจัดการหรือลบข้อมูลได้ทุกเมื่อ (PDPA ม.33)',
+                size: 'xxs',
+                color: '#232536',
+                wrap: true
+              }
+            ]
           }
         ]
       },
@@ -521,11 +658,12 @@ export function buildPdpaFlexMessage(): Record<string, unknown> {
         type: 'box',
         layout: 'vertical',
         spacing: 'sm',
-        backgroundColor: '#FAF8F5',
-        paddingAll: '12px',
+        backgroundColor: '#FFFFFF',
+        paddingAll: '14px',
+        paddingTop: '4px',
         contents: [
-          postbackButton('ยินยอมและเริ่มเลย', 'action=pdpa_accept', 'primary', '#06C755'),
-          postbackButton('อ่านนโยบายเพิ่ม', 'action=pdpa_policy', 'secondary')
+          postbackButton('ยินยอมและดำเนินการต่อ', 'action=pdpa_accept', 'primary', '#3A00F8'),
+          postbackButton('อ่านนโยบายความเป็นส่วนตัว', 'action=pdpa_policy', 'secondary')
         ]
       }
     }

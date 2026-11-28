@@ -457,13 +457,14 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     return json;
   };
 
-  // 1. follow -> Welcome Intro Flex + PDPA Art. 19 Flex Card with action=pdpa_accept button
+  // 1. follow -> PDPA Consent Flex Card first (with action=pdpa_accept button)
   const followRes = await sendSim({
     type: 'follow',
     replyToken: 'tok_f',
     source: { userId: rawLineUserId }
   });
-  assert.ok(followRes.replies.length >= 1);
+  assert.equal(followRes.replies.length, 1);
+  assert.ok(followRes.replies[0]?.text?.includes('PDPA'));
   const pdpaReply = followRes.replies.find((r) => {
     const footer = (
       r.flexMessage?.contents as {
@@ -472,14 +473,34 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     )?.footer?.contents;
     return footer?.some((btn) => btn.action?.data === 'action=pdpa_accept');
   });
-  assert.ok(pdpaReply, 'follow should include PDPA Art. 19 Flex Card with action=pdpa_accept');
+  assert.ok(pdpaReply, 'follow should send PDPA Consent Flex Card first with action=pdpa_accept');
 
-  // 2. pdpa_accept -> Quiz 1/3 Flex Card
-  const q1 = await sendSim({
+  // 2. pdpa_accept -> Learning_Guide Flex Card (with action=start_vark_quiz button)
+  const guideRes = await sendSim({
     type: 'postback',
     replyToken: 'tok_p',
     source: { userId: rawLineUserId },
     postback: { data: 'action=pdpa_accept' }
+  });
+  assert.equal(guideRes.replies.length, 1);
+  assert.equal(guideRes.replies[0]?.type, 'flex');
+  assert.ok(guideRes.replies[0]?.text?.includes('1st-ep (SparkStep)'));
+  const guideFooter = (
+    guideRes.replies[0]?.flexMessage?.contents as {
+      footer?: { contents?: Array<{ action?: { data?: string } }> };
+    }
+  )?.footer?.contents;
+  assert.ok(
+    guideFooter?.some((btn) => btn.action?.data === 'action=start_vark_quiz'),
+    'Learning_Guide Flex Card should trigger action=start_vark_quiz'
+  );
+
+  // 2b. start_vark_quiz -> Quiz 1/3 Flex Card
+  const q1 = await sendSim({
+    type: 'postback',
+    replyToken: 'tok_q0',
+    source: { userId: rawLineUserId },
+    postback: { data: 'action=start_vark_quiz' }
   });
   assert.equal(q1.replies[0]?.type, 'flex');
   assert.ok(q1.replies[0]?.text?.includes('1/3'));
