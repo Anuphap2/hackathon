@@ -3,7 +3,11 @@
 import type { AudioScript } from '@/lib/api';
 import { fetchTtsAudioBlob } from '@/lib/api';
 
-const ttsObjectUrlCache = new Map<string, string>();
+const ttsDataUrlCache = new Map<string, string>();
+const MAX_GET_URL_ENCODED_LEN = 6000;
+
+export const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 export function buildSpokenScriptText(params: {
   title: string;
@@ -34,13 +38,36 @@ export function buildSpokenScriptText(params: {
   return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Returns a direct HTTP GET URL for Edge TTS when text fits safely in query string.
+ * Using a direct HTTP URL avoids blob: restrictions and preserves user-gesture play() in LINE WebView.
+ */
+export function buildGetTtsUrl(spokenText: string): string | null {
+  const clean = spokenText.slice(0, 1800).trim();
+  if (!clean) return null;
+  const encoded = encodeURIComponent(clean);
+  if (encoded.length > MAX_GET_URL_ENCODED_LEN) return null;
+  return `/api/tts?text=${encoded}`;
+}
+
+function blobToDataUrl(blob: Blob): Promise<string | null> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      resolve(typeof reader.result === 'string' ? reader.result : null);
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(blob);
+  });
+}
+
 export async function getCachedTtsAudioUrl(
   spokenText: string
 ): Promise<string | null> {
   const key = spokenText.slice(0, 1800).trim();
   if (!key) return null;
 
-  const existing = ttsObjectUrlCache.get(key);
+  const existing = ttsDataUrlCache.get(key);
   if (existing) {
     return existing;
   }
@@ -48,62 +75,9 @@ export async function getCachedTtsAudioUrl(
   const blob = await fetchTtsAudioBlob(key);
   if (!blob) return null;
 
-  const url = URL.createObjectURL(blob);
-  ttsObjectUrlCache.set(key, url);
-  return url;
-}
+  const dataUrl = await blobToDataUrl(blob);
+  if (!dataUrl) return null;
 
-export function isWebSpeechAvailable(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    'speechSynthesis' in window &&
-    typeof window.SpeechSynthesisUtterance === 'function'
-  );
-}
-
-export function stopWebSpeech(): void {
-  if (!isWebSpeechAvailable()) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // Ignore cancellation errors in restricted browsers
-  }
-}
-
-export function speakWithWebSpeech(
-  text: string,
-  options?: {
-    rate?: number;
-    onStart?: () => void;
-    onEnd?: () => void;
-    onError?: () => void;
-  }
-): boolean {
-  if (!isWebSpeechAvailable()) return false;
-  const clean = text.trim();
-  if (!clean) return false;
-
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new window.SpeechSynthesisUtterance(clean);
-    utterance.lang = 'th-TH';
-    utterance.rate = options?.rate ?? 1;
-
-    const voices = window.speechSynthesis.getVoices();
-    const thaiVoice = voices.find((v) =>
-      v.lang.toLowerCase().startsWith('th')
-    );
-    if (thaiVoice) {
-      utterance.voice = thaiVoice;
-    }
-
-    utterance.onstart = () => options?.onStart?.();
-    utterance.onend = () => options?.onEnd?.();
-    utterance.onerror = () => options?.onError?.();
-
-    window.speechSynthesis.speak(utterance);
-    return true;
-  } catch {
-    return false;
-  }
+  ttsDataUrlCache.set(key, dataUrl);
+  return dataUrl;
 }

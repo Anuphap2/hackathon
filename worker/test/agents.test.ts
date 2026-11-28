@@ -992,20 +992,7 @@ test('Interactive Templates: varkMode A -> /play/audio + [[AUDIO_SCRIPT]], V -> 
   assert.ok(matchingMission.tags['[[AUDIO_SCRIPT]]']?.segments.length);
 });
 
-test('TTS: pcm16ToWav writes valid 44-byte RIFF/WAVE header and POST /api/tts returns 503 fallback or 200 audio/wav', async () => {
-  const { pcm16ToWav } = await import('../src/tts.js');
-  const pcm = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
-  const wav = pcm16ToWav(pcm, 24000, 1, 16);
-  assert.equal(wav.byteLength, 44 + 8);
-  assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF');
-  assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE');
-  assert.equal(String.fromCharCode(...wav.slice(12, 16)), 'fmt ');
-  assert.equal(String.fromCharCode(...wav.slice(36, 40)), 'data');
-  const view = new DataView(wav.buffer);
-  assert.equal(view.getUint32(4, true), 36 + 8);
-  assert.equal(view.getUint32(24, true), 24000);
-  assert.equal(view.getUint32(40, true), 8);
-
+test('TTS: POST /api/tts uses Edge TTS only and returns 200 audio/mpeg or 503 when unavailable', async () => {
   const storage = new LocalJsonStorageAdapter(':memory:');
   const edgeTtsApp = createApp({
     storage,
@@ -1023,59 +1010,33 @@ test('TTS: pcm16ToWav writes valid 44-byte RIFF/WAVE header and POST /api/tts re
   });
   assert.equal(mp3Res.status, 200);
   assert.equal(mp3Res.headers.get('Content-Type'), 'audio/mpeg');
+  assert.equal(mp3Res.headers.get('Content-Length'), '4');
   assert.equal(mp3Res.headers.get('X-TTS-Engine'), 'edge');
   const mp3Buf = new Uint8Array(await mp3Res.arrayBuffer());
   assert.deepEqual(Array.from(mp3Buf), [0xff, 0xf3, 0x64, 0xc4]);
 
-  const noKeyApp = createApp({
+  const getMp3Res = await edgeTtsApp.request(
+    `/api/tts?text=${encodeURIComponent('สวัสดี SparkStep')}`
+  );
+  assert.equal(getMp3Res.status, 200);
+  assert.equal(getMp3Res.headers.get('Content-Type'), 'audio/mpeg');
+  assert.equal(getMp3Res.headers.get('Content-Length'), '4');
+  assert.equal(getMp3Res.headers.get('X-TTS-Engine'), 'edge');
+
+  const unavailableApp = createApp({
     storage,
     env: {},
     edgeTtsSynthesize: async () => null
   });
-  const fallbackRes = await noKeyApp.request('/api/tts', {
+  const failRes = await unavailableApp.request('/api/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text: 'สวัสดี SparkStep' })
   });
-  assert.equal(fallbackRes.status, 503);
-  const fallbackJson = (await fallbackRes.json()) as { ok: boolean; fallback: string };
-  assert.equal(fallbackJson.ok, false);
-  assert.equal(fallbackJson.fallback, 'web_speech');
-
-  const liveTtsApp = createApp({
-    storage,
-    env: { GEMINI_API_KEY: 'test-tts-key' },
-    fetchImpl: async () =>
-      new Response(
-        JSON.stringify({
-          candidates: [
-            {
-              content: {
-                parts: [
-                  {
-                    inlineData: {
-                      mimeType: 'audio/L16;codec=pcm;rate=24000',
-                      data: btoa(String.fromCharCode(10, 20, 30, 40))
-                    }
-                  }
-                ]
-              }
-            }
-          ]
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
-  });
-  const wavRes = await liveTtsApp.request('/api/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: 'สวัสดีครับ' })
-  });
-  assert.equal(wavRes.status, 200);
-  assert.equal(wavRes.headers.get('Content-Type'), 'audio/wav');
-  const outBuf = new Uint8Array(await wavRes.arrayBuffer());
-  assert.equal(String.fromCharCode(...outBuf.slice(0, 4)), 'RIFF');
-  assert.equal(outBuf.byteLength, 48);
+  assert.equal(failRes.status, 503);
+  const failJson = (await failRes.json()) as { ok: boolean; error: string };
+  assert.equal(failJson.ok, false);
+  assert.equal(failJson.error, 'edge_tts_unavailable');
 });
 
 test('Webhook Loading Indicator: handleLineWebhook sends /v2/bot/chat/loading/start before replying (pushCalls: 0)', async () => {

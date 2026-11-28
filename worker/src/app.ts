@@ -303,23 +303,18 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     });
   });
 
-  app.post('/api/tts', async (c) => {
-    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body.text !== 'string' || !body.text.trim()) {
-      return c.json({ ok: false, error: 'text is required' }, 400);
-    }
-
-    const env = resolveEnv(c.env);
+  const handleTts = async (text: string, voiceName?: string) => {
     const audio = await synthesizeSpeechAudio({
-      text: body.text,
-      voiceName: typeof body.voiceName === 'string' ? body.voiceName : undefined,
-      env,
-      fetchImpl: options.fetchImpl,
+      text,
+      voiceName,
       edgeTtsSynthesize: options.edgeTtsSynthesize
     });
 
     if (!audio) {
-      return c.json({ ok: false, fallback: 'web_speech' }, 503);
+      return new Response(JSON.stringify({ ok: false, error: 'edge_tts_unavailable' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
 
     const copy = new Uint8Array(audio.bytes.byteLength);
@@ -328,10 +323,31 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       status: 200,
       headers: {
         'Content-Type': audio.contentType,
+        'Content-Length': String(copy.byteLength),
         'X-TTS-Engine': audio.engine,
-        'Cache-Control': 'no-store'
+        'Cache-Control': 'public, max-age=3600'
       }
     });
+  };
+
+  app.get('/api/tts', async (c) => {
+    const text = c.req.query('text');
+    if (!text || !text.trim()) {
+      return c.json({ ok: false, error: 'text is required' }, 400);
+    }
+    const voiceName = c.req.query('voiceName');
+    return handleTts(text, voiceName || undefined);
+  });
+
+  app.post('/api/tts', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body.text !== 'string' || !body.text.trim()) {
+      return c.json({ ok: false, error: 'text is required' }, 400);
+    }
+    return handleTts(
+      body.text,
+      typeof body.voiceName === 'string' ? body.voiceName : undefined
+    );
   });
 
   app.get('/api/webhook', (c) => {

@@ -14,11 +14,10 @@ import {
 } from 'lucide-react';
 import type { AudioScript } from '@/lib/api';
 import {
+  buildGetTtsUrl,
   buildSpokenScriptText,
   getCachedTtsAudioUrl,
-  isWebSpeechAvailable,
-  speakWithWebSpeech,
-  stopWebSpeech,
+  SILENT_WAV_DATA_URI,
 } from '@/lib/tts-client';
 
 export interface AudioStoryPlayerProps {
@@ -43,10 +42,8 @@ export function AudioStoryPlayer({
   const [expanded, setExpanded] = useState(!defaultCollapsed);
   const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'paused'>('idle');
   const [speed, setSpeed] = useState<1 | 1.25>(1);
-  const [engineLabel, setEngineLabel] = useState<'edge' | 'webspeech' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const activeEngineRef = useRef<'edge' | 'webspeech' | null>(null);
 
   const spokenText = useMemo(
     () =>
@@ -64,8 +61,6 @@ export function AudioStoryPlayer({
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
-    stopWebSpeech();
-    activeEngineRef.current = null;
     setStatus('idle');
   };
 
@@ -74,7 +69,6 @@ export function AudioStoryPlayer({
       if (audioRef.current) {
         audioRef.current.pause();
       }
-      stopWebSpeech();
     };
   }, []);
 
@@ -88,90 +82,96 @@ export function AudioStoryPlayer({
     setErrorMsg(null);
     if (!expanded) setExpanded(true);
 
+    const audio = audioRef.current;
+    if (!audio) return;
+
     if (status === 'playing') {
-      if (activeEngineRef.current === 'edge' && audioRef.current) {
-        audioRef.current.pause();
-        setStatus('paused');
-      } else {
-        stopWebSpeech();
+      audio.pause();
+      setStatus('paused');
+      return;
+    }
+
+    if (status === 'paused' && audio.src) {
+      audio.playbackRate = speed;
+      try {
+        await audio.play();
+        setStatus('playing');
+      } catch {
         setStatus('idle');
+        setErrorMsg('ไม่สามารถเล่นเสียงต่อได้ กรุณากดฟังใหม่อีกครั้ง');
       }
       return;
     }
 
-    if (
-      status === 'paused' &&
-      activeEngineRef.current === 'edge' &&
-      audioRef.current
-    ) {
-      audioRef.current.playbackRate = speed;
-      await audioRef.current.play().catch(() => {
+    const bindHandlers = () => {
+      audio.onplaying = () => {
+        setStatus('playing');
+      };
+      audio.onended = () => {
         setStatus('idle');
-      });
-      setStatus('playing');
-      return;
-    }
+      };
+      audio.onerror = () => {
+        setStatus('idle');
+        setErrorMsg('ไม่สามารถเล่นไฟล์เสียง Edge TTS ได้ กรุณาลองกดฟังใหม่อีกครั้ง');
+      };
+    };
 
-    setStatus('loading');
-    const url = await getCachedTtsAudioUrl(spokenText);
-
-    if (url) {
+    const directGetUrl = buildGetTtsUrl(spokenText);
+    if (directGetUrl) {
       try {
-        if (!audioRef.current) {
-          audioRef.current = new Audio();
+        setStatus('loading');
+        bindHandlers();
+        if (!audio.src || !audio.src.endsWith(directGetUrl)) {
+          audio.src = directGetUrl;
+        } else if (audio.error) {
+          audio.src = directGetUrl;
         }
-        const audio = audioRef.current;
-        audio.src = url;
         audio.playbackRate = speed;
-        audio.onended = () => {
-          setStatus('idle');
-        };
-        audio.onerror = () => {
-          setStatus('idle');
-        };
-        activeEngineRef.current = 'edge';
-        setEngineLabel('edge');
         await audio.play();
         setStatus('playing');
         return;
       } catch {
-        // Fall through seamlessly to Web Speech API
-      }
-    }
-
-    if (isWebSpeechAvailable()) {
-      activeEngineRef.current = 'webspeech';
-      setEngineLabel('webspeech');
-      const started = speakWithWebSpeech(spokenText, {
-        rate: speed,
-        onStart: () => setStatus('playing'),
-        onEnd: () => setStatus('idle'),
-        onError: () => setStatus('idle'),
-      });
-      if (started) {
-        setStatus('playing');
+        setStatus('idle');
+        setErrorMsg('ไม่สามารถเล่นเสียง Edge TTS บนเบราว์เซอร์นี้ได้ กรุณาลองกดฟังใหม่อีกครั้ง');
         return;
       }
     }
 
+    // Long text fallback: unlock audio synchronously on user tap for iOS/LINE WebView, then load data URL via POST.
+    setStatus('loading');
+    try {
+      audio.src = SILENT_WAV_DATA_URI;
+      await audio.play().catch(() => {});
+    } catch {
+      // Ignore unlock failure
+    }
+
+    const dataUrl = await getCachedTtsAudioUrl(spokenText);
+    if (dataUrl) {
+      try {
+        bindHandlers();
+        audio.src = dataUrl;
+        audio.playbackRate = speed;
+        await audio.play();
+        setStatus('playing');
+        return;
+      } catch {
+        // Handled below
+      }
+    }
+
     setStatus('idle');
-    setErrorMsg('เบราว์เซอร์นี้ไม่รองรับการเล่นเสียงอัตโนมัติ คุณสามารถอ่านบทสนทนาที่สรุปไว้ด้านล่างได้ทันที');
+    setErrorMsg('ไม่สามารถโหลดเสียง Edge TTS ได้ กรุณาลองกดฟังใหม่อีกครั้ง');
   };
 
   const toggleSpeed = () => {
     const next: 1 | 1.25 = speed === 1 ? 1.25 : 1;
     setSpeed(next);
-    if (status === 'playing' && activeEngineRef.current === 'webspeech') {
-      speakWithWebSpeech(spokenText, {
-        rate: next,
-        onEnd: () => setStatus('idle'),
-        onError: () => setStatus('idle'),
-      });
-    }
   };
 
   return (
     <section className="rounded-2xl border border-[#E7E1D4] bg-white shadow-xs overflow-hidden">
+      <audio ref={audioRef} playsInline preload="none" className="hidden" />
       {/* Header / Controls Bar */}
       <div className="bg-[#FAF8F5] px-4 py-3 flex items-center justify-between gap-2 border-b border-[#E7E1D4]/70">
         <button
@@ -188,9 +188,7 @@ export function AudioStoryPlayer({
               {status === 'loading'
                 ? 'กำลังเตรียมเสียง...'
                 : status === 'playing'
-                  ? engineLabel === 'edge'
-                    ? 'กำลังเล่นเสียง Edge TTS'
-                    : 'กำลังอ่านออกเสียง (Web Speech)'
+                  ? 'กำลังเล่นเสียง Edge TTS'
                   : 'กดฟังสรุปสไตล์เพื่อนเล่าให้ฟัง'}
             </p>
           </div>
