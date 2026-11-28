@@ -110,8 +110,8 @@ export function getStoredUserHash(): string {
 }
 
 export function getStoredDisplayName(): string {
-  if (!isBrowser()) return 'ผู้เรียน SparkStep';
-  return window.localStorage.getItem(DISPLAY_NAME_KEY) || 'ผู้เรียน SparkStep';
+  if (!isBrowser()) return 'ผู้เรียน 1st-ep';
+  return window.localStorage.getItem(DISPLAY_NAME_KEY) || 'ผู้เรียน 1st-ep';
 }
 
 export function setStoredDisplayName(name: string): void {
@@ -173,7 +173,7 @@ export async function initLiff(): Promise<LiffInitResult> {
   if (!isBrowser()) {
     return {
       userHash: isLiffConfigured() ? '' : 'u_demo_ssr',
-      displayName: 'ผู้เรียน SparkStep',
+      displayName: 'ผู้เรียน 1st-ep',
       isMock: !isLiffConfigured(),
     };
   }

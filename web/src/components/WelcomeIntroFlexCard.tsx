@@ -12,7 +12,7 @@ export function WelcomeIntroFlexCard({ onStartQuiz }: WelcomeIntroFlexCardProps)
     <div className="w-full rounded-[22px] overflow-hidden shadow-md bg-white border border-[#E5E7F5]">
       <img
         src="/images/learning-guide.png"
-        alt="1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ"
+        alt="1st-ep · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ"
         className="w-full h-auto block select-none"
       />
       <div className="px-3.5 pb-3.5 pt-2.5 bg-white border-t border-[#F0EFFB]">

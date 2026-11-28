@@ -192,7 +192,7 @@ export class D1StorageAdapter implements StorageAdapter {
     const expiresAt = addDaysIso(nowDate, RETENTION_DAYS);
     const existing = await this.getUser(input.userHash);
 
-    const displayName = input.displayName?.trim() || existing?.displayName || 'ผู้เรียน SparkStep';
+    const displayName = input.displayName?.trim() || existing?.displayName || 'ผู้เรียน 1st-ep';
     const consentCore = input.consentCore ? 1 : 0;
     const consentAi = (input.consentAi ?? existing?.consentAi ?? false) ? 1 : 0;
     const consentAnalytics = (input.consentAnalytics ?? existing?.consentAnalytics ?? false) ? 1 : 0;
@@ -617,7 +617,7 @@ export class LocalJsonStorageAdapter implements StorageAdapter {
       const user: UserProfile = {
         userHash: input.userHash,
         displayName:
-          input.displayName?.trim() || activeExisting?.displayName || 'ผู้เรียน SparkStep',
+          input.displayName?.trim() || activeExisting?.displayName || 'ผู้เรียน 1st-ep',
         varkMode: input.varkMode,
         consentCore: Boolean(input.consentCore),
         consentAi: input.consentAi ?? activeExisting?.consentAi ?? false,
@@ -649,7 +649,7 @@ export class LocalJsonStorageAdapter implements StorageAdapter {
           }
         : {
             userHash,
-            displayName: 'ผู้เรียน SparkStep',
+            displayName: 'ผู้เรียน 1st-ep',
             varkMode,
             consentCore: true,
             consentAi: false,

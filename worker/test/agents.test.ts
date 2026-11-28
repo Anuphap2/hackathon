@@ -493,7 +493,7 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
   });
   assert.equal(guideRes.replies.length, 1);
   assert.equal(guideRes.replies[0]?.type, 'flex');
-  assert.ok(guideRes.replies[0]?.text?.includes('1st-ep (SparkStep)'));
+  assert.ok(guideRes.replies[0]?.text?.includes('1st-ep · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที'));
   const guideFooter = (
     guideRes.replies[0]?.flexMessage?.contents as {
       footer?: { contents?: Array<{ action?: { data?: string } }> };
