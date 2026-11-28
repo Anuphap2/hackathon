@@ -420,7 +420,7 @@ export function buildWelcomeIntroFlexMessage(): Record<string, unknown> {
             action: {
               type: 'postback',
               label: 'เริ่มแบบทดสอบ',
-              data: 'action=start_mission',
+              data: 'action=pdpa_accept',
               displayText: 'เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้'
             },
             contents: [

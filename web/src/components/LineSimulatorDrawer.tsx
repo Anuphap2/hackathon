@@ -29,6 +29,7 @@ import {
   getSimulatorMessages,
   subscribeSimUpdates,
 } from '@/lib/liff-client';
+import { WelcomeIntroFlexCard } from './WelcomeIntroFlexCard';
 
 interface LineSimulatorDrawerProps {
   open: boolean;
@@ -244,6 +245,21 @@ function renderFlexPreview(
       ? flex.altText
       : 'Verified Micro-Artifact';
 
+  if (altText.includes('1st-ep (SparkStep)')) {
+    return (
+      <div className="mt-1.5">
+        <WelcomeIntroFlexCard
+          onStartQuiz={() =>
+            opts.onPostback(
+              'เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้',
+              'action=pdpa_accept'
+            )
+          }
+        />
+      </div>
+    );
+  }
+
   if (contents.type === 'carousel' && Array.isArray(contents.contents)) {
     const bubbles = contents.contents.filter(
       (item): item is Record<string, unknown> =>
@@ -291,14 +307,29 @@ export function LineSimulatorDrawer({
     const sync = () => {
       const stored = getSimulatorMessages();
       if (stored.length === 0) {
+        const now = new Date().toISOString();
         const welcome: SimulatorChatMessage = {
           id: 'welcome_bot',
           sender: 'bot',
           type: 'text',
           text: 'สวัสดี! นี่คือเพื่อนคู่เรียน 1st-ep (SparkStep) บน LINE OA Simulator\nระบบใช้ Reply-Only 100% (Push = 0 = ฿0) กด Rich Menu ด้านล่างเพื่อลองสลับ VARK หรือจัดการข้อมูล PDPA ได้ทันที',
-          timestamp: new Date().toISOString(),
+          timestamp: now,
         };
-        setMessages([welcome]);
+        const introAlt =
+          '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ';
+        const introFlex: SimulatorChatMessage = {
+          id: 'welcome_intro_flex',
+          sender: 'bot',
+          type: 'flex',
+          text: introAlt,
+          flexMessage: {
+            type: 'flex',
+            altText: introAlt,
+            contents: { type: 'bubble' },
+          },
+          timestamp: now,
+        };
+        setMessages([welcome, introFlex]);
       } else {
         setMessages(stored);
       }
@@ -478,6 +509,30 @@ export function LineSimulatorDrawer({
             }
 
             const isUser = msg.sender === 'user';
+            const isWelcomeIntro =
+              msg.type === 'flex' &&
+              Boolean(
+                msg.flexMessage &&
+                  typeof msg.flexMessage.altText === 'string' &&
+                  msg.flexMessage.altText.includes('1st-ep (SparkStep)')
+              );
+
+            if (isWelcomeIntro) {
+              return (
+                <div key={msg.id} className="flex flex-col items-start">
+                  <div className="w-full max-w-[96%]">
+                    <WelcomeIntroFlexCard
+                      onStartQuiz={() =>
+                        handleAction('เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้', {
+                          postbackData: 'action=pdpa_accept',
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div
                 key={msg.id}

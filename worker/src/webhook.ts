@@ -487,13 +487,17 @@ export async function handleLineWebhook(params: {
 
     if (event.type === 'follow') {
       if (!existingUser) {
+        await startPdpaFlow(userHash, eventBundles);
         eventBundles.push(
           makeBotFlexMessage(
             '1st-ep (SparkStep) · เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที ที่เหมาะกับสไตล์ VARK ของคุณ',
-            buildWelcomeIntroFlexMessage()
+            buildWelcomeIntroFlexMessage(),
+            [
+              { label: 'เริ่มแบบทดสอบ VARK', actionData: 'action=pdpa_accept' },
+              { label: 'ดูนโยบาย PDPA', actionData: 'action=pdpa_policy' }
+            ]
           )
         );
-        await startPdpaFlow(userHash, eventBundles);
       } else {
         await sendTopicPicker(
           userHash,
