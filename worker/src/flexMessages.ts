@@ -128,7 +128,7 @@ export function buildWelcomeIntroFlexMessage(
         type: 'image',
         url: imageUrl,
         size: 'full',
-        aspectRatio: '477:523',
+        aspectRatio: '1:1',
         aspectMode: 'cover'
       },
       footer: {
@@ -165,7 +165,7 @@ export function buildPdpaFlexMessage(
         type: 'image',
         url: imageUrl,
         size: 'full',
-        aspectRatio: '477:523',
+        aspectRatio: '1293:1216',
         aspectMode: 'cover'
       },
       footer: {
