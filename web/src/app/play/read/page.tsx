@@ -17,7 +17,6 @@ import {
   Headphones,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { MiniGameArcade } from '@/components/MiniGameArcade';
 import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
 import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
@@ -322,8 +321,6 @@ export default function ReadPlayPage() {
         <div className="px-1">
           <StarCharacter mood="idle" size="sm" speech={cheerText} />
         </div>
-
-        <MiniGameArcade mission={mission} defaultGame="flashcards" />
 
         <MissionSourcesCard mission={mission} />
 
