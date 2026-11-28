@@ -8,6 +8,8 @@ export interface SparkLoadingScreenProps {
   title?: string;
   statusLine1?: string;
   statusLine2?: string;
+  stepCurrent?: number;
+  stepTotal?: number;
   progress?: number;
   errorDetail?: string | null;
   onRetry?: () => void;
@@ -20,6 +22,8 @@ export function SparkLoadingScreen({
   title,
   statusLine1,
   statusLine2,
+  stepCurrent,
+  stepTotal,
   progress,
   errorDetail,
   onRetry,
@@ -40,7 +44,7 @@ export function SparkLoadingScreen({
   const resolvedLine1 =
     statusLine1 ??
     (isReady
-      ? 'เชื่อมต่อ LINE MINI App เรียบร้อยแล้ว'
+      ? 'เชื่อมต่อ LINE เรียบร้อยแล้ว'
       : isError
         ? 'ไม่สามารถโหลด LINE ID ได้ในขณะนี้'
         : 'กำลังเชื่อมต่อ LINE MINI App');
@@ -807,6 +811,22 @@ export function SparkLoadingScreen({
                 />
               )}
             </g>
+            {typeof stepCurrent === 'number' && typeof stepTotal === 'number' && stepTotal > 0 && (
+              <g id="step-counter-badge">
+                <rect x="305" y="814" width="140" height="44" rx="22" fill="#EBE5FF" />
+                <text
+                  x="375"
+                  y="844"
+                  textAnchor="middle"
+                  fill="#3A00F8"
+                  className="font-en"
+                  fontSize="24"
+                  fontWeight="900"
+                >
+                  {`${Math.min(stepCurrent, stepTotal)} / ${stepTotal}`}
+                </text>
+              </g>
+            )}
           </g>
         </svg>
 
