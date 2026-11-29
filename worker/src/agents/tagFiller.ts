@@ -24,6 +24,7 @@ import type { StorageAdapter } from '../db.js';
 import type { WorkerEnv } from '../env.js';
 import { getEnvValue } from '../env.js';
 import type { CurriculumRouteResult } from './curriculumRouter.js';
+import { chatHeaders, chatTimeoutMs, resolveChatProvider, type ChatProvider } from './chatProvider.js';
 import { getFallbackTags } from './fallbackCache.js';
 import { researchRealTopic, type ResearchDossier } from './researcher.js';
 
@@ -504,7 +505,7 @@ function parseJsonResponse(rawText: string, templateType: TemplateType): Mission
 async function tryGroqSynthesize(
   route: CurriculumRouteResult,
   dossier: ResearchDossier,
-  apiKey: string,
+  provider: ChatProvider,
   model: string,
   timeoutMs: number,
   fetchImpl: typeof fetch
@@ -513,12 +514,9 @@ async function tryGroqSynthesize(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+    const response = await fetchImpl(provider.url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`
-      },
+      headers: chatHeaders(provider),
       signal: controller.signal,
       body: JSON.stringify({
         model,
@@ -533,7 +531,8 @@ async function tryGroqSynthesize(
             content: buildSynthesizerPrompt(route, dossier)
           }
         ],
-        reasoning_effort: 'medium',
+        // OpenRouter takes a unified `reasoning` object; low effort keeps free models within the time budget
+        ...(provider.name === 'openrouter' ? { reasoning: { effort: 'low' } } : { reasoning_effort: 'medium' }),
         response_format: { type: 'json_object' },
         max_tokens: 2400,
         temperature: 0.45
@@ -672,6 +671,7 @@ async function refineTagsWithCritic(params: {
   issues: string[];
   route: CurriculumRouteResult;
   provider: 'groq' | 'gemini';
+  chat?: ChatProvider;
   apiKey: string;
   model: string;
   timeoutMs: number;
@@ -687,13 +687,10 @@ ${JSON.stringify(params.draft)}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), params.timeoutMs);
   try {
-    if (params.provider === 'groq') {
-      const res = await params.fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+    if (params.provider === 'groq' && params.chat) {
+      const res = await params.fetchImpl(params.chat!.url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${params.apiKey}`
-        },
+        headers: chatHeaders(params.chat!),
         signal: controller.signal,
         body: JSON.stringify({
           model: params.model,
@@ -799,8 +796,10 @@ export async function fillMissionTags(
     }
   }
 
-  const groqKey = options.forceFallback ? undefined : getEnvValue(options.env, 'GROQ_API_KEY');
-  const groqModel = getEnvValue(options.env, 'GROQ_MODEL') || DEFAULT_GROQ_MODEL;
+  // OpenAI-compatible text-gen slot: OpenRouter if configured, otherwise Groq
+  const chat = options.forceFallback ? null : resolveChatProvider(options.env, DEFAULT_GROQ_MODEL);
+  const groqKey = chat?.apiKey;
+  const groqModel = chat?.model ?? DEFAULT_GROQ_MODEL;
   const geminiKey = options.forceFallback ? undefined : getEnvValue(options.env, 'GEMINI_API_KEY');
   const geminiModel = getEnvValue(options.env, 'GEMINI_MODEL') || DEFAULT_GEMINI_MODEL;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -833,19 +832,19 @@ export async function fillMissionTags(
   let usedProvider: 'groq' | 'gemini' | 'fallback_cache' = 'fallback_cache';
   let synthesizerLabel = 'fallback_cache';
 
-  if (groqKey) {
+  if (chat) {
     const groqTags = await tryGroqSynthesize(
       route,
       dossier,
-      groqKey,
+      chat,
       groqModel,
-      timeoutMs,
+      chatTimeoutMs(chat, timeoutMs, options.env),
       fetchImpl
     );
     if (groqTags) {
       tags = backfillRichOptionalTags(groqTags, fallbackTags, route.templateType, route.episodeFormat);
       usedProvider = 'groq';
-      synthesizerLabel = `groq:${groqModel}`;
+      synthesizerLabel = `${chat.name}:${groqModel}`;
     }
   }
 
@@ -882,6 +881,7 @@ export async function fillMissionTags(
         issues: critique.issues,
         route,
         provider: usedProvider,
+        chat: chat ?? undefined,
         apiKey: activeKey,
         model: activeModel,
         timeoutMs: Math.min(timeoutMs, 8000),

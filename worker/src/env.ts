@@ -5,6 +5,12 @@ export interface WorkerEnv {
   GEMINI_SEARCH_MODEL?: string;
   GROQ_API_KEY?: string;
   GROQ_MODEL?: string;
+  /** Text generation via OpenRouter (OpenAI-compatible). When set, it replaces the Groq slot. */
+  OPENROUTER_API_KEY?: string;
+  OPENROUTER_MODEL?: string;
+  OPENROUTER_SITE_URL?: string;
+  OPENROUTER_ALLOW_PAID?: string;
+  OPENROUTER_TIMEOUT_MS?: string;
   LINE_CHANNEL_ACCESS_TOKEN?: string;
   LINE_CHANNEL_ID?: string;
   LINE_CHANNEL_SECRET?: string;

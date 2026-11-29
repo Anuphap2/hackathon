@@ -2,6 +2,7 @@ import type { MissionTagPayload, ProofArtifact, TemplateType, VarkMode } from '@
 import { addDaysIso, RETENTION_DAYS } from '../db.js';
 import type { WorkerEnv } from '../env.js';
 import { getEnvValue } from '../env.js';
+import { chatHeaders, chatMaxTokens, chatTimeoutMs, resolveChatProvider } from './chatProvider.js';
 import { buildStandardFlexMessage } from '../flexMessages.js';
 
 export interface PiiRedactionResult {
@@ -231,8 +232,10 @@ async function generateLlmAuditFeedback(params: {
   fetchImpl: typeof fetch;
   timeoutMs: number;
 }): Promise<string | null> {
-  const groqKey = getEnvValue(params.env, 'GROQ_API_KEY');
-  const groqModel = getEnvValue(params.env, 'GROQ_MODEL') || 'openai/gpt-oss-20b';
+  // OpenAI-compatible text-gen slot: OpenRouter if configured, otherwise Groq
+  const chat = resolveChatProvider(params.env);
+  const groqKey = chat?.apiKey;
+  const groqModel = chat?.model ?? 'openai/gpt-oss-20b';
   const geminiKey = getEnvValue(params.env, 'GEMINI_API_KEY');
   const geminiModel = getEnvValue(params.env, 'GEMINI_MODEL') || 'gemini-3.5-flash-lite';
 
@@ -249,16 +252,13 @@ Evaluate the learner's ACTUAL summary honestly against the Topic and Reference f
 
 Write 2-3 friendly, clear Thai sentences (review + actionable advice). Plain text only, no markdown.`;
 
-  if (groqKey) {
+  if (chat) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), chatTimeoutMs(chat, params.timeoutMs, params.env));
     try {
-      const res = await params.fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+      const res = await params.fetchImpl(chat.url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${groqKey}`
-        },
+        headers: chatHeaders(chat),
         signal: controller.signal,
         body: JSON.stringify({
           model: groqModel,
@@ -270,8 +270,8 @@ Write 2-3 friendly, clear Thai sentences (review + actionable advice). Plain tex
             },
             { role: 'user', content: userPrompt }
           ],
-          reasoning_effort: 'low',
-          max_tokens: 240,
+          ...(chat.name === 'openrouter' ? { reasoning: { effort: 'low' } } : { reasoning_effort: 'low' }),
+          max_tokens: chatMaxTokens(chat, 240),
           temperature: 0.3
         })
       });
