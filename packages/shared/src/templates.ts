@@ -108,3 +108,31 @@ export function renderTagTemplate(
     return String(val);
   });
 }
+
+/**
+ * Extracts the parent roadmap topic title from a step-decorated mission title.
+ * Examples:
+ * - "Topic — ขั้นที่ 2: Step" -> "Topic"
+ * - "Topic (ขั้นที่ 2)" -> "Topic"
+ * - "Lv.2 Step — Topic" -> "Topic"
+ */
+export function extractBaseRoadmapTitle(rawTitle: string): string {
+  const trimmed = rawTitle.trim();
+  if (!trimmed) return '';
+
+  const stepPrefixMatch = trimmed.match(
+    /^(?:Lv\.?\s*\d+|ขั้นที่\s*\d+)\b.*?\s[-–—]\s+(.+)$/i
+  );
+  if (stepPrefixMatch?.[1]?.trim()) {
+    return stepPrefixMatch[1].trim();
+  }
+
+  const stepSuffixMatch = trimmed.match(
+    /^(.+?)\s*(?:[-–—]\s*ขั้นที่\s*\d+(?:\s*[:：].*)?|\(\s*ขั้นที่\s*\d+\s*\))$/i
+  );
+  if (stepSuffixMatch?.[1]?.trim()) {
+    return stepSuffixMatch[1].trim();
+  }
+
+  return trimmed;
+}

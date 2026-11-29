@@ -19,6 +19,8 @@ import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
 import { StarCharacter } from '@/components/StarCharacter';
 import {
   attachRoadmapContextToMission,
+  buildPlayUrl,
+  extractBaseRoadmapTitle,
   fetchRoadmap,
   generateMission,
   getUser,
@@ -145,10 +147,7 @@ function RoadmapPageContent() {
             : undefined;
         topicTitleParam = storedTopic.topicTitle;
       } else if (active?.tags?.['[[TOPIC_TITLE]]']) {
-        const rawTitle = active.tags['[[TOPIC_TITLE]]'];
-        topicTitleParam = rawTitle.includes(' — ')
-          ? rawTitle.split(' — ').slice(1).join(' — ').trim()
-          : rawTitle;
+        topicTitleParam = extractBaseRoadmapTitle(active.tags['[[TOPIC_TITLE]]']);
       } else {
         topicIdParam = 'personal-finance-503020';
       }
@@ -190,14 +189,32 @@ function RoadmapPageContent() {
         ]);
         profileRes = prof;
         roadmapRes = rm;
-      } catch {
-        // Fallback cleanly to demo userHash if LIFF token is unavailable/expired in external browser
-        setUserHash(safeDemoHash);
-        roadmapRes = await fetchRoadmap({
-          topicId: topicIdParam,
-          topicTitle: topicTitleParam,
-          userHash: safeDemoHash,
-        });
+      } catch (firstErr) {
+        if (liffRes.userHash) {
+          // Try refreshing LIFF tokens once before failing so authenticated users never silently lose progress to u_demo_guest
+          const refreshed = await initLiff().catch(() => null);
+          const retryHash = refreshed?.userHash || liffRes.userHash;
+          const [prof, rm] = await Promise.all([
+            getUser(retryHash).catch(() => null),
+            fetchRoadmap({
+              topicId: topicIdParam,
+              topicTitle: topicTitleParam,
+              userHash: retryHash,
+            }),
+          ]).catch(() => {
+            throw firstErr;
+          });
+          profileRes = prof;
+          roadmapRes = rm;
+        } else {
+          // Fallback cleanly to demo userHash if LIFF session is unavailable in external browser
+          setUserHash(safeDemoHash);
+          roadmapRes = await fetchRoadmap({
+            topicId: topicIdParam,
+            topicTitle: topicTitleParam,
+            userHash: safeDemoHash,
+          });
+        }
       }
 
       if (profileRes) {
@@ -276,9 +293,10 @@ function RoadmapPageContent() {
         stepTitle: step.title,
         stepGoal: step.goal,
       };
+      const enrichedMission = attachRoadmapContextToMission(mission, roadmapCtx);
       saveActiveRoadmapContext(roadmapCtx);
-      saveActiveMission(attachRoadmapContextToMission(mission, roadmapCtx));
-      router.push(mission.route);
+      saveActiveMission(enrichedMission);
+      router.push(buildPlayUrl(enrichedMission, roadmapCtx));
     } catch (err) {
       setActionError(
         err instanceof Error

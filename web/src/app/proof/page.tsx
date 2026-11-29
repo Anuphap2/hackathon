@@ -32,12 +32,14 @@ import {
   attachRoadmapContextToMission,
   buildPlayFallbackGeneratePayload,
   buildRoadmapUrl,
+  extractBaseRoadmapTitle,
   extractMissionRoadmapContext,
   generateMission,
   getActiveMission,
   loadActiveRoadmapContext,
   parsePlayQueryParams,
   saveActiveRoadmapContext,
+  shouldReuseLoadedMission,
   submitProof,
   type MissionTagPayload,
   type NextCuriosityPath,
@@ -87,24 +89,27 @@ export default function ProofPage() {
         query.topicId || query.topicTitle || query.step !== undefined
           ? {
               topicId: query.topicId,
-              topicTitle: query.topicTitle,
+              topicTitle: query.topicTitle
+                ? extractBaseRoadmapTitle(query.topicTitle)
+                : undefined,
               step: query.step,
             }
           : null;
+      const canReuseLoaded = Boolean(loaded && shouldReuseLoadedMission(loaded, query));
 
-      if (loaded) {
+      if (loaded && canReuseLoaded) {
         const resolvedCtx = extractMissionRoadmapContext(
           loaded,
-          storedCtx || queryCtx
+          queryCtx || storedCtx
         );
         const enriched = attachRoadmapContextToMission(loaded, resolvedCtx);
         if (!cancelled) {
           setMission(enriched);
           setRoadmapCtx(resolvedCtx);
         }
-      } else if (storedCtx || queryCtx) {
+      } else if (queryCtx || storedCtx) {
         if (!cancelled) {
-          setRoadmapCtx(storedCtx || queryCtx);
+          setRoadmapCtx(queryCtx || storedCtx);
         }
       }
 
@@ -114,7 +119,7 @@ export default function ProofPage() {
           liffRes.userHash || getStoredUserHash() || 'u_demo_guest';
         if (!cancelled) setUserHash(activeHash);
 
-        if (!loaded) {
+        if (!canReuseLoaded) {
           if (!query.topicId && !query.topicTitle && query.step === undefined) {
             const serverMission = await getActiveMission(activeHash);
             if (serverMission && !cancelled) {
@@ -501,10 +506,10 @@ export default function ProofPage() {
                     topicTitle:
                       artifact.roadmapTopicTitle ||
                       activeRoadmapCtx?.topicTitle ||
-                      artifact.topicTitle,
+                      extractBaseRoadmapTitle(artifact.topicTitle),
                     step: artifact.roadmapStep ?? activeRoadmapCtx?.step,
                   },
-                  artifact.topicTitle
+                  extractBaseRoadmapTitle(artifact.topicTitle)
                 )}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-white shadow-2xs text-ink py-3 px-4 text-xs font-bold hover:bg-surface-2 hover:text-brand transition-colors min-h-[44px]"
               >

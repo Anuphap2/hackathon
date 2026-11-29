@@ -212,6 +212,8 @@ export interface ProofArtifact {
   userHash: string;
   missionId: string;
   topicId?: string;
+  roadmapTopicId?: string;
+  roadmapTopicTitle?: string;
   roadmapStep?: number;
   topicTitle: string;
   templateType: TemplateType;

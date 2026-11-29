@@ -71,8 +71,10 @@ export {
   EPISODE_FORMAT_META,
   PRESET_TOPICS,
   TEMPLATE_TO_ROUTE,
+  extractBaseRoadmapTitle,
   renderTagTemplate,
 } from '@sparkstep/shared';
+import { extractBaseRoadmapTitle } from '@sparkstep/shared';
 
 export function formatMissionSourceLabel(
   source: MissionTagPayload['source']
@@ -179,8 +181,8 @@ export class ApiError extends Error {
   }
 }
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  let authHeaders: Record<string, string> = {};
+function getLiffAuthHeaders(): Record<string, string> {
+  const authHeaders: Record<string, string> = {};
   if (typeof window !== 'undefined') {
     const idToken = window.sessionStorage.getItem('sparkstep_liff_id_token');
     const accessToken = window.sessionStorage.getItem('sparkstep_liff_access_token');
@@ -191,6 +193,21 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
       authHeaders['x-line-access-token'] = accessToken;
     }
   }
+  return authHeaders;
+}
+
+function clearExpiredLiffTokens(authHeaders: Record<string, string>): void {
+  if (typeof window === 'undefined') return;
+  if (authHeaders.Authorization) {
+    window.sessionStorage.removeItem('sparkstep_liff_id_token');
+  }
+  if (authHeaders['x-line-access-token']) {
+    window.sessionStorage.removeItem('sparkstep_liff_access_token');
+  }
+}
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const authHeaders = getLiffAuthHeaders();
 
   const res = await fetch(url, {
     ...init,
@@ -202,13 +219,8 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     cache: 'no-store',
   });
 
-  if (res.status === 401 && typeof window !== 'undefined') {
-    if (authHeaders.Authorization) {
-      window.sessionStorage.removeItem('sparkstep_liff_id_token');
-    }
-    if (authHeaders['x-line-access-token']) {
-      window.sessionStorage.removeItem('sparkstep_liff_access_token');
-    }
+  if (res.status === 401) {
+    clearExpiredLiffTokens(authHeaders);
   }
 
   const text = await res.text();
@@ -239,10 +251,18 @@ export async function getHealth(): Promise<HealthResponse> {
 }
 
 export async function getUser(userHash: string): Promise<UserProfile | null> {
+  const authHeaders = getLiffAuthHeaders();
   const res = await fetch(
     `/api/user?userHash=${encodeURIComponent(userHash)}`,
-    { cache: 'no-store' }
+    {
+      headers: authHeaders,
+      cache: 'no-store',
+    }
   );
+
+  if (res.status === 401) {
+    clearExpiredLiffTokens(authHeaders);
+  }
 
   if (res.status === 404) {
     return null;
@@ -586,14 +606,19 @@ export function buildPlayFallbackGeneratePayload(args: {
   preferredTemplate: TemplateType;
 }): GenerateMissionPayload {
   const { userHash, query, defaultTopicId, preferredTemplate } = args;
-  if (query.topicTitle) {
+  const cleanTitle = query.topicTitle
+    ? query.step !== undefined
+      ? extractBaseRoadmapTitle(query.topicTitle)
+      : query.topicTitle
+    : undefined;
+  if (cleanTitle) {
     return {
       userHash,
       topicId: query.topicId,
-      customTopic: query.topicTitle,
-      searchQuery: query.topicTitle,
+      customTopic: cleanTitle,
+      searchQuery: cleanTitle,
       roadmapTopicId: query.topicId,
-      roadmapTopicTitle: query.topicTitle,
+      roadmapTopicTitle: cleanTitle,
       roadmapStep: query.step,
       preferredTemplate,
     };
@@ -614,6 +639,22 @@ export function buildPlayFallbackGeneratePayload(args: {
   };
 }
 
+/** Build the /play/* URL preserving roadmap topicId, topicTitle, and step query params. */
+export function buildPlayUrl(
+  mission: MissionTagPayload,
+  fallback?: RoadmapStepContext | null
+): string {
+  const ctx = extractMissionRoadmapContext(mission, fallback);
+  const qs = new URLSearchParams();
+  if (ctx?.topicId) qs.set('topicId', ctx.topicId);
+  if (ctx?.topicTitle) {
+    qs.set('topicTitle', extractBaseRoadmapTitle(ctx.topicTitle));
+  }
+  if (ctx?.step !== undefined) qs.set('step', String(ctx.step));
+  const query = qs.toString();
+  return query ? `${mission.route}?${query}` : mission.route;
+}
+
 /** Build the /proof link preserving roadmap step query params when present. */
 export function buildProofUrl(
   mission?: MissionTagPayload | null,
@@ -622,20 +663,23 @@ export function buildProofUrl(
   const ctx = extractMissionRoadmapContext(mission, fallback);
   const qs = new URLSearchParams();
   if (ctx?.topicId) qs.set('topicId', ctx.topicId);
-  if (ctx?.topicTitle) qs.set('topicTitle', ctx.topicTitle);
+  if (ctx?.topicTitle) {
+    qs.set('topicTitle', extractBaseRoadmapTitle(ctx.topicTitle));
+  }
   if (ctx?.step !== undefined) qs.set('step', String(ctx.step));
   const query = qs.toString();
   return query ? `/proof?${query}` : '/proof';
 }
 
-/** Build the /roadmap link preserving both topicId and topicTitle query params. */
+/** Build the /roadmap link preserving both topicId and clean parent topicTitle query params. */
 export function buildRoadmapUrl(
   ctx?: RoadmapStepContext | null,
   fallbackTopicTitle?: string
 ): string {
   const qs = new URLSearchParams();
   if (ctx?.topicId) qs.set('topicId', ctx.topicId);
-  const title = ctx?.topicTitle || fallbackTopicTitle;
+  const rawTitle = ctx?.topicTitle || fallbackTopicTitle;
+  const title = rawTitle ? extractBaseRoadmapTitle(rawTitle) : undefined;
   if (title) qs.set('topicTitle', title);
   const query = qs.toString();
   return query ? `/roadmap?${query}` : '/roadmap';

@@ -1841,7 +1841,7 @@ test('Bug 1 Regression: Roadmap Levels 1->2->3->4 progression, distinct levels, 
   });
 });
 
-test('Bug 2 Regression: strips custom-* prefixes, retries Gemini search model on !res.ok, falls back to Thai Wikipedia, and never caches sourceless missions', async () => {
+test('Bug 2 Regression: strips custom-* prefixes, retries Gemini search model on !res.ok, prioritizes credible Google Search over Wikipedia, and never caches sourceless missions', async () => {
   const { researchRealTopic } = await import('../src/agents/researcher.js');
 
   // 1. Legacy custom-* topicId and custom-prefixed search inputs are stripped cleanly
@@ -1867,70 +1867,83 @@ test('Bug 2 Regression: strips custom-* prefixes, retries Gemini search model on
   assert.equal(thaiRoadmapRoute.roadmapTopicTitle, 'กลศาสตร์ควอนตัมเบื้องต้น');
   assert.equal(thaiRoadmapRoute.searchTopic, 'กลศาสตร์ควอนตัมเบื้องต้น');
 
-  // 2. Capture outgoing queries to Gemini Grounding, OpenAlex, and Wikipedia; verify model fallback & Thai Wiki fallback
+  // 2. Capture outgoing queries to Gemini Grounding and OpenAlex; verify model fallback, Wikipedia exclusion, and Google Search priority
+  const callOrder: string[] = [];
   const geminiUrls: string[] = [];
   const geminiPrompts: string[] = [];
   const openAlexQueries: string[] = [];
-  const wikiQueries: string[] = [];
+  const wikiRequests: string[] = [];
 
   const mockResearchFetch: typeof fetch = async (input, init) => {
     const url = String(input);
     if (url.includes('generativelanguage.googleapis.com')) {
+      callOrder.push(`gemini:${url}`);
       geminiUrls.push(url);
       geminiPrompts.push(String(init?.body ?? ''));
       if (url.includes('gemini-3.5-flash:')) {
         return new Response(JSON.stringify({ error: { message: 'model overloaded' } }), { status: 503 });
       }
-      // Fallback model returns 200 with no grounding chunks so Wikipedia fallback triggers
+      // Fallback model returns Google Search chunks mixing Wikipedia (must be rejected) and credible university/gov sources
       return new Response(
         JSON.stringify({
-          candidates: [{ content: { parts: [{ text: '' }] }, groundingMetadata: { groundingChunks: [] } }]
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: '- กลศาสตร์ควอนตัมอธิบายพฤติกรรมของสสารและพลังงานในระดับอะตอมและอนุภาคย่อย'
+                  }
+                ]
+              },
+              groundingMetadata: {
+                groundingChunks: [
+                  {
+                    web: {
+                      title: 'กลศาสตร์ควอนตัม - วิกิพีเดีย',
+                      uri: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/wiki-redirect'
+                    }
+                  },
+                  {
+                    web: {
+                      title: 'sc.chula.ac.th - หลักสูตรฟิสิกส์ควอนตัม',
+                      uri: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/chula-quantum'
+                    }
+                  },
+                  {
+                    web: {
+                      title: 'nstda.or.th - เทคโนโลยีควอนตัมพื้นฐาน',
+                      uri: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/nstda-quantum'
+                    }
+                  }
+                ]
+              }
+            }
+          ]
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
     if (url.includes('api.openalex.org')) {
+      callOrder.push(`openalex:${url}`);
       const parsed = new URL(url);
       openAlexQueries.push(parsed.searchParams.get('search') ?? '');
-      return new Response(JSON.stringify({ results: [] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return new Response(
+        JSON.stringify({
+          results: [
+            {
+              title: 'Quantum Mechanics Foundations',
+              publication_year: 2024,
+              doi: 'https://doi.org/10.1000/quantum-foundations',
+              authorships: [{ institutions: [{ display_name: 'Chulalongkorn University' }] }]
+            }
+          ]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
     }
-    if (url.includes('th.wikipedia.org/w/api.php')) {
-      const parsed = new URL(url);
-      if (parsed.searchParams.get('list') === 'search') {
-        wikiQueries.push(parsed.searchParams.get('srsearch') ?? '');
-        return new Response(
-          JSON.stringify({
-            query: {
-              search: [
-                {
-                  pageid: 101,
-                  title: 'กลศาสตร์ควอนตัม',
-                  snippet: 'สาขาหนึ่งของฟิสิกส์ที่อธิบายพฤติกรรมของสสารและพลังงานในระดับอะตอม'
-                }
-              ]
-            }
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-      if (parsed.searchParams.get('prop') === 'extracts') {
-        return new Response(
-          JSON.stringify({
-            query: {
-              pages: {
-                '101': {
-                  title: 'กลศาสตร์ควอนตัม',
-                  extract: 'กลศาสตร์ควอนตัมเป็นทฤษฎีพื้นฐานทางฟิสิกส์ที่อธิบายธรรมชาติในระดับอนุภาคและอะตอม'
-                }
-              }
-            }
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
+    if (url.includes('wikipedia.org')) {
+      wikiRequests.push(url);
+      return new Response('{}', { status: 500 });
     }
     return new Response('{}', { status: 404 });
   };
@@ -1943,14 +1956,17 @@ test('Bug 2 Regression: strips custom-* prefixes, retries Gemini search model on
   assert.equal(geminiUrls.length, 2, 'Should retry with fallback Gemini search model on !res.ok');
   assert.ok(geminiUrls[0].includes('gemini-3.5-flash:'));
   assert.ok(geminiUrls[1].includes('gemini-2.5-flash:'));
-  assert.ok(wikiQueries.length >= 1);
-  for (const text of [...geminiPrompts, ...openAlexQueries, ...wikiQueries]) {
+  assert.ok(callOrder[0]?.startsWith('gemini:'), 'Google Search Grounding must always execute before OpenAlex');
+  assert.equal(wikiRequests.length, 0, 'Must never call Wikipedia API');
+  for (const text of [...geminiPrompts, ...openAlexQueries]) {
     assert.ok(!/\bcustom\b/i.test(text), `Search query leaked "custom": ${text}`);
     assert.ok(!text.includes('จุดประกายความอยากรู้เรื่อง'), `Search query leaked subtitle boilerplate: ${text}`);
   }
-  assert.ok(dossier.sources.some((s) => s.provider === 'wikipedia' && s.url.startsWith('https://th.wikipedia.org/wiki/')));
+  assert.ok(!dossier.sources.some((s) => s.provider === 'wikipedia' || /วิกิพีเดีย|wikipedia/i.test(s.title)));
+  assert.equal(dossier.sources[0]?.provider, 'university_oer', 'Credible university Google Search source must rank first');
+  assert.equal(dossier.sources[1]?.provider, 'google_search', 'Authoritative Google Search source must rank before OpenAlex');
   assert.ok(dossier.verifiedFacts.some((f) => f.includes('กลศาสตร์ควอนตัม')));
-  assert.ok(dossier.traceLabel.includes('wikipedia:1'));
+  assert.ok(dossier.traceLabel.includes('university_oer:1+google_search:1'));
 
   // 3. Sourceless and fallback_cache missions must NOT be written to mission_cache
   const storage = new LocalJsonStorageAdapter(':memory:');
@@ -1991,8 +2007,8 @@ test('Bug 2 Regression: strips custom-* prefixes, retries Gemini search model on
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
-    // OpenAlex & Wikipedia fail / return 0 sources
-    return new Response(JSON.stringify({ results: [], query: { search: [] } }), {
+    // OpenAlex & Gemini fail / return 0 sources
+    return new Response(JSON.stringify({ results: [] }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });
@@ -2007,7 +2023,7 @@ test('Bug 2 Regression: strips custom-* prefixes, retries Gemini search model on
   assert.equal(sourcelessMission.sources, undefined);
   assert.equal(await storage.getCachedMission(cacheKeyStep1), null, 'Sourceless LLM mission must NOT poison mission_cache');
 
-  // Once a live source (Wikipedia) IS present, crew_grounded mission IS cached for step:1 without colliding with step:2
+  // Once a live Google Search source IS present, primary source prioritizes Google Search redirect URL over OpenAlex and caches step:1
   const groundedGroqFetch: typeof fetch = async (input, init) => {
     const url = String(input);
     if (url.includes('api.groq.com')) {
@@ -2021,10 +2037,139 @@ test('Bug 2 Regression: strips custom-* prefixes, retries Gemini search model on
     fetchImpl: groundedGroqFetch
   });
   assert.equal(groundedStep1.source, 'crew_grounded');
-  assert.ok((groundedStep1.sources?.length ?? 0) >= 1);
+  assert.ok((groundedStep1.sources?.length ?? 0) >= 2);
+  assert.ok(
+    groundedStep1.tags['[[SOURCE_URL]]']?.includes('chula-quantum'),
+    'Primary [[SOURCE_URL]] must prioritize credible Google Search source over OpenAlex'
+  );
   assert.ok(await storage.getCachedMission(cacheKeyStep1), 'Grounded mission should be cached under step:1');
   const cacheKeyStep2 = `${thaiRoadmapRoute.topicId}:step:2:${thaiRoadmapRoute.templateType}:${thaiRoadmapRoute.varkMode}:${thaiRoadmapRoute.episodeFormat}`;
   assert.equal(await storage.getCachedMission(cacheKeyStep2), null, 'step:1 cache must not collide with step:2');
+});
+
+test('Researcher: retries Google Search strictly when initial chunks are Wikipedia-only and prioritizes authoritative google_search over OpenAlex in pickPrimarySource', async () => {
+  const { researchRealTopic } = await import('../src/agents/researcher.js');
+  const route = routeCurriculum({
+    customTopic: 'กลไกการเกิดภาวะเงินเฟ้อ',
+    varkMode: 'R'
+  });
+
+  let geminiCalls = 0;
+  const strictPrompts: string[] = [];
+  const mockFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('generativelanguage.googleapis.com')) {
+      geminiCalls += 1;
+      strictPrompts.push(String(init?.body ?? ''));
+      if (geminiCalls === 1) {
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: { parts: [{ text: '- เงินเฟ้อคือภาวะระดับราคาสินค้าสูงขึ้นต่อเนื่อง' }] },
+                groundingMetadata: {
+                  groundingChunks: [
+                    {
+                      web: {
+                        title: 'th.wikipedia.org',
+                        uri: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/wiki-only'
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: '- ธนาคารแห่งประเทศไทยกำหนดกรอบเป้าหมายเงินเฟ้อเพื่อรักษาเสถียรภาพราคา' }]
+              },
+              groundingMetadata: {
+                groundingChunks: [
+                  {
+                    web: {
+                      title: 'bot.or.th - นโยบายการเงินและเงินเฟ้อ',
+                      uri: 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/bot-inflation'
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.includes('api.openalex.org')) {
+      return new Response(
+        JSON.stringify({
+          results: [
+            {
+              title: 'Inflation Dynamics in Emerging Economies',
+              publication_year: 2023,
+              doi: 'https://doi.org/10.1000/inflation-paper'
+            }
+          ]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.includes('api.groq.com')) {
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  '[[TOPIC_TITLE]]': 'กลไกการเกิดภาวะเงินเฟ้อ',
+                  '[[TOPIC_SUBTITLE]]': 'ทำไมราคาสินค้าถึงแพงขึ้นเรื่อย ๆ',
+                  '[[ESTIMATED_MIN]]': 3,
+                  '[[CHEAT_SHEET]]': {
+                    line1: '1. อุปสงค์มากกว่าอุปทานทำให้ราคาสินค้าพุ่ง',
+                    line2: '2. ต้นทุนการผลิตที่สูงขึ้นส่งผ่านมายังผู้บริโภค',
+                    line3: '3. ธนาคารกลางใช้อัตราดอกเบี้ยนโยบายคุมเงินเฟ้อ',
+                    example: 'เช่น ราคาน้ำมันขึ้นทำให้ค่าขนส่งและราคาอาหารขยับตาม'
+                  },
+                  '[[QUIZ_PROMPT]]': 'สรุปสาเหตุหลักของเงินเฟ้อ 1 ประโยค',
+                  '[[CHARACTER_CHEER]]': 'เข้าใจกลไกเงินเฟ้อแล้ว!'
+                })
+              }
+            }
+          ]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const dossier = await researchRealTopic(route, {
+    env: { GEMINI_API_KEY: 'test-key', GEMINI_SEARCH_MODEL: 'gemini-2.5-flash' },
+    fetchImpl: mockFetch
+  });
+
+  assert.equal(geminiCalls, 2, 'Should retry with strict authoritative prompt when initial Google Search returns only Wikipedia');
+  assert.ok(strictPrompts[1]?.includes('-site:wikipedia.org'));
+  assert.equal(dossier.sources[0]?.provider, 'google_search');
+  assert.ok(dossier.sources[0]?.url.includes('bot-inflation'));
+  assert.ok(!dossier.sources.some((s) => s.provider === 'wikipedia'));
+
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const mission = await fillMissionTags(route, {
+    env: { GEMINI_API_KEY: 'test-key', GEMINI_SEARCH_MODEL: 'gemini-2.5-flash', GROQ_API_KEY: 'test-groq-key' },
+    storage,
+    fetchImpl: mockFetch
+  });
+  assert.ok(
+    mission.tags['[[SOURCE_URL]]']?.includes('bot-inflation'),
+    '[[SOURCE_URL]] must choose authoritative Google Search redirect over OpenAlex DOI'
+  );
 });
 
 test('Roadmap Levels: Lv.1 and Lv.2 of the same preset topic generate distinct topicIds and titles', () => {
@@ -2041,4 +2186,264 @@ test('Roadmap Levels: Lv.1 and Lv.2 of the same preset topic generate distinct t
   assert.notEqual(lv1.topicId, lv2.topicId);
   assert.ok(lv1.topicTitle.includes('Lv.1'));
   assert.ok(lv2.topicTitle.includes('Lv.2'));
+});
+
+test('End-to-End Roadmap Loop Regression: Lv.1 -> Proof -> Lv.2 -> Proof -> Lv.3 -> Proof -> Lv.4 -> All Done (preset & custom, API + frontend helpers + D1/local db)', async () => {
+  const {
+    attachRoadmapContextToMission,
+    buildPlayFallbackGeneratePayload,
+    buildPlayUrl,
+    buildProofUrl,
+    buildRoadmapUrl,
+    extractMissionRoadmapContext,
+    parsePlayQueryParams,
+    shouldReuseLoadedMission
+  } = await import('../../web/src/lib/api.js');
+
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const app = createApp({ storage, env: {}, forceFallback: true });
+  const userHash = 'u_e2e_roadmap_no_loop';
+  await storage.upsertUser({ userHash, varkMode: 'K', consentCore: true });
+
+  const verifyEndToEndFlow = async (params: {
+    label: string;
+    initialRoadmapQuery: string;
+    expectedTopicId: string;
+    startFromMissionFirst?: boolean;
+    customStartTopic?: string;
+  }) => {
+    // Optional: user starts Step 1 from /mission before visiting /roadmap
+    if (params.startFromMissionFirst && params.customStartTopic) {
+      const mGenRes = await app.request('/api/mission/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userHash,
+          customTopic: params.customStartTopic,
+          searchQuery: params.customStartTopic,
+          varkMode: 'K'
+        })
+      });
+      assert.equal(mGenRes.status, 200, `${params.label}: mission start generate`);
+      const mMission = (await mGenRes.json()) as Parameters<typeof buildProofUrl>[0] & {
+        missionId: string;
+        topicId: string;
+        templateType: 'matching' | 'visual' | 'read' | 'audio';
+        varkMode: 'V' | 'A' | 'R' | 'K';
+        tags: { '[[TOPIC_TITLE]]': string };
+      };
+      assert.equal(mMission.topicId, params.expectedTopicId);
+
+      const mProofRes = await app.request('/api/proof/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userHash,
+          missionId: mMission.missionId,
+          topicTitle: mMission.tags['[[TOPIC_TITLE]]'],
+          templateType: mMission.templateType,
+          varkMode: mMission.varkMode,
+          summaryText: `สรุปครั้งแรกสำหรับ ${params.label}`,
+          topicId: mMission.topicId,
+          roadmapTopicId: mMission.topicId
+        })
+      });
+      assert.equal(mProofRes.status, 200, `${params.label}: mission start proof`);
+    }
+
+    let roadmapRes = await app.request(`/api/roadmap?${params.initialRoadmapQuery}&userHash=${userHash}`);
+    assert.equal(roadmapRes.status, 200);
+    let roadmapBody = (await roadmapRes.json()) as {
+      ok: boolean;
+      roadmap: {
+        topicId: string;
+        topicTitle: string;
+        currentStep: number;
+        steps: Array<{
+          step: number;
+          title: string;
+          goal: string;
+          status: 'done' | 'current' | 'locked';
+          completedAt?: string;
+        }>;
+      };
+    };
+
+    assert.equal(roadmapBody.roadmap.topicId, params.expectedTopicId);
+    const startStep = params.startFromMissionFirst ? 2 : 1;
+    assert.equal(roadmapBody.roadmap.currentStep, startStep, `${params.label}: initial currentStep`);
+
+    let previousCachedMission: Parameters<typeof shouldReuseLoadedMission>[0] = null;
+
+    for (let stepNum = startStep; stepNum <= 4; stepNum += 1) {
+      const currentStep = roadmapBody.roadmap.steps.find((s) => s.status === 'current');
+      assert.ok(currentStep, `${params.label}: must have a current step at Lv.${stepNum}`);
+      assert.equal(currentStep.step, stepNum, `${params.label}: must NOT loop back to Lv.1 at step ${stepNum}`);
+
+      // 1. Simulate /roadmap handleStartStep -> /api/mission/generate
+      const previousSteps = roadmapBody.roadmap.steps
+        .filter((s) => s.step < stepNum)
+        .map((s) => ({ step: s.step, title: s.title, goal: s.goal }));
+
+      const genRes = await app.request('/api/mission/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userHash,
+          topicId: roadmapBody.roadmap.topicId,
+          customTopic: roadmapBody.roadmap.topicTitle,
+          roadmapTopicId: roadmapBody.roadmap.topicId,
+          roadmapTopicTitle: roadmapBody.roadmap.topicTitle,
+          roadmapStep: stepNum,
+          roadmapStepTitle: currentStep.title,
+          roadmapStepGoal: currentStep.goal,
+          previousSteps,
+          searchQuery: roadmapBody.roadmap.topicTitle,
+          varkMode: 'K'
+        })
+      });
+      assert.equal(genRes.status, 200, `${params.label}: generate Lv.${stepNum}`);
+      const generated = (await genRes.json()) as Parameters<typeof attachRoadmapContextToMission>[0];
+      const roadmapCtx = {
+        topicId: roadmapBody.roadmap.topicId,
+        topicTitle: roadmapBody.roadmap.topicTitle,
+        step: stepNum,
+        stepTitle: currentStep.title,
+        stepGoal: currentStep.goal
+      };
+      const enriched = attachRoadmapContextToMission(generated, roadmapCtx);
+
+      // 2. Simulate /play/* URL navigation & guard against stale previous-step mission reuse
+      const playUrl = buildPlayUrl(enriched, roadmapCtx);
+      const playSearch = playUrl.includes('?') ? `?${playUrl.split('?')[1]}` : '';
+      const playQuery = parsePlayQueryParams(playSearch);
+      assert.equal(playQuery.topicId, params.expectedTopicId);
+      assert.equal(playQuery.step, stepNum);
+      assert.equal(shouldReuseLoadedMission(enriched, playQuery), true);
+      if (previousCachedMission) {
+        assert.equal(
+          shouldReuseLoadedMission(previousCachedMission, playQuery),
+          false,
+          `${params.label}: stale Lv.${stepNum - 1} sessionStorage must NOT be reused for Lv.${stepNum}`
+        );
+      }
+      previousCachedMission = enriched;
+
+      // Also verify fallback regeneration payload when sessionStorage is empty
+      const fallbackGenPayload = buildPlayFallbackGeneratePayload({
+        userHash,
+        query: playQuery,
+        defaultTopicId: 'personal-finance-503020',
+        preferredTemplate: 'matching'
+      });
+      assert.equal(fallbackGenPayload.roadmapStep, stepNum);
+      assert.equal(fallbackGenPayload.roadmapTopicId, params.expectedTopicId);
+      assert.equal(fallbackGenPayload.roadmapTopicTitle, roadmapBody.roadmap.topicTitle);
+
+      // 3. Simulate /play/* -> /proof URL -> submitProof
+      const proofUrl = buildProofUrl(enriched, roadmapCtx);
+      const proofQuery = parsePlayQueryParams(proofUrl.includes('?') ? `?${proofUrl.split('?')[1]}` : '');
+      assert.equal(proofQuery.step, stepNum);
+      const submitCtx = extractMissionRoadmapContext(enriched, {
+        topicId: proofQuery.topicId,
+        topicTitle: proofQuery.topicTitle,
+        step: proofQuery.step
+      });
+
+      const proofRes = await app.request('/api/proof/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userHash,
+          missionId: enriched.missionId,
+          topicTitle: enriched.tags['[[TOPIC_TITLE]]'],
+          templateType: enriched.templateType,
+          varkMode: enriched.varkMode,
+          summaryText: `สรุปบทเรียน Lv.${stepNum} เรื่อง ${roadmapBody.roadmap.topicTitle}`,
+          topicId: submitCtx?.topicId || enriched.topicId,
+          roadmapTopicId: submitCtx?.topicId || enriched.roadmapTopicId || enriched.topicId,
+          roadmapTopicTitle: submitCtx?.topicTitle || enriched.roadmapTopicTitle,
+          roadmapStep: submitCtx?.step ?? enriched.roadmapStep
+        })
+      });
+      assert.equal(proofRes.status, 200, `${params.label}: proof submit Lv.${stepNum}`);
+      const artifact = (await proofRes.json()) as {
+        topicId?: string;
+        roadmapTopicId?: string;
+        roadmapTopicTitle?: string;
+        roadmapStep?: number;
+        topicTitle: string;
+      };
+      assert.equal(artifact.topicId, params.expectedTopicId);
+      assert.equal(artifact.roadmapTopicId, params.expectedTopicId);
+      assert.equal(artifact.roadmapTopicTitle, roadmapBody.roadmap.topicTitle);
+      assert.equal(artifact.roadmapStep, stepNum);
+
+      // Verify proof was persisted in storage with exact topicId & roadmapStep
+      const storedProofs = await storage.listProofsByUser(userHash);
+      assert.ok(
+        storedProofs.some((p) => p.topicId === params.expectedTopicId && p.roadmapStep === stepNum),
+        `${params.label}: storage must persist Lv.${stepNum} proof with topicId & roadmapStep`
+      );
+
+      // 4. Simulate clicking "เรียน Episode ถัดไป" on /proof (both with and without activeRoadmapCtx)
+      const nextRoadmapUrl = buildRoadmapUrl(
+        {
+          topicId: artifact.roadmapTopicId || artifact.topicId,
+          topicTitle: artifact.roadmapTopicTitle || artifact.topicTitle,
+          step: artifact.roadmapStep
+        },
+        artifact.topicTitle
+      );
+      const nextRoadmapSearch = nextRoadmapUrl.split('?')[1] || '';
+      const degradedRoadmapUrl = buildRoadmapUrl(
+        { topicId: artifact.topicId },
+        artifact.topicTitle // e.g. "Topic — ขั้นที่ 2: StepTitle" without activeRoadmapCtx
+      );
+      const degradedSearch = degradedRoadmapUrl.split('?')[1] || '';
+      assert.ok(!degradedSearch.includes(encodeURIComponent('ขั้นที่')), 'buildRoadmapUrl must strip step suffix');
+
+      roadmapRes = await app.request(`/api/roadmap?${nextRoadmapSearch}&userHash=${userHash}`);
+      assert.equal(roadmapRes.status, 200, `${params.label}: reload roadmap after Lv.${stepNum}`);
+      roadmapBody = (await roadmapRes.json()) as typeof roadmapBody;
+
+      const degradedRes = await app.request(`/api/roadmap?${degradedSearch}&userHash=${userHash}`);
+      assert.equal(degradedRes.status, 200);
+      const degradedBody = (await degradedRes.json()) as typeof roadmapBody;
+      assert.equal(degradedBody.roadmap.currentStep, roadmapBody.roadmap.currentStep);
+      assert.equal(degradedBody.roadmap.topicId, params.expectedTopicId);
+
+      if (stepNum < 4) {
+        assert.equal(
+          roadmapBody.roadmap.currentStep,
+          stepNum + 1,
+          `${params.label}: after Lv.${stepNum}, currentStep must unlock Lv.${stepNum + 1}`
+        );
+        for (let i = 0; i < 4; i += 1) {
+          const expectedStatus = i < stepNum ? 'done' : i === stepNum ? 'current' : 'locked';
+          assert.equal(roadmapBody.roadmap.steps[i]?.status, expectedStatus);
+        }
+      } else {
+        assert.deepEqual(
+          roadmapBody.roadmap.steps.map((s) => s.status),
+          ['done', 'done', 'done', 'done'],
+          `${params.label}: after Lv.4, all 4 steps must be done`
+        );
+      }
+    }
+  };
+
+  await verifyEndToEndFlow({
+    label: 'preset-active-listening',
+    initialRoadmapQuery: 'topicId=active-listening',
+    expectedTopicId: 'active-listening'
+  });
+
+  await verifyEndToEndFlow({
+    label: 'custom-hyphen-topic-from-mission',
+    initialRoadmapQuery: `topicTitle=${encodeURIComponent('UI/UX - การออกแบบหน้าจอ 3 นาที')}`,
+    expectedTopicId: 'ui-ux-การออกแบบหน้าจอ-3-นาที',
+    startFromMissionFirst: true,
+    customStartTopic: 'UI/UX - การออกแบบหน้าจอ 3 นาที'
+  });
 });

@@ -1,7 +1,7 @@
-import type { EpisodeFormat, TemplateType, VarkMode } from '@sparkstep/shared';
+import { extractBaseRoadmapTitle, type EpisodeFormat, type TemplateType, type VarkMode } from '@sparkstep/shared';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { routeCurriculum } from './agents/curriculumRouter.js';
+import { routeCurriculum, stripCustomPrefix } from './agents/curriculumRouter.js';
 import { auditProofSubmissionAsync } from './agents/proofAuditor.js';
 import { buildLearningRoadmap } from './agents/roadmapBuilder.js';
 import { fillMissionTags } from './agents/tagFiller.js';
@@ -454,11 +454,21 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     const session = await storage.getChatSession(auth.userHash);
     const active = session?.activeMission;
 
-    const resolvedTopicId =
+    const rawResolvedTopicId =
       (typeof body.roadmapTopicId === 'string' && body.roadmapTopicId.trim()) ||
       (typeof body.topicId === 'string' && body.topicId.trim()) ||
       active?.roadmapTopicId ||
       (active?.missionId === missionId ? active?.topicId : undefined);
+    const resolvedTopicId = rawResolvedTopicId
+      ? stripCustomPrefix(rawResolvedTopicId)
+      : undefined;
+    const rawResolvedTopicTitle =
+      (typeof body.roadmapTopicTitle === 'string' && body.roadmapTopicTitle.trim()) ||
+      (active?.missionId === missionId ? active?.roadmapTopicTitle : undefined) ||
+      extractBaseRoadmapTitle(topicTitle);
+    const resolvedRoadmapTopicTitle = rawResolvedTopicTitle
+      ? stripCustomPrefix(extractBaseRoadmapTitle(rawResolvedTopicTitle))
+      : undefined;
     const resolvedRoadmapStep =
       typeof body.roadmapStep === 'number' &&
       Number.isFinite(body.roadmapStep) &&
@@ -486,6 +496,10 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
 
     if (resolvedTopicId) {
       artifact.topicId = resolvedTopicId;
+      artifact.roadmapTopicId = resolvedTopicId;
+    }
+    if (resolvedRoadmapTopicTitle) {
+      artifact.roadmapTopicTitle = resolvedRoadmapTopicTitle;
     }
     if (resolvedRoadmapStep !== undefined) {
       artifact.roadmapStep = resolvedRoadmapStep;

@@ -1,6 +1,7 @@
 import {
   PRESET_TOPICS,
   TEMPLATE_TO_ROUTE,
+  extractBaseRoadmapTitle,
   type EpisodeFormat,
   type MissionTopic,
   type PlayRoute,
@@ -120,7 +121,7 @@ export function stripCustomPrefix(raw: string): string {
     .trim();
 }
 
-function deSlugifyTopic(slug: string): string {
+export function deSlugifyTopic(slug: string): string {
   return stripCustomPrefix(slug).replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
@@ -136,10 +137,7 @@ function shortHash(text: string): string {
 function isRoadmapSubStepTopic(customTopic?: string): boolean {
   if (!customTopic) return false;
   const trimmed = customTopic.trim();
-  return (
-    /(?:^|\s)(?:Lv\.?\s*\d+|ขั้นที่\s*\d+)/i.test(trimmed) ||
-    /\s[-–—]\s/.test(trimmed)
-  );
+  return /(?:^|\s)(?:Lv\.?\s*\d+|ขั้นที่\s*\d+)/i.test(trimmed);
 }
 
 export function slugifyTopic(text: string): string {
@@ -220,8 +218,11 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
   const cleanTopicId = input.topicId ? stripCustomPrefix(input.topicId) : undefined;
   const cleanRoadmapTopicId = input.roadmapTopicId ? stripCustomPrefix(input.roadmapTopicId) : undefined;
   const cleanCustomTopic = input.customTopic ? stripCustomPrefix(input.customTopic) : undefined;
-  const cleanRoadmapTopicTitle = input.roadmapTopicTitle
+  const rawRoadmapTopicTitle = input.roadmapTopicTitle
     ? stripCustomPrefix(input.roadmapTopicTitle)
+    : undefined;
+  const cleanRoadmapTopicTitle = rawRoadmapTopicTitle
+    ? extractBaseRoadmapTitle(rawRoadmapTopicTitle)
     : undefined;
   const roadmapStepTitle = input.roadmapStepTitle?.trim() || undefined;
   const roadmapStepGoal = input.roadmapStepGoal?.trim() || undefined;

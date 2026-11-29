@@ -1,5 +1,6 @@
 import {
   PRESET_TOPICS,
+  extractBaseRoadmapTitle,
   type RoadmapResponse,
   type RoadmapStep,
   type RoadmapStepStatus
@@ -7,7 +8,7 @@ import {
 import type { StorageAdapter } from '../db.js';
 import type { WorkerEnv } from '../env.js';
 import { getEnvValue } from '../env.js';
-import { slugifyTopic, stripCustomPrefix } from './curriculumRouter.js';
+import { deSlugifyTopic, slugifyTopic, stripCustomPrefix } from './curriculumRouter.js';
 
 export interface BuildRoadmapOptions {
   topicId?: string;
@@ -198,7 +199,8 @@ export async function buildLearningRoadmap(
   options: BuildRoadmapOptions
 ): Promise<RoadmapResponse> {
   const cleanTopicId = options.topicId ? stripCustomPrefix(options.topicId) : undefined;
-  const cleanTitle = options.topicTitle ? stripCustomPrefix(options.topicTitle) : undefined;
+  const rawCleanTitle = options.topicTitle ? stripCustomPrefix(options.topicTitle) : undefined;
+  const cleanTitle = rawCleanTitle ? extractBaseRoadmapTitle(rawCleanTitle) : undefined;
   const preset = resolvePresetForRoadmap(cleanTopicId, cleanTitle);
 
   const topicId =
@@ -206,10 +208,10 @@ export async function buildLearningRoadmap(
     (cleanTopicId && cleanTopicId !== 'topic' ? cleanTopicId : undefined) ||
     (cleanTitle ? slugifyTopic(cleanTitle) : undefined) ||
     'topic';
-  const topicTitle = (cleanTitle || preset?.title || PRESET_TOPICS[0].title).slice(0, 120);
   const roadmapOwnerHash = options.userHash || '__shared__';
 
   let drafts: RawStepDraft[] | null = null;
+  let persistedTitle: string | undefined;
   if (CURATED_ROADMAPS[topicId]) {
     drafts = CURATED_ROADMAPS[topicId];
   } else {
@@ -217,28 +219,39 @@ export async function buildLearningRoadmap(
       const persisted = await options.storage.getRoadmap(roadmapOwnerHash, topicId);
       if (persisted && persisted.steps.length >= 3) {
         drafts = persisted.steps;
+        persistedTitle = persisted.topicTitle;
       }
     }
+  }
 
-    if (!drafts) {
-      const geminiKey = getEnvValue(options.env, 'GEMINI_API_KEY');
-      if (geminiKey) {
-        const model = getEnvValue(options.env, 'GEMINI_MODEL') || 'gemini-3.5-flash-lite';
-        drafts = await generateRoadmapViaGemini(
+  const fallbackFromTopicId =
+    cleanTopicId && cleanTopicId !== 'topic' ? deSlugifyTopic(cleanTopicId) : undefined;
+  const topicTitle = (
+    cleanTitle ||
+    preset?.title ||
+    persistedTitle ||
+    fallbackFromTopicId ||
+    PRESET_TOPICS[0].title
+  ).slice(0, 120);
+
+  if (!drafts) {
+    const geminiKey = getEnvValue(options.env, 'GEMINI_API_KEY');
+    if (geminiKey) {
+      const model = getEnvValue(options.env, 'GEMINI_MODEL') || 'gemini-3.5-flash-lite';
+      drafts = await generateRoadmapViaGemini(
+        topicTitle,
+        geminiKey,
+        model,
+        options.fetchImpl ?? fetch,
+        options.timeoutMs ?? 5000
+      );
+      if (drafts && options.storage && topicId !== 'topic') {
+        await options.storage.saveRoadmap({
+          userHash: roadmapOwnerHash,
+          topicId,
           topicTitle,
-          geminiKey,
-          model,
-          options.fetchImpl ?? fetch,
-          options.timeoutMs ?? 5000
-        );
-        if (drafts && options.storage && topicId !== 'topic') {
-          await options.storage.saveRoadmap({
-            userHash: roadmapOwnerHash,
-            topicId,
-            topicTitle,
-            steps: drafts
-          });
-        }
+          steps: drafts
+        });
       }
     }
   }
@@ -262,7 +275,14 @@ export async function buildLearningRoadmap(
     const stepTitlesLower = finalDrafts.map((d) => d.title.trim().toLowerCase());
     const matchingProofs = proofs.filter((p) => {
       if (p.topicId && topicId !== 'topic') {
-        return p.topicId === topicId;
+        const cleanProofTopicId = stripCustomPrefix(p.topicId);
+        if (cleanProofTopicId === topicId) {
+          return true;
+        }
+        const isLegacySubStepId = /^(?:lv|ขั้นที่)-?\d+-/i.test(cleanProofTopicId);
+        if (!isLegacySubStepId) {
+          return false;
+        }
       }
       const pTitle = p.topicTitle.toLowerCase();
       return (

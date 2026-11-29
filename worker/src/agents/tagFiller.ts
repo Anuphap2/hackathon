@@ -628,18 +628,30 @@ async function tryGeminiSynthesize(
   }
 }
 
+function isUntrustedPrimarySource(source: VerifiedSource): boolean {
+  if (source.provider === 'wikipedia') return true;
+  return /wikipedia\.org|wikimedia\.org|wikidata\.org|wikihow\.com|fandom\.com|pantip\.com|quora\.com|reddit\.com|\bwikipedia\b|วิกิพีเดีย/i.test(
+    `${source.url} ${source.title}`
+  );
+}
+
 function pickPrimarySource(sources: VerifiedSource[]): VerifiedSource | undefined {
   const valid = sources.filter(
-    (s) => s.url.startsWith('https://') && s.url.length <= 900
+    (s) =>
+      s.url.startsWith('https://') &&
+      s.url.length <= 900 &&
+      !isUntrustedPrimarySource(s)
   );
   if (valid.length === 0) return undefined;
-  const direct = valid.find(
-    (s) =>
-      s.provider === 'openalex' ||
-      s.provider === 'university_oer' ||
-      !s.url.includes('vertexaisearch.cloud.google.com')
+
+  // Always prioritize Google Search grounding sources first (university OER -> authoritative/web google_search),
+  // then peer-reviewed OpenAlex papers, then curated sources.
+  return (
+    valid.find((s) => s.provider === 'university_oer') ??
+    valid.find((s) => s.provider === 'google_search') ??
+    valid.find((s) => s.provider === 'openalex') ??
+    valid[0]
   );
-  return direct ?? valid[0];
 }
 
 export interface QualityCritique {
