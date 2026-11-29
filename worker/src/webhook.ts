@@ -607,12 +607,7 @@ export async function handleLineWebhook(params: {
             consentAnalytics: false
           });
           updatedVarkMode = varkMode;
-          await sendTopicPicker(
-            userHash,
-            varkMode,
-            `รู้สไตล์การเรียนของคุณแล้ว! คุณคือ ${VARK_LABELS[varkMode]}\nเลือกบทเรียน 3 นาทีจากการ์ดด้านล่าง หรือพิมพ์เรื่องที่อยากเรียนส่งมาได้เลย`,
-            eventBundles
-          );
+          await sendTopicPicker(userHash, varkMode, '', eventBundles);
         }
       } else if (action === 'start_mission') {
         if (!existingUser) {
