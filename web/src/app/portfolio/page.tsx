@@ -256,7 +256,7 @@ export default function PortfolioPage() {
                   {art.auditorFeedback}
                 </p>
 
-                <div className="pt-1 border-t border-surface-3 flex items-center justify-between gap-2">
+                <div className="pt-2 border-t border-surface-3 flex items-center justify-between gap-2">
                   <span className="text-[10px] text-muted">
                     {new Date(art.createdAt).toLocaleString('th-TH', {
                       dateStyle: 'medium',
@@ -266,10 +266,10 @@ export default function PortfolioPage() {
                   <button
                     type="button"
                     onClick={() => handleSendFlexCard(art.flexMessage)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-ink hover:border-brand hover:text-brand-strong transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:underline transition-colors cursor-pointer"
                   >
                     <Send className="w-3 h-3" />
-                    <span>ส่งการ์ดเก็บไว้ในแชท LINE</span>
+                    <span>ส่งเข้าแชท LINE</span>
                   </button>
                 </div>
               </article>
@@ -277,39 +277,26 @@ export default function PortfolioPage() {
           </section>
         )}
 
-        {/* PDPA Article 33 Right to Erasure */}
-        <section className="rounded-2xl border border-red-200/80 bg-white p-4 space-y-3">
-          <div className="flex items-start gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-4 h-4" />
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-xs font-bold text-ink">
-                ลบข้อมูลทั้งหมดของคุณ
-              </h2>
-              <p className="text-[11px] text-muted-strong leading-relaxed">
-                ข้อมูลจะถูกลบอัตโนมัติใน 90 วัน หรือคุณสามารถกดลบข้อมูลทั้งหมดได้ทุกเมื่อ
-              </p>
-              <details className="text-[11px] text-muted">
-                <summary className="cursor-pointer font-semibold select-none">
-                  รายละเอียดเพิ่มเติมด้านความปลอดภัย (PDPA)
-                </summary>
-                <p className="mt-1 leading-relaxed">
-                  ใช้สิทธิในการลบข้อมูลส่วนบุคคลตาม PDPA มาตรา 33 ระบบจะลบโปรไฟล์และคลังสรุปการเรียนทั้งหมดออกจากฐานข้อมูลและเบราว์เซอร์ของคุณทันที
-                </p>
-              </details>
-            </div>
+        {/* PDPA Article 33 Right to Erasure (Collapsed Secondary Control) */}
+        <details className="rounded-2xl border border-line bg-white px-4 py-3 text-xs">
+          <summary className="cursor-pointer font-semibold text-muted hover:text-ink flex items-center gap-2 select-none list-none">
+            <ShieldAlert className="w-4 h-4 text-muted shrink-0" />
+            <span>จัดการข้อมูลส่วนบุคคลและลบข้อมูล (PDPA มาตรา 33)</span>
+          </summary>
+          <div className="pt-3 mt-3 border-t border-surface-3 space-y-3">
+            <p className="text-[11px] text-muted-strong leading-relaxed">
+              ข้อมูลจะถูกลบอัตโนมัติใน 90 วัน หรือคุณสามารถใช้สิทธิ์ตาม PDPA มาตรา 33 เพื่อลบโปรไฟล์และคลังสรุปการเรียนทั้งหมดออกจากระบบทันที
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowDeleteModal(true)}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs px-4 py-2.5 transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>ลบข้อมูลทั้งหมดของฉันทันที</span>
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setShowDeleteModal(true)}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs px-4 py-2.5 transition-colors cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>ลบข้อมูลทั้งหมดของฉันทันที</span>
-          </button>
-        </section>
+        </details>
       </div>
 
       {/* Confirmation Modal */}

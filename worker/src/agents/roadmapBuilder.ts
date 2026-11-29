@@ -259,6 +259,7 @@ export async function buildLearningRoadmap(
     activeMissionId = session?.activeMission?.missionId;
 
     const normalizedTopic = topicTitle.toLowerCase();
+    const stepTitlesLower = finalDrafts.map((d) => d.title.trim().toLowerCase());
     const matchingProofs = proofs.filter((p) => {
       if (p.topicId && topicId !== 'topic') {
         return p.topicId === topicId;
@@ -267,7 +268,8 @@ export async function buildLearningRoadmap(
       return (
         pTitle.includes(normalizedTopic) ||
         normalizedTopic.includes(pTitle) ||
-        (topicId !== 'topic' && p.missionId.includes(topicId))
+        (topicId !== 'topic' && p.missionId.includes(topicId)) ||
+        stepTitlesLower.some((st) => st.length >= 6 && pTitle.includes(st))
       );
     });
 
@@ -287,6 +289,14 @@ export async function buildLearningRoadmap(
       .filter((p) => typeof p.roadmapStep !== 'number')
       .reverse();
     for (const legacy of legacyProofs) {
+      const legacyTitle = legacy.topicTitle.toLowerCase();
+      const matchedStepIdx = stepTitlesLower.findIndex(
+        (st, idx) => st.length >= 6 && legacyTitle.includes(st) && !completedSteps.has(idx + 1)
+      );
+      if (matchedStepIdx >= 0) {
+        completedSteps.set(matchedStepIdx + 1, legacy.createdAt);
+        continue;
+      }
       for (let s = 1; s <= finalDrafts.length; s += 1) {
         if (!completedSteps.has(s)) {
           completedSteps.set(s, legacy.createdAt);

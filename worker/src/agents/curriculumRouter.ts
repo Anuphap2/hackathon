@@ -124,6 +124,24 @@ function deSlugifyTopic(slug: string): string {
   return stripCustomPrefix(slug).replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function shortHash(text: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36).slice(0, 6);
+}
+
+function isRoadmapSubStepTopic(customTopic?: string): boolean {
+  if (!customTopic) return false;
+  const trimmed = customTopic.trim();
+  return (
+    /(?:^|\s)(?:Lv\.?\s*\d+|ขั้นที่\s*\d+)/i.test(trimmed) ||
+    /\s[-–—]\s/.test(trimmed)
+  );
+}
+
 export function slugifyTopic(text: string): string {
   const cleaned = stripCustomPrefix(text);
   const ascii = cleaned
@@ -248,15 +266,27 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
     };
   }
 
+  const isSubStep =
+    roadmapStep === undefined &&
+    (!cleanRoadmapTopicId || cleanRoadmapTopicId === 'topic') &&
+    (!cleanTopicId || cleanTopicId === 'topic') &&
+    isRoadmapSubStepTopic(cleanCustomTopic);
+
   // If roadmapTopicId is explicitly provided for a custom roadmap, do not hijack it via preset keyword matching.
   const hasExplicitCustomRoadmapId = Boolean(cleanRoadmapTopicId && cleanRoadmapTopicId !== 'topic' && !idBasedPreset);
-  const preset = idBasedPreset ?? findMatchingPreset(cleanTopicId, cleanCustomTopic || cleanRoadmapTopicTitle, !hasExplicitCustomRoadmapId);
+  const preset = isSubStep
+    ? undefined
+    : idBasedPreset ??
+      findMatchingPreset(cleanTopicId, cleanCustomTopic || cleanRoadmapTopicTitle, !hasExplicitCustomRoadmapId);
 
   const baseTitle = cleanRoadmapTopicTitle || preset?.title || rawTopic;
+  const subStepSlug = `${slugifyTopic(rawTopic).slice(0, 38).replace(/-+$/, '') || 'topic-skill'}-${shortHash(
+    rawTopic.trim().toLowerCase()
+  )}`;
   const topicId =
     (cleanRoadmapTopicId && cleanRoadmapTopicId !== 'topic' ? cleanRoadmapTopicId : undefined) ||
     preset?.id ||
-    slugifyTopic(cleanRoadmapTopicTitle || rawTopic);
+    (isSubStep ? subStepSlug : slugifyTopic(cleanRoadmapTopicTitle || rawTopic));
 
   const topicTitle =
     roadmapStep && roadmapStepTitle
@@ -273,7 +303,9 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
       `ขั้นที่ ${roadmapStep} ของ "${baseTitle}" ใน 3 นาที (${input.varkMode})`
     : preset
       ? preset.subtitle
-      : `จุดประกายความอยากรู้เรื่อง "${rawTopic}" ใน 3 นาที (${input.varkMode})`;
+      : isSubStep
+        ? `เจาะลึกเฉพาะหัวข้อ "${rawTopic}" ใน 3 นาที (${input.varkMode})`
+        : `จุดประกายความอยากรู้เรื่อง "${rawTopic}" ใน 3 นาที (${input.varkMode})`;
 
   const cleanSearchQuery = input.searchQuery ? stripCustomPrefix(input.searchQuery) : '';
   const searchTopic =

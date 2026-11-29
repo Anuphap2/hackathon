@@ -6,10 +6,12 @@ import { usePathname } from 'next/navigation';
 import {
   AlertTriangle,
   ArrowLeft,
-  Award,
-  Compass,
   MessageSquare,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { BottomNavBar } from './BottomNavBar';
+import { isSfxEnabled, playSfx, setSfxEnabled } from '@/lib/sfx-client';
 import type { VarkMode } from '@/lib/api';
 import { getUser } from '@/lib/api';
 import {
@@ -56,6 +58,31 @@ export function AppShell({
   const [internalVark, setInternalVark] = useState<VarkMode>(propVarkMode || 'V');
   const [toast, setToast] = useState<string | null>(null);
   const [hasUnreadSim, setHasUnreadSim] = useState(false);
+  const [sfxOn, setSfxOn] = useState<boolean>(true);
+
+  useEffect(() => {
+    setSfxOn(isSfxEnabled());
+    const handleGlobalClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const interactive = target?.closest('button, a');
+      if (!interactive) return;
+      if (interactive.getAttribute('data-sfx') === 'none') return;
+      playSfx('pop');
+    };
+    document.addEventListener('click', handleGlobalClick, { capture: true });
+    return () => {
+      document.removeEventListener('click', handleGlobalClick, { capture: true });
+    };
+  }, []);
+
+  const toggleSfx = () => {
+    const next = !sfxOn;
+    setSfxOn(next);
+    setSfxEnabled(next);
+    if (next) {
+      playSfx('step');
+    }
+  };
 
   const activeVark = propVarkMode ?? internalVark;
 
@@ -162,6 +189,20 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-sfx="none"
+              onClick={toggleSfx}
+              aria-label={sfxOn ? 'ปิดเสียงเอฟเฟก' : 'เปิดเสียงเอฟเฟก'}
+              title={sfxOn ? 'เสียงเอฟเฟก: เปิด' : 'เสียงเอฟเฟก: ปิด'}
+              className="w-8 h-8 rounded-full border border-line bg-white flex items-center justify-center text-muted hover:text-brand hover:border-brand transition-colors cursor-pointer shrink-0"
+            >
+              {sfxOn ? (
+                <Volume2 className="w-3.5 h-3.5 text-brand" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-muted" />
+              )}
+            </button>
             {isMock ? (
               <>
                 <button
@@ -247,36 +288,12 @@ export function AppShell({
       )}
 
       {/* Main Content */}
-      <main className="flex-1 px-4 py-5 pb-24">{children}</main>
+      <main className={`flex-1 px-4 py-5 ${showBottomNav ? 'pb-28' : 'pb-8'}`}>
+        {children}
+      </main>
 
-      {/* Bottom Navigation */}
-      {showBottomNav && (
-        <nav className="sticky bottom-0 z-20 bg-white/95 backdrop-blur-sm border-t border-line px-4 py-2 flex items-center justify-around">
-          <Link
-            href="/mission"
-            className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
-              pathname?.startsWith('/mission') || pathname?.startsWith('/play')
-                ? 'bg-brand/12 text-brand-strong'
-                : 'text-muted-strong hover:text-ink'
-            }`}
-          >
-            <Compass className="w-4 h-4" />
-            <span>สำรวจ 3 นาที</span>
-          </Link>
-
-          <Link
-            href="/portfolio"
-            className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
-              pathname?.startsWith('/portfolio')
-                ? 'bg-accent/15 text-accent-ink-soft'
-                : 'text-muted-strong hover:text-ink'
-            }`}
-          >
-            <Award className="w-4 h-4" />
-            <span>คลังความอยากรู้</span>
-          </Link>
-        </nav>
-      )}
+      {/* Fixed Floating Bottom Navigation */}
+      {showBottomNav && <BottomNavBar />}
 
       {isMock && (
         <LineSimulatorDrawer

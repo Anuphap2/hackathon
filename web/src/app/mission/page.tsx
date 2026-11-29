@@ -626,24 +626,26 @@ export default function MissionPage() {
               type="button"
               disabled={generating}
               onClick={() => handleGenerate()}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-brand hover:bg-brand-strong disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer min-h-[44px]"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-brand hover:bg-brand-strong disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer min-h-[48px]"
             >
               <Play className="w-4 h-4 fill-current" />
-              <span>เริ่ม Episode 3 นาทีเลย</span>
+              <span>เริ่มเรียน (3 นาที)</span>
             </button>
-            <Link
-              href={
-                customTopic.trim()
-                  ? `/roadmap?topicTitle=${encodeURIComponent(customTopic.trim())}`
-                  : `/roadmap?topicId=${encodeURIComponent(selectedTopicId)}&topicTitle=${encodeURIComponent(
-                      PRESET_TOPICS.find((t) => t.id === selectedTopicId)?.title || ''
-                    )}`
-              }
-              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-white hover:bg-surface-2 shadow-2xs text-ink font-bold text-xs px-4 py-3 transition-colors min-h-[44px]"
-            >
-              <Compass className="w-4 h-4 text-brand" />
-              <span>ดูแผนการเรียนทีละขั้น</span>
-            </Link>
+            <div className="text-center pt-0.5">
+              <Link
+                href={
+                  customTopic.trim()
+                    ? `/roadmap?topicTitle=${encodeURIComponent(customTopic.trim())}`
+                    : `/roadmap?topicId=${encodeURIComponent(selectedTopicId)}&topicTitle=${encodeURIComponent(
+                        PRESET_TOPICS.find((t) => t.id === selectedTopicId)?.title || ''
+                      )}`
+                }
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-brand transition-colors"
+              >
+                <Compass className="w-3.5 h-3.5 text-brand" />
+                <span>ดูแผนการเรียนทีละขั้น</span>
+              </Link>
+            </div>
           </div>
         )}
       </div>

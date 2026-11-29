@@ -461,7 +461,7 @@ Pedagogical & Experience Director Rules:
 3. "[[EXPERIENCE_BEATS]]": Exactly 4 beats pacing the 3-minute arc (hook 0:00–0:20, explore 0:20–1:40, challenge 1:40–2:30, spark 2:30–3:00).
 4. "[[ELI12_ANALOGY]]": Must be a vivid, concrete everyday Thai analogy (at least 40 chars — e.g. ordering coffee, cooking, riding BTS) that makes the core idea click in 10 seconds.
 5. "[[AUDIO_SCRIPT]]": Natural 2-person podcast banter between เพื่อนคู่เรียน (curious friend) and ผู้เชี่ยวชาญ (friendly mentor). Use spoken Thai particles naturally, NO stiff bullet-point reading.
-6. Scenarios / Examples: Must be practical, real-life situations with plausible distractors (never obviously joke/wrong options).
+6. Scenarios / Examples & STRICT QUIZ ALIGNMENT: Every question in "[[GAME_CHALLENGES]]", "[[MATCH_PAIR_1..4]]", "[[EXPERIENCE_BEATS]]", and "[[QUIZ_PROMPT]]" MUST directly test the concrete concepts, facts, and techniques actually taught in THIS specific lesson (matching "[[CHEAT_SHEET]]" / "[[VISUAL_PRESET]]" / "[[AUDIO_SCRIPT]]"). NEVER write generic meta-questions about "how to study in 3 minutes" or unrelated sub-topics. If the topic specifies a Level or sub-step (e.g. "Lv.2 ..."), teach ONLY that specific sub-step deeply instead of repeating a generic overview of the parent topic.
 7. "[[NEXT_CURIOSITY]]": After finishing, summarize the 1 key insight discovered, ask 1 teasing follow-up question ("แต่รู้ไหมว่า..."), and suggest 3 concrete self-study curiosity paths with searchQuery.
 8. Ground every factual claim in the Verified Grounded Facts below when provided; never invent fake statistics or URLs.
 ${roadmapBlock}

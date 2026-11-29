@@ -2026,3 +2026,19 @@ test('Bug 2 Regression: strips custom-* prefixes, retries Gemini search model on
   const cacheKeyStep2 = `${thaiRoadmapRoute.topicId}:step:2:${thaiRoadmapRoute.templateType}:${thaiRoadmapRoute.varkMode}:${thaiRoadmapRoute.episodeFormat}`;
   assert.equal(await storage.getCachedMission(cacheKeyStep2), null, 'step:1 cache must not collide with step:2');
 });
+
+test('Roadmap Levels: Lv.1 and Lv.2 of the same preset topic generate distinct topicIds and titles', () => {
+  const lv1 = routeCurriculum({
+    customTopic: 'Lv.1 เข้าใจนาฬิกาชีวภาพและแสงเช้า — นอนหลับให้มีคุณภาพ: สูตรตื่นสดชื่นใน 3 นาที',
+    varkMode: 'V'
+  });
+  const lv2 = routeCurriculum({
+    customTopic: 'Lv.2 คุมคาเฟอีนและมื้อเย็นก่อนนอน — นอนหลับให้มีคุณภาพ: สูตรตื่นสดชื่นใน 3 นาที',
+    varkMode: 'V'
+  });
+  assert.notEqual(lv1.topicId, 'sleep-quality-101');
+  assert.notEqual(lv2.topicId, 'sleep-quality-101');
+  assert.notEqual(lv1.topicId, lv2.topicId);
+  assert.ok(lv1.topicTitle.includes('Lv.1'));
+  assert.ok(lv2.topicTitle.includes('Lv.2'));
+});
