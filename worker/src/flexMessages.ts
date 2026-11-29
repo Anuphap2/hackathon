@@ -637,10 +637,24 @@ export function buildMissionFlexMessage(
   const liffBase = getLiffBaseUrl(env);
   const actions: Array<Record<string, unknown>> = [];
   if (liffBase) {
+    const isPresetTopic = PRESET_TOPICS.some((t) => t.id === mission.topicId);
+    const roadmapStep = (mission as MissionTagPayload & { roadmapStep?: number }).roadmapStep;
+    const hasStep = typeof roadmapStep === 'number' && Number.isFinite(roadmapStep);
+    const queryParams = new URLSearchParams({ topicId: mission.topicId });
+    if (!isPresetTopic || hasStep) {
+      const topicTitle = tags['[[TOPIC_TITLE]]']?.trim();
+      if (topicTitle) {
+        queryParams.set('topicTitle', topicTitle);
+      }
+    }
+    if (hasStep) {
+      queryParams.set('step', String(roadmapStep));
+    }
+
     actions.push(
       uriButton(
         liffCtaLabels[mission.templateType] ?? 'เปิดหน้าบทเรียน',
-        `${liffBase}/play/${mission.templateType}?topicId=${encodeURIComponent(mission.topicId)}`,
+        `${liffBase}/play/${mission.templateType}?${queryParams.toString()}`,
         'primary',
         FLEX_CARD_THEME.primary
       )
