@@ -18,17 +18,18 @@ export interface ChatProvider {
 
 export const DEFAULT_CHAT_MODEL = 'openai/gpt-oss-20b';
 
-/** OpenRouter is used with FREE models only (price 0). Paid slugs are replaced unless explicitly allowed. */
-export const DEFAULT_OPENROUTER_FREE_MODEL = 'nvidia/nemotron-3.5-super-vl:free';
+/** Primary OpenRouter model used by default; opt into free-only mode with OPENROUTER_ALLOW_PAID=false. */
+export const DEFAULT_OPENROUTER_MODEL = 'meta/muse-spark-1.3-contributor';
+const FALLBACK_OPENROUTER_FREE_MODEL = 'nvidia/nemotron-3.5-super-vl:free';
 
-export function pickOpenRouterModel(requested: string | undefined, allowPaid: boolean): string {
+export function pickOpenRouterModel(requested: string | undefined, freeOnly: boolean): string {
   const model = requested?.trim();
-  if (!model) return DEFAULT_OPENROUTER_FREE_MODEL;
-  if (model.endsWith(':free') || allowPaid) return model;
+  if (!model) return freeOnly ? FALLBACK_OPENROUTER_FREE_MODEL : DEFAULT_OPENROUTER_MODEL;
+  if (!freeOnly || model.endsWith(':free')) return model;
   console.warn(
-    `[chatProvider] OPENROUTER_MODEL "${model}" is not a :free model; using ${DEFAULT_OPENROUTER_FREE_MODEL} instead (set OPENROUTER_ALLOW_PAID=true to override).`
+    `[chatProvider] OPENROUTER_MODEL "${model}" is not a :free model; using ${FALLBACK_OPENROUTER_FREE_MODEL} instead (remove OPENROUTER_ALLOW_PAID=false to override).`
   );
-  return DEFAULT_OPENROUTER_FREE_MODEL;
+  return FALLBACK_OPENROUTER_FREE_MODEL;
 }
 
 export function resolveChatProvider(
@@ -41,10 +42,9 @@ export function resolveChatProvider(
       name: 'openrouter',
       url: 'https://openrouter.ai/api/v1/chat/completions',
       apiKey: openRouterKey,
-      // free-only guard: never fall through to a paid model by accident
       model: pickOpenRouterModel(
         getEnvValue(env, 'OPENROUTER_MODEL'),
-        getEnvValue(env, 'OPENROUTER_ALLOW_PAID') === 'true'
+        getEnvValue(env, 'OPENROUTER_ALLOW_PAID') === 'false'
       ),
       // optional app attribution headers recommended by OpenRouter
       extraHeaders: {

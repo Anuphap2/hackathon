@@ -9,16 +9,24 @@ test('Chat provider: OpenRouter key wins over Groq; Groq still works alone; none
   const both = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', GROQ_API_KEY: 'groq-key' });
   assert.equal(both?.name, 'openrouter');
   assert.equal(both?.url, 'https://openrouter.ai/api/v1/chat/completions');
-  assert.equal(both?.model, 'nvidia/nemotron-3.5-super-vl:free', 'OpenRouter defaults to a free model');
+  assert.equal(both?.model, 'meta/muse-spark-1.3-contributor', 'OpenRouter defaults to Muse Spark');
 
   const free = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', OPENROUTER_MODEL: 'openai/gpt-oss-20b:free' });
   assert.equal(free?.model, 'openai/gpt-oss-20b:free');
 
-  const paid = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', OPENROUTER_MODEL: 'nvidia/nemotron-3.5-super-vl' });
-  assert.equal(paid?.model, 'nvidia/nemotron-3.5-super-vl:free', 'paid slug is replaced by the free model');
+  const freeGuarded = resolveChatProvider({
+    OPENROUTER_API_KEY: 'or-key',
+    OPENROUTER_MODEL: 'meta/muse-spark-1.3-contributor',
+    OPENROUTER_ALLOW_PAID: 'false'
+  });
+  assert.equal(
+    freeGuarded?.model,
+    'nvidia/nemotron-3.5-super-vl:free',
+    'paid slug is replaced by free model when OPENROUTER_ALLOW_PAID=false'
+  );
 
-  const allowed = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', OPENROUTER_MODEL: 'openai/gpt-oss-20b', OPENROUTER_ALLOW_PAID: 'true' });
-  assert.equal(allowed?.model, 'openai/gpt-oss-20b');
+  const explicitPaid = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', OPENROUTER_MODEL: 'openai/gpt-oss-20b' });
+  assert.equal(explicitPaid?.model, 'openai/gpt-oss-20b');
 
   const groq = resolveChatProvider({ GROQ_API_KEY: 'groq-key' });
   assert.equal(groq?.name, 'groq');
@@ -61,7 +69,7 @@ test('Agent 3 with OPENROUTER_API_KEY: calls OpenRouter with bearer + attributio
   assert.equal(calls[0].headers.Authorization, 'Bearer test-or-key');
   assert.equal(calls[0].headers['X-Title'], '1st-ep');
   assert.ok(calls[0].headers['HTTP-Referer']);
-  assert.ok(calls[0].body.includes('"model":"nvidia/nemotron-3.5-super-vl:free"'));
+  assert.ok(calls[0].body.includes('"model":"meta/muse-spark-1.3-contributor"'));
   assert.ok(!calls[0].body.includes('0812345678'), 'raw phone must never reach OpenRouter');
   assert.ok(artifact.auditorFeedback.includes('สรุปได้ตรงประเด็นดีมาก'));
 });
@@ -118,7 +126,7 @@ test('Agent 2 with OpenRouter: missing/partial template tags are backfilled and 
     });
 
     assert.ok(
-      mission.crewTrace?.some((t) => t.includes('openrouter:nvidia/nemotron-3.5-super-vl:free')),
+      mission.crewTrace?.some((t) => t.includes('openrouter:meta/muse-spark-1.3-contributor')),
       `mode ${mode} should keep openrouter synthesizer label`
     );
     assert.ok(mission.tags['[[TOPIC_TITLE]]'].includes('Test Title'));
