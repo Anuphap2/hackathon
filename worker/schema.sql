@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS proofs (
   id TEXT PRIMARY KEY,
   user_hash TEXT NOT NULL,
   mission_id TEXT NOT NULL,
+  topic_id TEXT,
+  roadmap_step INTEGER,
   topic_title TEXT NOT NULL,
   template_type TEXT NOT NULL CHECK (template_type IN ('matching', 'visual', 'read', 'audio')),
   vark_mode TEXT NOT NULL CHECK (vark_mode IN ('V', 'A', 'R', 'K')),
@@ -31,6 +33,19 @@ CREATE TABLE IF NOT EXISTS proofs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_proofs_user_hash ON proofs(user_hash, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS roadmaps (
+  roadmap_key TEXT PRIMARY KEY,
+  user_hash TEXT NOT NULL,
+  topic_id TEXT NOT NULL,
+  topic_title TEXT NOT NULL,
+  steps_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_roadmaps_user_topic ON roadmaps(user_hash, topic_id);
 
 CREATE TABLE IF NOT EXISTS mission_cache (
   cache_key TEXT PRIMARY KEY,

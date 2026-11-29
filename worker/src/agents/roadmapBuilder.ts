@@ -7,6 +7,7 @@ import {
 import type { StorageAdapter } from '../db.js';
 import type { WorkerEnv } from '../env.js';
 import { getEnvValue } from '../env.js';
+import { slugifyTopic, stripCustomPrefix } from './curriculumRouter.js';
 
 export interface BuildRoadmapOptions {
   topicId?: string;
@@ -178,44 +179,75 @@ async function generateRoadmapViaGemini(
   }
 }
 
+function resolvePresetForRoadmap(cleanTopicId?: string, cleanTitle?: string) {
+  if (cleanTopicId && cleanTopicId !== 'topic') {
+    const byId = PRESET_TOPICS.find((p) => p.id === cleanTopicId);
+    if (byId) return byId;
+  }
+  if ((!cleanTopicId || cleanTopicId === 'topic') && cleanTitle) {
+    const norm = cleanTitle.toLowerCase();
+    return PRESET_TOPICS.find((p) => {
+      const pTitle = p.title.toLowerCase();
+      return pTitle === norm || pTitle.includes(norm) || norm.includes(pTitle);
+    });
+  }
+  return undefined;
+}
+
 export async function buildLearningRoadmap(
   options: BuildRoadmapOptions
 ): Promise<RoadmapResponse> {
-  const preset = options.topicId
-    ? PRESET_TOPICS.find((p) => p.id === options.topicId)
-    : undefined;
-  const topicId = preset?.id || options.topicId?.trim() || 'topic';
-  const topicTitle = (
-    options.topicTitle?.trim() ||
-    preset?.title ||
-    PRESET_TOPICS[0].title
-  ).slice(
-    0,
-    120
-  );
+  const cleanTopicId = options.topicId ? stripCustomPrefix(options.topicId) : undefined;
+  const cleanTitle = options.topicTitle ? stripCustomPrefix(options.topicTitle) : undefined;
+  const preset = resolvePresetForRoadmap(cleanTopicId, cleanTitle);
+
+  const topicId =
+    preset?.id ||
+    (cleanTopicId && cleanTopicId !== 'topic' ? cleanTopicId : undefined) ||
+    (cleanTitle ? slugifyTopic(cleanTitle) : undefined) ||
+    'topic';
+  const topicTitle = (cleanTitle || preset?.title || PRESET_TOPICS[0].title).slice(0, 120);
+  const roadmapOwnerHash = options.userHash || '__shared__';
 
   let drafts: RawStepDraft[] | null = null;
   if (CURATED_ROADMAPS[topicId]) {
     drafts = CURATED_ROADMAPS[topicId];
   } else {
-    const geminiKey = getEnvValue(options.env, 'GEMINI_API_KEY');
-    if (geminiKey) {
-      const model = getEnvValue(options.env, 'GEMINI_MODEL') || 'gemini-3.5-flash-lite';
-      drafts = await generateRoadmapViaGemini(
-        topicTitle,
-        geminiKey,
-        model,
-        options.fetchImpl ?? fetch,
-        options.timeoutMs ?? 5000
-      );
+    if (options.storage && topicId !== 'topic') {
+      const persisted = await options.storage.getRoadmap(roadmapOwnerHash, topicId);
+      if (persisted && persisted.steps.length >= 3) {
+        drafts = persisted.steps;
+      }
+    }
+
+    if (!drafts) {
+      const geminiKey = getEnvValue(options.env, 'GEMINI_API_KEY');
+      if (geminiKey) {
+        const model = getEnvValue(options.env, 'GEMINI_MODEL') || 'gemini-3.5-flash-lite';
+        drafts = await generateRoadmapViaGemini(
+          topicTitle,
+          geminiKey,
+          model,
+          options.fetchImpl ?? fetch,
+          options.timeoutMs ?? 5000
+        );
+        if (drafts && options.storage && topicId !== 'topic') {
+          await options.storage.saveRoadmap({
+            userHash: roadmapOwnerHash,
+            topicId,
+            topicTitle,
+            steps: drafts
+          });
+        }
+      }
     }
   }
 
   const finalDrafts = drafts ?? buildGenericDrafts(topicTitle);
 
-  let completedCount = 0;
   let streakCount = 0;
   let activeMissionId: string | undefined;
+  const completedSteps = new Map<number, string>();
 
   if (options.storage && options.userHash) {
     const [user, proofs, session] = await Promise.all([
@@ -227,23 +259,61 @@ export async function buildLearningRoadmap(
     activeMissionId = session?.activeMission?.missionId;
 
     const normalizedTopic = topicTitle.toLowerCase();
-    completedCount = proofs.filter(
-      (p) =>
-        p.topicTitle.toLowerCase().includes(normalizedTopic) ||
-        normalizedTopic.includes(p.topicTitle.toLowerCase()) ||
+    const matchingProofs = proofs.filter((p) => {
+      if (p.topicId && topicId !== 'topic') {
+        return p.topicId === topicId;
+      }
+      const pTitle = p.topicTitle.toLowerCase();
+      return (
+        pTitle.includes(normalizedTopic) ||
+        normalizedTopic.includes(pTitle) ||
         (topicId !== 'topic' && p.missionId.includes(topicId))
-    ).length;
+      );
+    });
+
+    for (const proof of matchingProofs) {
+      if (
+        typeof proof.roadmapStep === 'number' &&
+        proof.roadmapStep >= 1 &&
+        proof.roadmapStep <= finalDrafts.length &&
+        !completedSteps.has(proof.roadmapStep)
+      ) {
+        completedSteps.set(proof.roadmapStep, proof.createdAt);
+      }
+    }
+
+    // Backwards-compatible fallback for legacy proofs saved without roadmapStep
+    const legacyProofs = [...matchingProofs]
+      .filter((p) => typeof p.roadmapStep !== 'number')
+      .reverse();
+    for (const legacy of legacyProofs) {
+      for (let s = 1; s <= finalDrafts.length; s += 1) {
+        if (!completedSteps.has(s)) {
+          completedSteps.set(s, legacy.createdAt);
+          break;
+        }
+      }
+    }
   }
 
-  const clampedDone = Math.min(completedCount, finalDrafts.length);
-  const currentStep = Math.min(clampedDone + 1, finalDrafts.length);
+  let firstIncomplete = finalDrafts.length;
+  let allDone = true;
+  for (let s = 1; s <= finalDrafts.length; s += 1) {
+    if (!completedSteps.has(s)) {
+      firstIncomplete = s;
+      allDone = false;
+      break;
+    }
+  }
+  const currentStep = firstIncomplete;
 
   const steps: RoadmapStep[] = finalDrafts.map((draft, idx) => {
     const stepNum = idx + 1;
+    const completedAt = completedSteps.get(stepNum);
     let status: RoadmapStepStatus;
-    if (idx < clampedDone) {
+    if (completedAt) {
       status = 'done';
-    } else if (stepNum === currentStep && clampedDone < finalDrafts.length) {
+    } else if (!allDone && stepNum === currentStep) {
       status = 'current';
     } else {
       status = 'locked';
@@ -254,6 +324,7 @@ export async function buildLearningRoadmap(
       title: draft.title.trim().slice(0, 40),
       goal: draft.goal.trim().slice(0, 80),
       status,
+      ...(completedAt ? { completedAt } : {}),
       ...(status === 'current'
         ? { missionId: activeMissionId || `m_${topicId}_step_${stepNum}` }
         : {})

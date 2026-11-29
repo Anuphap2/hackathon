@@ -120,6 +120,7 @@ export interface RoadmapStep {
   goal: string;
   status: RoadmapStepStatus;
   missionId?: string;
+  completedAt?: string;
 }
 
 export interface LearningRoadmap {
@@ -168,6 +169,10 @@ export interface MissionTagPayload {
   varkMode: VarkMode;
   episodeFormat?: EpisodeFormat;
   nextCuriosity?: NextCuriosityBlock;
+  roadmapTopicId?: string;
+  roadmapTopicTitle?: string;
+  roadmapStep?: number;
+  roadmapStepTitle?: string;
   source: 'crew_grounded' | 'gemini' | 'groq' | 'fallback_cache';
   safetyPassed: boolean;
   safetyReason?: string;
@@ -206,6 +211,8 @@ export interface ProofArtifact {
   id: string;
   userHash: string;
   missionId: string;
+  topicId?: string;
+  roadmapStep?: number;
   topicTitle: string;
   templateType: TemplateType;
   varkMode: VarkMode;

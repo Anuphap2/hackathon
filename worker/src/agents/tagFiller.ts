@@ -429,6 +429,28 @@ function buildSynthesizerPrompt(
 
   const formatMeta = EPISODE_FORMAT_META[route.episodeFormat];
 
+  const levelGuidanceMap: Record<number, string> = {
+    1: 'Level 1 (Foundation & Intuition): Introduce core concepts, key terms, and an easy mental model for beginners.',
+    2: 'Level 2 (Mechanism & Real Calculation/Setup): Build directly on Level 1 WITHOUT repeating basic definitions. Explain how components interact, real numbers/trade-offs, or step-by-step execution.',
+    3: 'Level 3 (Applied Practice & Edge Cases): Assume Levels 1-2 are already mastered. Focus on realistic problem-solving, common pitfalls, troubleshooting, and edge cases.',
+    4: 'Level 4 (Synthesis, System & Transfer): Integrate Levels 1-3 into a sustainable personal system, weekly review habit, or advanced real-world transfer.'
+  };
+
+  const roadmapBlock = route.roadmapStep
+    ? `\nTiered Roadmap Progression Context (CRITICAL — NEVER repeat previous levels!):
+- Current Level: Step ${route.roadmapStep} of 4 — ${levelGuidanceMap[route.roadmapStep] ?? levelGuidanceMap[4]}
+- Overarching Topic: "${route.roadmapTopicTitle ?? route.topicTitle}"
+- Step Focus Title: "${route.roadmapStepTitle ?? route.topicTitle}"
+- Step Goal: "${route.roadmapStepGoal ?? route.topicSubtitle}"
+${
+  route.previousSteps && route.previousSteps.length > 0
+    ? `- Previously Completed Steps (DO NOT repeat these intros, terms, or examples):\n${route.previousSteps
+        .map((s) => `  * Step ${s.step}: ${s.title} (${s.goal})`)
+        .join('\n')}`
+    : ''
+}\n`
+    : '';
+
   return `You are 1st-ep Agent 2 (Experience Director & Curiosity Synthesizer).
 1st-ep is a 3-Minute Curiosity Starter — NOT a dry textbook or grindy quiz app. Your goal is to spark an "Aha!" moment in 180 seconds and leave the user eager to keep exploring on their own.
 Write in warm, sharp, beginner-friendly spoken Thai — NEVER dry textbook sentences or stiff translated English!
@@ -442,7 +464,7 @@ Pedagogical & Experience Director Rules:
 6. Scenarios / Examples: Must be practical, real-life situations with plausible distractors (never obviously joke/wrong options).
 7. "[[NEXT_CURIOSITY]]": After finishing, summarize the 1 key insight discovered, ask 1 teasing follow-up question ("แต่รู้ไหมว่า..."), and suggest 3 concrete self-study curiosity paths with searchQuery.
 8. Ground every factual claim in the Verified Grounded Facts below when provided; never invent fake statistics or URLs.
-
+${roadmapBlock}
 Topic: "${route.topicTitle}"
 Subtitle context: "${route.topicSubtitle}"
 Episode Format: ${route.episodeFormat} (${formatMeta.label})
@@ -787,14 +809,19 @@ export async function fillMissionTags(
   options: TagFillerOptions = {}
 ): Promise<MissionTagPayload> {
   const missionId = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-  const cacheKey = `${route.topicId}:${route.templateType}:${route.varkMode}:${route.episodeFormat}`;
+  const stepKey = route.roadmapStep ? `step:${route.roadmapStep}` : 'step:0';
+  const cacheKey = `${route.topicId}:${stepKey}:${route.templateType}:${route.varkMode}:${route.episodeFormat}`;
 
   if (options.storage && !options.forceFallback) {
     const cached = await options.storage.getCachedMission(cacheKey);
-    if (cached) {
+    if (cached && cached.source !== 'fallback_cache' && (cached.sources?.length ?? 0) > 0) {
       return {
         ...cached,
-        missionId
+        missionId,
+        ...(route.roadmapTopicId ? { roadmapTopicId: route.roadmapTopicId } : {}),
+        ...(route.roadmapTopicTitle ? { roadmapTopicTitle: route.roadmapTopicTitle } : {}),
+        ...(route.roadmapStep !== undefined ? { roadmapStep: route.roadmapStep } : {}),
+        ...(route.roadmapStepTitle ? { roadmapStepTitle: route.roadmapStepTitle } : {})
       };
     }
   }
@@ -826,7 +853,10 @@ export async function fillMissionTags(
     topicSubtitle: route.topicSubtitle,
     templateType: route.templateType,
     varkMode: route.varkMode,
-    episodeFormat: route.episodeFormat
+    episodeFormat: route.episodeFormat,
+    roadmapStep: route.roadmapStep,
+    roadmapStepTitle: route.roadmapStepTitle,
+    roadmapStepGoal: route.roadmapStepGoal
   });
 
   let tags: MissionTags | null = null;
@@ -926,6 +956,10 @@ export async function fillMissionTags(
     varkMode: route.varkMode,
     episodeFormat: finalEpisodeFormat,
     ...(finalNextCuriosity ? { nextCuriosity: finalNextCuriosity } : {}),
+    ...(route.roadmapTopicId ? { roadmapTopicId: route.roadmapTopicId } : {}),
+    ...(route.roadmapTopicTitle ? { roadmapTopicTitle: route.roadmapTopicTitle } : {}),
+    ...(route.roadmapStep !== undefined ? { roadmapStep: route.roadmapStep } : {}),
+    ...(route.roadmapStepTitle ? { roadmapStepTitle: route.roadmapStepTitle } : {}),
     source: finalSource,
     safetyPassed: true,
     ...(dossier.sources.length > 0 ? { sources: dossier.sources } : {}),
@@ -933,7 +967,7 @@ export async function fillMissionTags(
     tags
   };
 
-  if (options.storage) {
+  if (options.storage && finalSource !== 'fallback_cache' && dossier.sources.length > 0) {
     await options.storage.saveCachedMission(cacheKey, payload);
   }
 

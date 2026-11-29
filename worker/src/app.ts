@@ -266,12 +266,39 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       ? body.preferredFormat
       : 'auto';
 
+    const previousSteps = Array.isArray(body.previousSteps)
+      ? body.previousSteps
+          .filter(
+            (s): s is { step: number; title: string; goal: string } =>
+              Boolean(s) &&
+              typeof s === 'object' &&
+              typeof (s as { step?: unknown }).step === 'number' &&
+              typeof (s as { title?: unknown }).title === 'string' &&
+              typeof (s as { goal?: unknown }).goal === 'string'
+          )
+          .map((s) => ({
+            step: Math.round(s.step),
+            title: s.title.trim(),
+            goal: s.goal.trim()
+          }))
+      : undefined;
+
     const route = routeCurriculum({
       topicId: typeof body.topicId === 'string' ? body.topicId : undefined,
       customTopic: typeof body.customTopic === 'string' ? body.customTopic : undefined,
       varkMode,
       preferredTemplate,
-      preferredFormat
+      preferredFormat,
+      roadmapTopicId: typeof body.roadmapTopicId === 'string' ? body.roadmapTopicId : undefined,
+      roadmapTopicTitle: typeof body.roadmapTopicTitle === 'string' ? body.roadmapTopicTitle : undefined,
+      roadmapStep:
+        typeof body.roadmapStep === 'number' && Number.isFinite(body.roadmapStep)
+          ? Math.round(body.roadmapStep)
+          : undefined,
+      roadmapStepTitle: typeof body.roadmapStepTitle === 'string' ? body.roadmapStepTitle : undefined,
+      roadmapStepGoal: typeof body.roadmapStepGoal === 'string' ? body.roadmapStepGoal : undefined,
+      previousSteps,
+      searchQuery: typeof body.searchQuery === 'string' ? body.searchQuery : undefined
     });
 
     if (!route.safetyPassed) {
@@ -425,6 +452,21 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
 
     const storage = resolveStorage(c.env);
     const session = await storage.getChatSession(auth.userHash);
+    const active = session?.activeMission;
+
+    const resolvedTopicId =
+      (typeof body.roadmapTopicId === 'string' && body.roadmapTopicId.trim()) ||
+      (typeof body.topicId === 'string' && body.topicId.trim()) ||
+      active?.roadmapTopicId ||
+      (active?.missionId === missionId ? active?.topicId : undefined);
+    const resolvedRoadmapStep =
+      typeof body.roadmapStep === 'number' &&
+      Number.isFinite(body.roadmapStep) &&
+      body.roadmapStep >= 1
+        ? Math.round(body.roadmapStep)
+        : active?.missionId === missionId
+          ? active?.roadmapStep
+          : undefined;
 
     const artifact = await auditProofSubmissionAsync(
       {
@@ -441,6 +483,13 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
         activeMission: session?.activeMission
       }
     );
+
+    if (resolvedTopicId) {
+      artifact.topicId = resolvedTopicId;
+    }
+    if (resolvedRoadmapStep !== undefined) {
+      artifact.roadmapStep = resolvedRoadmapStep;
+    }
 
     await storage.saveProof(artifact);
     await storage.incrementUserStreak(auth.userHash);

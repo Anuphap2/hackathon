@@ -74,6 +74,28 @@ export interface UpsertChatSessionInput {
   activeMission?: MissionTagPayload | null;
 }
 
+export interface PersistedRoadmapStep {
+  title: string;
+  goal: string;
+}
+
+export interface PersistedRoadmap {
+  userHash: string;
+  topicId: string;
+  topicTitle: string;
+  steps: PersistedRoadmapStep[];
+  createdAt: string;
+  updatedAt: string;
+  expiresAt: string;
+}
+
+export interface SaveRoadmapInput {
+  userHash: string;
+  topicId: string;
+  topicTitle: string;
+  steps: PersistedRoadmapStep[];
+}
+
 export interface StorageAdapter {
   readonly mode: 'd1' | 'local';
   getUser(userHash: string): Promise<UserProfile | null>;
@@ -88,6 +110,8 @@ export interface StorageAdapter {
   saveCachedMission(cacheKey: string, payload: MissionTagPayload): Promise<void>;
   getChatSession(userHash: string): Promise<ChatSession | null>;
   upsertChatSession(input: UpsertChatSessionInput): Promise<ChatSession>;
+  getRoadmap(userHash: string, topicId: string): Promise<PersistedRoadmap | null>;
+  saveRoadmap(input: SaveRoadmapInput): Promise<PersistedRoadmap>;
 }
 
 interface UserRow {
@@ -108,6 +132,8 @@ interface ProofRow {
   id: string;
   user_hash: string;
   mission_id: string;
+  topic_id?: string | null;
+  roadmap_step?: number | null;
   topic_title: string;
   template_type: TemplateType;
   vark_mode: VarkMode;
@@ -116,6 +142,17 @@ interface ProofRow {
   auditor_feedback: string;
   flex_message: string;
   created_at: string;
+  expires_at: string;
+}
+
+interface RoadmapRow {
+  roadmap_key: string;
+  user_hash: string;
+  topic_id: string;
+  topic_title: string;
+  steps_json: string;
+  created_at: string;
+  updated_at: string;
   expires_at: string;
 }
 
@@ -160,6 +197,12 @@ function mapProofRow(row: ProofRow): ProofArtifact {
     id: row.id,
     userHash: row.user_hash,
     missionId: row.mission_id,
+    ...(typeof row.topic_id === 'string' && row.topic_id.trim()
+      ? { topicId: row.topic_id }
+      : {}),
+    ...(typeof row.roadmap_step === 'number' && Number.isFinite(row.roadmap_step)
+      ? { roadmapStep: row.roadmap_step }
+      : {}),
     topicTitle: row.topic_title,
     templateType: row.template_type,
     varkMode: row.vark_mode,
@@ -172,10 +215,51 @@ function mapProofRow(row: ProofRow): ProofArtifact {
   };
 }
 
+function buildRoadmapKey(userHash: string, topicId: string): string {
+  return `${userHash || '__shared__'}:${topicId}`;
+}
+
 export class D1StorageAdapter implements StorageAdapter {
   readonly mode = 'd1' as const;
+  private roadmapSchemaReady = false;
 
   constructor(private readonly db: D1Database) {}
+
+  private async ensureRoadmapSchema(): Promise<void> {
+    if (this.roadmapSchemaReady) return;
+    try {
+      await this.db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS roadmaps (
+            roadmap_key TEXT PRIMARY KEY,
+            user_hash TEXT NOT NULL,
+            topic_id TEXT NOT NULL,
+            topic_title TEXT NOT NULL,
+            steps_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+          )`
+        )
+        .run();
+      await this.db
+        .prepare('CREATE INDEX IF NOT EXISTS idx_roadmaps_user_topic ON roadmaps(user_hash, topic_id)')
+        .run();
+
+      const info = await this.db.prepare('PRAGMA table_info(proofs)').all<{ name: string }>();
+      const cols = new Set((info.results ?? []).map((r) => r.name));
+      if (!cols.has('topic_id')) {
+        await this.db.prepare('ALTER TABLE proofs ADD COLUMN topic_id TEXT').run();
+      }
+      if (!cols.has('roadmap_step')) {
+        await this.db.prepare('ALTER TABLE proofs ADD COLUMN roadmap_step INTEGER').run();
+      }
+    } catch {
+      // Keep running safely if PRAGMA/ALTER is restricted; queries handle optional fields gracefully
+    } finally {
+      this.roadmapSchemaReady = true;
+    }
+  }
 
   async getUser(userHash: string): Promise<UserProfile | null> {
     const now = new Date().toISOString();
@@ -299,6 +383,7 @@ export class D1StorageAdapter implements StorageAdapter {
     deletedProofs: number;
     deletedSessions: number;
   }> {
+    await this.ensureRoadmapSchema();
     const now = new Date().toISOString();
     const sessRes = await this.db
       .prepare('DELETE FROM chat_sessions WHERE expires_at <= ?')
@@ -313,6 +398,7 @@ export class D1StorageAdapter implements StorageAdapter {
       .bind(now)
       .run();
     await this.db.prepare('DELETE FROM mission_cache WHERE expires_at <= ?').bind(now).run();
+    await this.db.prepare('DELETE FROM roadmaps WHERE expires_at <= ?').bind(now).run();
     return {
       deletedUsers: userRes.meta?.changes ?? 0,
       deletedProofs: proofRes.meta?.changes ?? 0,
@@ -323,6 +409,11 @@ export class D1StorageAdapter implements StorageAdapter {
   async deleteUserAndData(
     userHash: string
   ): Promise<{ deletedUser: boolean; deletedProofs: number }> {
+    await this.ensureRoadmapSchema();
+    await this.db
+      .prepare('DELETE FROM roadmaps WHERE user_hash = ?')
+      .bind(userHash)
+      .run();
     await this.db
       .prepare('DELETE FROM chat_sessions WHERE user_hash = ?')
       .bind(userHash)
@@ -342,18 +433,21 @@ export class D1StorageAdapter implements StorageAdapter {
   }
 
   async saveProof(artifact: ProofArtifact): Promise<ProofArtifact> {
+    await this.ensureRoadmapSchema();
     await this.db
       .prepare(
         `INSERT INTO proofs (
-          id, user_hash, mission_id, topic_title, template_type, vark_mode,
+          id, user_hash, mission_id, topic_id, roadmap_step, topic_title, template_type, vark_mode,
           sanitized_summary, redacted_pii_types, auditor_feedback, flex_message,
           created_at, expires_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         artifact.id,
         artifact.userHash,
         artifact.missionId,
+        artifact.topicId ?? null,
+        artifact.roadmapStep ?? null,
         artifact.topicTitle,
         artifact.templateType,
         artifact.varkMode,
@@ -369,6 +463,7 @@ export class D1StorageAdapter implements StorageAdapter {
   }
 
   async listProofsByUser(userHash: string): Promise<ProofArtifact[]> {
+    await this.ensureRoadmapSchema();
     const now = new Date().toISOString();
     const res = await this.db
       .prepare(
@@ -475,6 +570,73 @@ export class D1StorageAdapter implements StorageAdapter {
       expiresAt
     };
   }
+
+  async getRoadmap(userHash: string, topicId: string): Promise<PersistedRoadmap | null> {
+    await this.ensureRoadmapSchema();
+    const now = new Date().toISOString();
+    const key = buildRoadmapKey(userHash, topicId);
+    const row = await this.db
+      .prepare('SELECT * FROM roadmaps WHERE roadmap_key = ? AND expires_at > ?')
+      .bind(key, now)
+      .first<RoadmapRow>();
+    if (!row) return null;
+    try {
+      return {
+        userHash: row.user_hash,
+        topicId: row.topic_id,
+        topicTitle: row.topic_title,
+        steps: JSON.parse(row.steps_json) as PersistedRoadmapStep[],
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        expiresAt: row.expires_at
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async saveRoadmap(input: SaveRoadmapInput): Promise<PersistedRoadmap> {
+    await this.ensureRoadmapSchema();
+    const nowDate = new Date();
+    const now = nowDate.toISOString();
+    const expiresAt = addDaysIso(nowDate, RETENTION_DAYS);
+    const key = buildRoadmapKey(input.userHash, input.topicId);
+    const existing = await this.getRoadmap(input.userHash, input.topicId);
+    const createdAt = existing?.createdAt ?? now;
+
+    await this.db
+      .prepare(
+        `INSERT INTO roadmaps (
+          roadmap_key, user_hash, topic_id, topic_title, steps_json, created_at, updated_at, expires_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(roadmap_key) DO UPDATE SET
+          topic_title = excluded.topic_title,
+          steps_json = excluded.steps_json,
+          updated_at = excluded.updated_at,
+          expires_at = excluded.expires_at`
+      )
+      .bind(
+        key,
+        input.userHash,
+        input.topicId,
+        input.topicTitle,
+        JSON.stringify(input.steps),
+        createdAt,
+        now,
+        expiresAt
+      )
+      .run();
+
+    return {
+      userHash: input.userHash,
+      topicId: input.topicId,
+      topicTitle: input.topicTitle,
+      steps: input.steps,
+      createdAt,
+      updatedAt: now,
+      expiresAt
+    };
+  }
 }
 
 interface LocalDbSnapshot {
@@ -482,6 +644,7 @@ interface LocalDbSnapshot {
   proofs: ProofArtifact[];
   missionCache: Record<string, { payload: MissionTagPayload; expiresAt: string }>;
   chatSessions: Record<string, ChatSession>;
+  roadmaps: Record<string, PersistedRoadmap>;
 }
 
 const MEMORY_STORES = new Map<string, LocalDbSnapshot>();
@@ -491,7 +654,8 @@ function emptySnapshot(): LocalDbSnapshot {
     users: {},
     proofs: [],
     missionCache: {},
-    chatSessions: {}
+    chatSessions: {},
+    roadmaps: {}
   };
 }
 
@@ -541,7 +705,8 @@ export class LocalJsonStorageAdapter implements StorageAdapter {
         users: parsed.users ?? {},
         proofs: parsed.proofs ?? [],
         missionCache: parsed.missionCache ?? {},
-        chatSessions: parsed.chatSessions ?? {}
+        chatSessions: parsed.chatSessions ?? {},
+        roadmaps: parsed.roadmaps ?? {}
       };
     } catch {
       return emptySnapshot();
@@ -712,6 +877,11 @@ export class LocalJsonStorageAdapter implements StorageAdapter {
           delete snapshot.missionCache[k];
         }
       }
+      for (const [k, r] of Object.entries(snapshot.roadmaps ?? {})) {
+        if (r.expiresAt <= now) {
+          delete snapshot.roadmaps[k];
+        }
+      }
       const beforeProofs = snapshot.proofs.length;
       snapshot.proofs = snapshot.proofs.filter((p) => p.expiresAt > now);
       const deletedProofs = beforeProofs - snapshot.proofs.length;
@@ -727,6 +897,11 @@ export class LocalJsonStorageAdapter implements StorageAdapter {
       const deletedUser = Boolean(snapshot.users[userHash]);
       delete snapshot.users[userHash];
       delete snapshot.chatSessions[userHash];
+      for (const [k, r] of Object.entries(snapshot.roadmaps ?? {})) {
+        if (r.userHash === userHash) {
+          delete snapshot.roadmaps[k];
+        }
+      }
       const before = snapshot.proofs.length;
       snapshot.proofs = snapshot.proofs.filter((p) => p.userHash !== userHash);
       const deletedProofs = before - snapshot.proofs.length;
@@ -789,6 +964,37 @@ export class LocalJsonStorageAdapter implements StorageAdapter {
       };
       snapshot.chatSessions[input.userHash] = session;
       return session;
+    });
+  }
+
+  async getRoadmap(userHash: string, topicId: string): Promise<PersistedRoadmap | null> {
+    const snapshot = await this.loadSnapshot();
+    const key = buildRoadmapKey(userHash, topicId);
+    const roadmap = snapshot.roadmaps?.[key];
+    if (!roadmap) return null;
+    if (roadmap.expiresAt <= new Date().toISOString()) return null;
+    return roadmap;
+  }
+
+  async saveRoadmap(input: SaveRoadmapInput): Promise<PersistedRoadmap> {
+    return this.withWriteLock((snapshot) => {
+      const nowDate = new Date();
+      const now = nowDate.toISOString();
+      const expiresAt = addDaysIso(nowDate, RETENTION_DAYS);
+      const key = buildRoadmapKey(input.userHash, input.topicId);
+      const existing = snapshot.roadmaps?.[key];
+      const roadmap: PersistedRoadmap = {
+        userHash: input.userHash,
+        topicId: input.topicId,
+        topicTitle: input.topicTitle,
+        steps: input.steps,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+        expiresAt
+      };
+      snapshot.roadmaps = snapshot.roadmaps ?? {};
+      snapshot.roadmaps[key] = roadmap;
+      return roadmap;
     });
   }
 }

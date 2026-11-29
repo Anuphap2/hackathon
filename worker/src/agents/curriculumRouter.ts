@@ -8,12 +8,25 @@ import {
   type VarkMode
 } from '@sparkstep/shared';
 
+export interface CurriculumRouteStepSummary {
+  step: number;
+  title: string;
+  goal: string;
+}
+
 export interface CurriculumRouteInput {
   topicId?: string;
   customTopic?: string;
   varkMode: VarkMode;
   preferredTemplate?: TemplateType | 'auto';
   preferredFormat?: EpisodeFormat | 'auto';
+  roadmapTopicId?: string;
+  roadmapTopicTitle?: string;
+  roadmapStep?: number;
+  roadmapStepTitle?: string;
+  roadmapStepGoal?: string;
+  previousSteps?: CurriculumRouteStepSummary[];
+  searchQuery?: string;
 }
 
 export interface CurriculumRouteResult {
@@ -22,11 +35,18 @@ export interface CurriculumRouteResult {
   topicId: string;
   topicTitle: string;
   topicSubtitle: string;
+  searchTopic?: string;
   matchedPreset?: MissionTopic;
   templateType: TemplateType;
   episodeFormat: EpisodeFormat;
   route: PlayRoute;
   varkMode: VarkMode;
+  roadmapTopicId?: string;
+  roadmapTopicTitle?: string;
+  roadmapStep?: number;
+  roadmapStepTitle?: string;
+  roadmapStepGoal?: string;
+  previousSteps?: CurriculumRouteStepSummary[];
 }
 
 const PROMPT_INJECTION_PATTERNS: RegExp[] = [
@@ -93,8 +113,20 @@ export function evaluateTopicSafety(rawTopic: string): {
   return { passed: true };
 }
 
-function slugifyTopic(text: string): string {
-  const ascii = text
+export function stripCustomPrefix(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^(?:custom[-:_]+\s*|custom\s+)/i, '')
+    .trim();
+}
+
+function deSlugifyTopic(slug: string): string {
+  return stripCustomPrefix(slug).replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function slugifyTopic(text: string): string {
+  const cleaned = stripCustomPrefix(text);
+  const ascii = cleaned
     .toLowerCase()
     .replace(/[^a-z0-9\u0E00-\u0E7F]+/g, '-')
     .replace(/^-+|-+$/g, '')
@@ -105,19 +137,27 @@ function slugifyTopic(text: string): string {
 function matchesKeyword(customTopic: string, lower: string, keyword: string): boolean {
   const isAscii = /^[\x00-\x7F]+$/.test(keyword);
   if (!isAscii) {
-    return lower.includes(keyword.toLowerCase());
+    const kwLower = keyword.toLowerCase();
+    // Avoid false-positive Thai substring matches inside unrelated words (e.g. "นอน" in "แน่นอน")
+    const sanitized = kwLower === 'นอน' ? lower.replace(/แน่นอน/g, ' ') : lower;
+    return sanitized.includes(kwLower);
   }
   const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i').test(customTopic);
 }
 
-function findMatchingPreset(topicId?: string, customTopic?: string): MissionTopic | undefined {
+function findMatchingPreset(
+  topicId?: string,
+  customTopic?: string,
+  allowKeywordMatch = true
+): MissionTopic | undefined {
   if (topicId) {
-    const byId = PRESET_TOPICS.find((t) => t.id === topicId);
+    const cleanId = stripCustomPrefix(topicId);
+    const byId = PRESET_TOPICS.find((t) => t.id === cleanId);
     if (byId) return byId;
   }
 
-  if (customTopic) {
+  if (allowKeywordMatch && customTopic) {
     const lower = customTopic.toLowerCase();
     for (const preset of PRESET_TOPICS) {
       if (preset.id === lower) return preset;
@@ -159,8 +199,40 @@ function selectEpisodeFormat(
  * Performs safety validation and maps topic + VARK mode to interactive template and Episode Format.
  */
 export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteResult {
-  const rawTopic = input.customTopic?.trim() || input.topicId?.trim() || PRESET_TOPICS[0].id;
-  const safety = evaluateTopicSafety(rawTopic);
+  const cleanTopicId = input.topicId ? stripCustomPrefix(input.topicId) : undefined;
+  const cleanRoadmapTopicId = input.roadmapTopicId ? stripCustomPrefix(input.roadmapTopicId) : undefined;
+  const cleanCustomTopic = input.customTopic ? stripCustomPrefix(input.customTopic) : undefined;
+  const cleanRoadmapTopicTitle = input.roadmapTopicTitle
+    ? stripCustomPrefix(input.roadmapTopicTitle)
+    : undefined;
+  const roadmapStepTitle = input.roadmapStepTitle?.trim() || undefined;
+  const roadmapStepGoal = input.roadmapStepGoal?.trim() || undefined;
+  const roadmapStep =
+    typeof input.roadmapStep === 'number' && Number.isFinite(input.roadmapStep) && input.roadmapStep >= 1
+      ? Math.round(input.roadmapStep)
+      : undefined;
+  const previousSteps = Array.isArray(input.previousSteps)
+    ? input.previousSteps.filter(
+        (s): s is CurriculumRouteStepSummary =>
+          Boolean(s) &&
+          typeof s.step === 'number' &&
+          typeof s.title === 'string' &&
+          typeof s.goal === 'string'
+      )
+    : undefined;
+
+  const idBasedPreset = findMatchingPreset(cleanRoadmapTopicId || cleanTopicId, undefined, false);
+  const fallbackFromTopicId =
+    cleanTopicId && !idBasedPreset ? deSlugifyTopic(cleanTopicId) : cleanTopicId;
+
+  const rawTopic =
+    cleanCustomTopic ||
+    roadmapStepTitle ||
+    cleanRoadmapTopicTitle ||
+    fallbackFromTopicId ||
+    PRESET_TOPICS[0].id;
+  const safetyTarget = cleanRoadmapTopicTitle ? `${cleanRoadmapTopicTitle} ${rawTopic}` : rawTopic;
+  const safety = evaluateTopicSafety(safetyTarget);
 
   if (!safety.passed) {
     return {
@@ -176,12 +248,38 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
     };
   }
 
-  const preset = findMatchingPreset(input.topicId, input.customTopic);
-  const topicId = preset ? preset.id : slugifyTopic(rawTopic);
-  const topicTitle = preset ? preset.title : rawTopic;
-  const topicSubtitle = preset
-    ? preset.subtitle
-    : `จุดประกายความอยากรู้เรื่อง "${rawTopic}" ใน 3 นาที (${input.varkMode})`;
+  // If roadmapTopicId is explicitly provided for a custom roadmap, do not hijack it via preset keyword matching.
+  const hasExplicitCustomRoadmapId = Boolean(cleanRoadmapTopicId && cleanRoadmapTopicId !== 'topic' && !idBasedPreset);
+  const preset = idBasedPreset ?? findMatchingPreset(cleanTopicId, cleanCustomTopic || cleanRoadmapTopicTitle, !hasExplicitCustomRoadmapId);
+
+  const baseTitle = cleanRoadmapTopicTitle || preset?.title || rawTopic;
+  const topicId =
+    (cleanRoadmapTopicId && cleanRoadmapTopicId !== 'topic' ? cleanRoadmapTopicId : undefined) ||
+    preset?.id ||
+    slugifyTopic(cleanRoadmapTopicTitle || rawTopic);
+
+  const topicTitle =
+    roadmapStep && roadmapStepTitle
+      ? `${baseTitle} — ขั้นที่ ${roadmapStep}: ${roadmapStepTitle}`
+      : roadmapStep
+        ? `${baseTitle} (ขั้นที่ ${roadmapStep})`
+        : preset
+          ? preset.title
+          : rawTopic;
+
+  const topicSubtitle = roadmapStep
+    ? roadmapStepGoal ||
+      preset?.subtitle ||
+      `ขั้นที่ ${roadmapStep} ของ "${baseTitle}" ใน 3 นาที (${input.varkMode})`
+    : preset
+      ? preset.subtitle
+      : `จุดประกายความอยากรู้เรื่อง "${rawTopic}" ใน 3 นาที (${input.varkMode})`;
+
+  const cleanSearchQuery = input.searchQuery ? stripCustomPrefix(input.searchQuery) : '';
+  const searchTopic =
+    cleanSearchQuery ||
+    cleanRoadmapTopicTitle ||
+    (preset ? preset.title : rawTopic);
 
   let templateType: TemplateType;
   if (input.preferredTemplate && input.preferredTemplate !== 'auto') {
@@ -207,15 +305,26 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
 
   const episodeFormat = selectEpisodeFormat(rawTopic, preset, input.preferredFormat);
 
+  const isRoadmapContext =
+    roadmapStep !== undefined ||
+    Boolean(cleanRoadmapTopicId || cleanRoadmapTopicTitle);
+
   return {
     safetyPassed: true,
     topicId,
     topicTitle,
     topicSubtitle,
+    searchTopic,
     matchedPreset: preset,
     templateType,
     episodeFormat,
     route: TEMPLATE_TO_ROUTE[templateType],
-    varkMode: input.varkMode
+    varkMode: input.varkMode,
+    ...(roadmapStep !== undefined ? { roadmapStep } : {}),
+    ...(isRoadmapContext ? { roadmapTopicId: cleanRoadmapTopicId || topicId } : {}),
+    ...(isRoadmapContext ? { roadmapTopicTitle: cleanRoadmapTopicTitle || baseTitle } : {}),
+    ...(roadmapStepTitle ? { roadmapStepTitle } : {}),
+    ...(roadmapStepGoal ? { roadmapStepGoal } : {}),
+    ...(previousSteps && previousSteps.length > 0 ? { previousSteps } : {})
   };
 }

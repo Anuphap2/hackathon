@@ -1061,306 +1061,672 @@ const CURATED_CACHE: Record<string, TopicFallbackTemplates> = {
   }
 };
 
-function buildCustomCuriosityData(
-  shortTitle: string,
-  episodeFormat: EpisodeFormat
-): {
-  hookQuestion: string;
-  experienceBeats: ExperienceBeat[];
-  nextCuriosity: NextCuriosityBlock;
-} {
-  const hookByFormat: Record<EpisodeFormat, string> = {
-    'what-if': `จะเกิดอะไรขึ้นถ้าคุณเข้าใจแก่นของ "${shortTitle}" แล้วลองเปลี่ยนวิธีคิดตั้งแต่วันนี้?`,
-    'solve-it': `ปัญหาที่คนส่วนใหญ่ติดขัดเกี่ยวกับ "${shortTitle}" มีจุดแก้แค่จุดเดียว — คุณมองออกไหม?`,
-    'mind-trick': `ความเชื่อยอดฮิตเรื่อง "${shortTitle}" ที่หลอกให้หลายคนเริ่มต้นผิดทางคืออะไร?`,
-    'build-idea': `ถ้าคุณต้องหยิบ "${shortTitle}" ไปสร้างไอเดียหรือแก้โจทย์จริงใน 3 นาที จะเริ่มจากชิ้นไหน?`
+interface LevelProfile {
+  badgeLabel: string;
+  analogyMetaphor: string;
+  hookPrefix: string;
+  pairTerms: [string, string, string, string];
+  pairMeanings: (topic: string, stepTitle: string, stepGoal: string) => [string, string, string, string];
+  presetParam: (stepTitle: string) => {
+    presetId: string;
+    leftLabel: string;
+    rightLabel: string;
+    paramName: string;
+    paramUnit: string;
+    min: number;
+    max: number;
+    defaultValue: number;
+    takeaways: [string, string, string];
   };
+  sheetLines: (topic: string, stepTitle: string, stepGoal: string) => ReadSheet;
+  challenges: (topic: string, stepTitle: string, stepGoal: string) => GameChallenge[];
+  animationNodes: (topic: string, stepTitle: string, stepGoal: string) => AnimationStep[];
+  quizPrompt: (topic: string, stepTitle: string) => string;
+  cheer: (topic: string, stepTitle: string) => string;
+}
 
-  const hookQuestion = hookByFormat[episodeFormat];
+const LEVEL_PROFILES: Record<number, LevelProfile> = {
+  1: {
+    badgeLabel: 'ขั้นที่ 1 · ปูพื้นฐาน',
+    analogyMetaphor:
+      'เหมือนการ "ประกอบเลโก้ 3 ชิ้นแรก": เริ่มจากรู้จักชิ้นส่วนหลักของขั้นนี้ให้ชัด แล้วลองต่อใช้งานเล็กๆ ใน 3 นาทีให้เห็นภาพรวมก่อน',
+    hookPrefix: 'ก่อนเริ่มลงมือจริง ทำไมจุดเริ่มต้นของ',
+    pairTerms: [
+      'Why (เป้าหมายหลัก)',
+      'Core Concept (แก่นสำคัญ)',
+      'Key Signal (สัญญาณเริ่มต้น)',
+      'First Micro-Step (ก้าวแรก 3 นาที)'
+    ],
+    pairMeanings: (topic, stepTitle, stepGoal) => [
+      `เหตุผลที่ "${stepTitle}" เป็นจุดตั้งต้นสำคัญของ ${topic}`,
+      `หลักการพื้นฐานของ "${stepTitle}" ที่ช่วยให้บรรลุ: ${stepGoal}`,
+      `ตัวชี้วัดง่ายๆ ว่าคุณเริ่มจับหลักของ "${stepTitle}" ได้ตรงจุด`,
+      `การทดลองเล็กที่สุดใน 3 นาทีเพื่อเริ่มต้นเรื่อง "${stepTitle}" ได้ทันที`
+    ],
+    presetParam: (stepTitle) => ({
+      presetId: 'level-1-foundation-pace',
+      leftLabel: 'ท่องจำทฤษฎีอย่างเดียว',
+      rightLabel: `ฝึกปูพื้นฐาน "${stepTitle.slice(0, 24)}" ทีละนิด`,
+      paramName: 'เวลาทำความเข้าใจแก่นหลักต่อวัน',
+      paramUnit: 'นาที',
+      min: 3,
+      max: 20,
+      defaultValue: 5,
+      takeaways: [
+        '3-5 นาที: จับคำศัพท์และภาพรวมของขั้นที่ 1 ได้โดยไม่ล้า',
+        '10 นาที: พอดีสำหรับเทียบตัวอย่างจริง 1 เคสให้เห็นภาพชัด',
+        '15-20 นาที: เหมาะกับการจดสรุปแผนภาพด้วยภาษาตัวเอง'
+      ]
+    }),
+    sheetLines: (topic, stepTitle, stepGoal) => ({
+      line1: `1. จุดตั้งต้นของ "${stepTitle}": มองให้ออกว่าขั้นนี้ช่วยปลดล็อกอะไรใน ${topic}`,
+      line2: `2. เป้าหมายหลัก: ${stepGoal}`,
+      line3: '3. ก้าวแรก 3 นาที: ลองอธิบายแก่นสำคัญของขั้นนี้เป็นภาษาตัวเอง 1 ประโยคโดยไม่ดูโน้ต',
+      example: `Action ขั้นที่ 1: หยิบ 1 ตัวอย่างใกล้ตัวเกี่ยวกับ "${stepTitle}" แล้วลองสังเกตผลลัพธ์ทันที`
+    }),
+    challenges: (topic, stepTitle, stepGoal) => [
+      {
+        id: 'gc_l1_1',
+        scenario: `ในขั้นที่ 1 "${stepTitle}" ของเรื่อง ${topic} สิ่งใดช่วยให้จับแก่นได้เร็วที่สุด?`,
+        options: [
+          `เริ่มจากเข้าใจเป้าหมาย (${stepGoal}) แล้วลองเทียบกับตัวอย่างจริง 1 ชิ้น`,
+          'ท่องจำรายละเอียดขั้นสูงทั้งหมดตั้งแต่ยังไม่ได้ลองใช้จริง',
+          'ข้ามพื้นฐานไปแก้โจทย์ซับซ้อนทันทีโดยไม่ดูหลักการ'
+        ],
+        correctIndex: 0,
+        explanation: 'การเริ่มจากภาพรวมและตัวอย่างจริง 1 ชิ้นช่วยให้สมองสร้างโครงสร้างความจำได้มั่นคงก่อนขยับไปขั้นที่ 2'
+      },
+      {
+        id: 'gc_l1_2',
+        scenario: `สัญญาณใดบอกว่าคุณพร้อมขยับจากขั้นที่ 1 ("${stepTitle}") ไปขั้นที่ 2 แล้ว?`,
+        options: [
+          'เปิดผ่านตาเร็วๆ โดยยังไม่แน่ใจว่าเอาไปทำอะไรได้',
+          'สามารถสรุปแก่นของขั้นนี้ให้คนอื่นเข้าใจได้ใน 1-2 ประโยค',
+          'บันทึกบทความยาวๆ เก็บไว้แต่ยังไม่ได้ลองสรุป'
+        ],
+        correctIndex: 1,
+        explanation: 'การสรุปเป็นภาษาตัวเองได้ชัดเจนคือตัวเช็กความเข้าใจที่ดีที่สุดก่อนต่อยอดสู่ขั้นถัดไป'
+      }
+    ],
+    animationNodes: (topic, stepTitle, stepGoal) => [
+      {
+        step: 1,
+        title: `ตั้งโจทย์ขั้นที่ 1: ${stepTitle}`,
+        caption: `ระบุให้ชัดว่าทำไม "${stepTitle}" จึงเป็นก้าวแรกของ ${topic}`,
+        leftNode: 'ความสงสัยเริ่มต้น',
+        actionLabel: 'กำหนดกรอบ 3 นาที',
+        rightNode: 'เห็นภาพรวมชัดเจน',
+        highlightRatio: 25,
+        badge: 'Level 1 · Why'
+      },
+      {
+        step: 2,
+        title: 'จับแก่นสำคัญ 20% แรก',
+        caption: `โฟกัสเฉพาะหลักการหลักที่พาไปสู่เป้าหมาย: ${stepGoal}`,
+        leftNode: 'ข้อมูลจำนวนมาก',
+        actionLabel: 'คัดเหลือแก่นหลัก',
+        rightNode: 'เข้าใจกลไกพื้นฐาน',
+        highlightRatio: 55,
+        badge: 'Level 1 · Core'
+      },
+      {
+        step: 3,
+        title: 'เชื่อมกับตัวอย่างใกล้ตัว',
+        caption: 'ลองเทียบหลักการกับเหตุการณ์จริง 1 เคสในชีวิตประจำวัน',
+        leftNode: 'หลักการพื้นฐาน',
+        actionLabel: 'เทียบตัวอย่างจริง',
+        rightNode: 'นึกภาพออกทันที',
+        highlightRatio: 80,
+        badge: 'Level 1 · Example'
+      },
+      {
+        step: 4,
+        title: 'สรุปพร้อมต่อยอดสู่ขั้นที่ 2',
+        caption: 'จดสรุป 1 บรรทัดเพื่อปลดล็อกการคำนวณและกลไกลึกในขั้นถัดไป',
+        leftNode: 'ความเข้าใจพื้นฐาน',
+        actionLabel: 'บันทึก Spark',
+        rightNode: 'พร้อมสู่ขั้นที่ 2',
+        highlightRatio: 100,
+        badge: 'Level 1 · Unlock'
+      }
+    ],
+    quizPrompt: (_topic, stepTitle) =>
+      `สรุปขั้นที่ 1 ("${stepTitle}") 1 บรรทัด: แก่นสำคัญที่สุดที่คุณเพิ่งจับได้คืออะไร?`,
+    cheer: (_topic, stepTitle) =>
+      `เยี่ยมเลย! ปูพื้นฐาน "${stepTitle}" ครบแล้ว พร้อมขยับไปดูกลไกขั้นที่ 2 ต่อได้เลย`
+  },
+  2: {
+    badgeLabel: 'ขั้นที่ 2 · กลไกและลงมือคำนวณ/ปรับใช้',
+    analogyMetaphor:
+      'เหมือนการ "ปรับเกียร์จักรยานให้พอดีทางลาด": ขั้นที่ 1 คุณรู้จักจักรยานแล้ว ขั้นที่ 2 คือการลองคำนวณและปรับสัดส่วนจริงให้เหมาะกับสถานการณ์ของคุณเอง',
+    hookPrefix: 'พอรู้พื้นฐานแล้ว ทำไมคนส่วนใหญ่ถึงยังติดตอนเอาไปคำนวณหรือปรับใช้ในขั้น',
+    pairTerms: [
+      'Input Variable (ตัวแปรตั้งต้น)',
+      'Trade-off (จุดแลกเปลี่ยน)',
+      'Calibration (การปรับสัดส่วน)',
+      'Real Baseline (ค่าตั้งต้นของตัวเอง)'
+    ],
+    pairMeanings: (topic, stepTitle, stepGoal) => [
+      `ข้อมูลจริงของตัวคุณเองที่ต้องใช้คำนวณ/ตั้งค่าในขั้น "${stepTitle}"`,
+      `ผลลัพธ์ที่เปลี่ยนไปเมื่อขยับตัวแปรใน ${topic} (ได้อย่างต้องบาลานซ์อีกอย่าง)`,
+      `การปรับจูนแผนให้ยืดหยุ่นเพื่อบรรลุ: ${stepGoal}`,
+      `ตัวเลขหรือจังหวะจริงที่ใช้ได้กับชีวิตคุณ ไม่ใช่แค่ค่าตามตำรา`
+    ],
+    presetParam: (stepTitle) => ({
+      presetId: 'level-2-calibration-ratio',
+      leftLabel: 'ใช้ค่าตามตำราแบบตายตัว',
+      rightLabel: `ปรับจูนสัดส่วนให้เข้ากับบริบทจริง (${stepTitle.slice(0, 20)})`,
+      paramName: 'ความยืดหยุ่นในการปรับแผนให้เข้ากับตัวเอง',
+      paramUnit: '%',
+      min: 10,
+      max: 90,
+      defaultValue: 55,
+      takeaways: [
+        '10-30%: ตึงเกินไปจนทำตามจริงยากในสัปดาห์ที่ยุ่ง',
+        '50-65% (จุดสมดุลขั้นที่ 2): มีกรอบชัดเจนแต่ปรับตัวเลขตามชีวิตจริงได้',
+        '75-90%: ยืดหยุ่นสูงมาก ควรกำหนดขอบเขตขั้นต่ำไว้ไม่ให้หลุดเป้า'
+      ]
+    }),
+    sheetLines: (_topic, stepTitle, stepGoal) => ({
+      line1: `1. ใช้ตัวเลข/บริบทจริงของคุณ (ต่อยอดจากขั้นที่ 1): แทนที่จะจำสูตรลอยๆ ให้หยิบข้อมูลจริงของตัวเองมาตั้งต้นใน "${stepTitle}"`,
+      line2: `2. มองหาจุดสมดุล (Trade-off): ปรับสัดส่วนให้ทำตามได้ต่อเนื่องเพื่อไปให้ถึง "${stepGoal}"`,
+      line3: '3. เช็กผลลัพธ์ทันที: ทดลองคำนวณหรือจำลอง 1 รอบ แล้วดูว่าตรงไหนตึงหรือหย่อนเกินไป',
+      example: `Action ขั้นที่ 2: ลองปรับ 1 ตัวเลข/เงื่อนไขจริงของคุณสำหรับ "${stepTitle}" แล้วจดค่าที่ได้ไว้ใช้ในขั้นที่ 3`
+    }),
+    challenges: (topic, stepTitle, stepGoal) => [
+      {
+        id: 'gc_l2_1',
+        scenario: `ในขั้นที่ 2 "${stepTitle}" (${topic}) ถ้าสูตรมาตรฐานดูตึงเกินไปสำหรับสถานการณ์จริงของคุณ ควรทำอย่างไร?`,
+        options: [
+          `ปรับสัดส่วนให้ยืดหยุ่นขึ้นโดยยังรักษาเป้าหมายหลัก (${stepGoal})`,
+          'เลิกทำทันทีเพราะไม่สามารถทำตามตัวเลขเป๊ะๆ ในตำราได้',
+          'กลับไปท่องนิยามขั้นที่ 1 ซ้ำโดยไม่ลองปรับตัวเลขจริง'
+        ],
+        correctIndex: 0,
+        explanation: 'หัวใจของขั้นที่ 2 คือการนำหลักการจากขั้นที่ 1 มาปรับจูนเข้ากับข้อมูลและข้อจำกัดจริงของตัวเอง'
+      },
+      {
+        id: 'gc_l2_2',
+        scenario: `ข้อใดช่วยวัดว่าคุณทำขั้นที่ 2 ("${stepTitle}") สำเร็จแล้วจริงๆ?`,
+        options: [
+          'จำชื่อหัวข้อได้โดยยังไม่ได้ลองใส่ค่าจริงของตัวเอง',
+          'ได้ตัวเลขหรือแผนปรับใช้เฉพาะตัวที่พร้อมทดลองในสถานการณ์จริง',
+          'รอให้ทุกอย่างสมบูรณ์แบบ 100% ก่อนค่อยลงมือคำนวณ'
+        ],
+        correctIndex: 1,
+        explanation: 'เมื่อมีตัวเลข/แผนที่คำนวณจากบริบทจริงของตัวเองแล้ว คุณก็พร้อมเข้าสู่ขั้นที่ 3 เพื่อฝึกใช้กับสถานการณ์จริง'
+      }
+    ],
+    animationNodes: (_topic, stepTitle, stepGoal) => [
+      {
+        step: 1,
+        title: `นำข้อมูลจริงเข้าสู่ขั้นที่ 2: ${stepTitle}`,
+        caption: 'ต่อยอดจากพื้นฐานขั้นที่ 1 ด้วยการใส่ตัวเลขหรือเงื่อนไขจริงของคุณเอง',
+        leftNode: 'พื้นฐานขั้นที่ 1',
+        actionLabel: 'ใส่ข้อมูลจริง',
+        rightNode: 'เห็นค่าตั้งต้นตัวเอง',
+        highlightRatio: 25,
+        badge: 'Level 2 · Input'
+      },
+      {
+        step: 2,
+        title: 'เปรียบเทียบ Trade-off ของตัวแปร',
+        caption: 'สังเกตว่าเมื่อเพิ่มหรือลด 1 ปัจจัย ผลลัพธ์รวมขยับไปทางไหน',
+        leftNode: 'ตัวแปร A',
+        actionLabel: 'ปรับจูนสมดุล',
+        rightNode: 'ผลลัพธ์เปลี่ยนตาม',
+        highlightRatio: 55,
+        badge: 'Level 2 · Trade-off'
+      },
+      {
+        step: 3,
+        title: 'เลือกสัดส่วนที่ทำได้จริง',
+        caption: `ปรับแผนให้พอดีไม่ตึงเกินไป เพื่อบรรลุ: ${stepGoal}`,
+        leftNode: 'แผนแบบตำรา',
+        actionLabel: 'คาลิเบรตให้เหมาะ',
+        rightNode: 'แผนเฉพาะตัว',
+        highlightRatio: 85,
+        badge: 'Level 2 · Calibrate'
+      },
+      {
+        step: 4,
+        title: 'ล็อกค่าพร้อมลุยสถานการณ์จริง',
+        caption: 'ได้สูตรปรับใช้ส่วนตัวสำหรับนำไปทดสอบกับโจทย์จริงในขั้นที่ 3',
+        leftNode: 'แผนเฉพาะตัว',
+        actionLabel: 'สรุปค่าที่ใช้จริง',
+        rightNode: 'พร้อมสู่ขั้นที่ 3',
+        highlightRatio: 100,
+        badge: 'Level 2 · Unlock'
+      }
+    ],
+    quizPrompt: (_topic, stepTitle) =>
+      `สรุปขั้นที่ 2 ("${stepTitle}") 1 บรรทัด: คุณปรับตัวเลขหรือวิธีทำให้เข้ากับตัวเองยังไง?`,
+    cheer: (_topic, stepTitle) =>
+      `เฉียบมาก! คุณปรับจูน "${stepTitle}" ให้เข้ากับตัวเองได้แล้ว ขั้นที่ 3 ไปฝึกแก้โจทย์จริงกัน!`
+  },
+  3: {
+    badgeLabel: 'ขั้นที่ 3 · ฝึกแก้โจทย์จริง & รับมือจุดพลาด',
+    analogyMetaphor:
+      'เหมือนการ "ขับรถออกถนนจริงที่มีไฟแดงและรถแทรก": ขั้นที่ 1-2 คุณรู้วิธีขับและตั้งกระจกแล้ว ขั้นที่ 3 คือการรับมือเหตุการณ์เฉพาะหน้าและจุดพลาดยอดฮิตให้คล่อง',
+    hookPrefix: 'เวลาเจอสถานการณ์ไม่คาดคิดหรือเผลอหลุดแผนในขั้น',
+    pairTerms: [
+      'Edge Case (สถานการณ์แทรก)',
+      'Failure Mode (จุดพลาดบ่อย)',
+      'Recovery Rule (วิธีดึงแผนกลับมา)',
+      'Decision Trigger (จุดตัดสินใจ)'
+    ],
+    pairMeanings: (topic, stepTitle, stepGoal) => [
+      `เหตุการณ์จริงที่มักทำให้คนส่วนใหญ่หลุดจากแผน ${topic}`,
+      `ความเข้าใจผิดหรือกับดักที่พบบ่อยระหว่างฝึก "${stepTitle}"`,
+      `ทางแก้สำรองที่ใช้ดึงตัวเองกลับมาได้ทันทีโดยไม่ต้องเริ่มใหม่จากศูนย์`,
+      `เงื่อนไขชัดเจนที่ช่วยเตือนให้ลงมือทำตามเป้าหมาย: ${stepGoal}`
+    ],
+    presetParam: (stepTitle) => ({
+      presetId: 'level-3-resilience-score',
+      leftLabel: 'หลุดแผนครั้งเดียวแล้วล้มเลิก',
+      rightLabel: `มีแผนสำรองรับมือสถานการณ์แทรก (${stepTitle.slice(0, 18)})`,
+      paramName: 'ระดับความพร้อมรับมือวันที่ไม่เป็นใจ',
+      paramUnit: 'คะแนน',
+      min: 0,
+      max: 100,
+      defaultValue: 70,
+      takeaways: [
+        '0-40 คะแนน: พึ่งแรงใจล้วนๆ พอมีเหตุแทรกมักหลุดแผนยาว',
+        '60-80 คะแนน (เป้าหมายขั้นที่ 3): มีแผน B สั้นๆ ช่วยประคองต่อได้ทันที',
+        '85-100 คะแนน: รู้ทันจุดพลาดล่วงหน้าและปรับตัวได้อัตโนมัติ'
+      ]
+    }),
+    sheetLines: (_topic, stepTitle, stepGoal) => ({
+      line1: `1. รู้ทันกับดักใน "${stepTitle}": เตรียมตัวล่วงหน้าสำหรับวันที่เหนื่อย งานยุ่ง หรือมีสิ่งเร้าแทรกเข้ามา`,
+      line2: `2. ใช้กฎ "Never Miss Twice": ถ้าพลาด 1 ครั้งให้มีแผนสำรองฉบับย่อเพื่อให้ยังเดินต่อสู่ "${stepGoal}"`,
+      line3: '3. ตั้ง Decision Trigger: กำหนด "ถ้าเจอสถานการณ์ X -> ให้ทำ Y ทันที" จะได้ไม่ต้องใช้แรงใจตัดสินใจใหม่',
+      example: `แผน If-Then ขั้นที่ 3: "ถ้าวันนี้เกิดเหตุแทรกเกี่ยวกับ ${stepTitle} -> ฉันจะทำเวอร์ชันย่อ 2 นาทีแทนการข้ามไปเลย"`
+    }),
+    challenges: (_topic, stepTitle, stepGoal) => [
+      {
+        id: 'gc_l3_1',
+        scenario: `ระหว่างฝึกขั้นที่ 3 "${stepTitle}" เกิดเหตุฉุกเฉินทำให้ทำตามแผนเต็มรูปแบบไม่ได้ ควรตัดสินใจอย่างไร?`,
+        options: [
+          `ใช้แผนสำรองฉบับย่อ (Minimum Viable Action) เพื่อรักษาความต่อเนื่องสู่ ${stepGoal}`,
+          'ยกเลิกแผนทั้งหมดแล้วรอเริ่มต้นใหม่เดือนหน้า',
+          'ฝืนทำแบบเดิมทั้งที่เวลาไม่พอจนเกิดความเครียดสะสม'
+        ],
+        correctIndex: 0,
+        explanation: 'ขั้นที่ 3 เน้นความยืดหยุ่นในโลกจริง การมีแผนสำรองฉบับย่อช่วยไม่ให้หลุดวงโคจรเมื่อเจอเหตุไม่คาดคิด'
+      },
+      {
+        id: 'gc_l3_2',
+        scenario: `วิธีใดช่วยลดความผิดพลาดซ้ำซากระหว่างปฏิบัติตาม "${stepTitle}" ได้ดีที่สุด?`,
+        options: [
+          'คาดหวังว่าตัวเองจะจำได้เองโดยไม่ต้องวางระบบเตือน',
+          'ตั้งกฎ If-Then ล่วงหน้าเพื่อรองรับสถานการณ์เสี่ยงที่เจอบ่อย',
+          'เพิ่มกฎเกณฑ์ให้ซับซ้อนขึ้นอีก 10 ข้อ'
+        ],
+        correctIndex: 1,
+        explanation: 'กฎ If-Then ช่วยให้สมองตอบสนองต่อจุดพลาดได้อัตโนมัติในเสี้ยววินาทีโดยไม่เปลืองพลังใจ'
+      }
+    ],
+    animationNodes: (_topic, stepTitle, stepGoal) => [
+      {
+        step: 1,
+        title: `จำลองสถานการณ์จริงของ ${stepTitle}`,
+        caption: 'หยิบเคสที่มีแรงเสียดทานหรือสิ่งรบกวนจริงมาลองทดสอบแผนจากขั้นที่ 2',
+        leftNode: 'แผนจากขั้นที่ 2',
+        actionLabel: 'เจอสถานการณ์จริง',
+        rightNode: 'พบจุดเสียดทาน',
+        highlightRatio: 25,
+        badge: 'Level 3 · Stress Test'
+      },
+      {
+        step: 2,
+        title: 'ตรวจจับจุดพลาดยอดฮิต',
+        caption: 'มองให้ออกว่าเหตุการณ์ไหนเป็นตัวกระตุ้นให้คนส่วนใหญ่เผลอหลุดแผน',
+        leftNode: 'จุดเสี่ยงซ้ำๆ',
+        actionLabel: 'วิเคราะห์สาเหตุ',
+        rightNode: 'เห็นตัวกระตุ้นชัด',
+        highlightRatio: 55,
+        badge: 'Level 3 · Pitfall'
+      },
+      {
+        step: 3,
+        title: 'ใส่กฎ If-Then & แผนสำรอง',
+        caption: `สร้างทางเลือกฉบับย่อ 2 นาทีเพื่อให้ยังเดินหน้าต่อสู่: ${stepGoal}`,
+        leftNode: 'ถ้าเจอเหตุแทรก',
+        actionLabel: 'สลับใช้แผนสำรอง',
+        rightNode: 'ไม่หลุดความต่อเนื่อง',
+        highlightRatio: 85,
+        badge: 'Level 3 · Recover'
+      },
+      {
+        step: 4,
+        title: 'ผ่านด่านสถานการณ์จริง',
+        caption: 'พร้อมนำบทเรียนทั้ง 3 ขั้นมาร้อยเรียงเป็นระบบระยะยาวในขั้นที่ 4',
+        leftNode: 'ทักษะแก้ปัญหาจริง',
+        actionLabel: 'บันทึกบทเรียน',
+        rightNode: 'พร้อมสู่ขั้นที่ 4',
+        highlightRatio: 100,
+        badge: 'Level 3 · Unlock'
+      }
+    ],
+    quizPrompt: (_topic, stepTitle) =>
+      `สรุปขั้นที่ 3 ("${stepTitle}") 1 บรรทัด: ถ้าเจออุปสรรคแทรก คุณตั้งกฎ If-Then รับมือไว้ว่าอย่างไร?`,
+    cheer: (_topic, stepTitle) =>
+      `สุดยอด! คุณรับมือโจทย์จริงของ "${stepTitle}" ได้คล่องแล้ว เหลือขั้นสุดท้ายเพื่อสร้างระบบระยะยาว!`
+  },
+  4: {
+    badgeLabel: 'ขั้นที่ 4 · วางระบบระยะยาว & ต่อยอด',
+    analogyMetaphor:
+      'เหมือนการ "ตั้งระบบ Autopilot บนเครื่องบิน": คุณผ่านทั้งพื้นฐาน ปรับจูน และรับมือพายุมาแล้ว ขั้นที่ 4 คือการวางจังหวะทบทวนสั้นๆ ให้มันทำงานได้เองทุกสัปดาห์',
+    hookPrefix: 'ทำยังไงให้สิ่งที่ฝึกมาใน 3 ขั้นแรกไม่หายไปหลังจบสัปดาห์แรกของการ',
+    pairTerms: [
+      'Weekly Review (ทบทวน 3 นาที)',
+      'Automation Cue (ตัวกระตุ้นอัตโนมัติ)',
+      'Progress Metric (ตัวชี้วัดระยะยาว)',
+      'Next Transfer (การต่อยอดเรื่องใหม่)'
+    ],
+    pairMeanings: (topic, stepTitle, stepGoal) => [
+      `รอบเช็กผลสั้นๆ รายสัปดาห์เพื่อให้ระบบ ${topic} ยังทำงานตรงเป้า`,
+      `การผูกนิสัย "${stepTitle}" เข้ากับกิจวัตรเดิมที่มีอยู่แล้วโดยไม่ต้องฝืน`,
+      `สัญญาณความสำเร็จที่วัดได้ว่าคุณทำบรรลุเป้าหมาย: ${stepGoal}`,
+      `การนำวิธีคิดจาก ${topic} ไปประยุกต์ต่อกับทักษะหรือเป้าหมายถัดไป`
+    ],
+    presetParam: (stepTitle) => ({
+      presetId: 'level-4-review-cadence',
+      leftLabel: 'ทำครั้งเดียวแล้วปล่อยลืม',
+      rightLabel: `ทบทวนระบบสม่ำเสมอ (${stepTitle.slice(0, 20)})`,
+      paramName: 'เวลาทบทวนระบบต่อสัปดาห์',
+      paramUnit: 'นาที/สัปดาห์',
+      min: 2,
+      max: 30,
+      defaultValue: 5,
+      takeaways: [
+        '2-5 นาที/สัปดาห์ (แนะนำ): สั้นพอที่จะทำได้จริงทุกอาทิตย์โดยไม่ขี้เกียจ',
+        '10-15 นาที/สัปดาห์: เหมาะกับการปรับตัวเลขเป้าหมายเมื่อชีวิตเปลี่ยนช่วง',
+        '20-30 นาที/สัปดาห์: เหมาะกับช่วงทบทวนใหญ่รายเดือนและวางเป้าขั้นต่อไป'
+      ]
+    }),
+    sheetLines: (topic, stepTitle, stepGoal) => ({
+      line1: `1. รวบยอดระบบ 3 ขั้นสู่ "${stepTitle}": ผูกพื้นฐาน (ขั้น 1) + ค่าเฉพาะตัว (ขั้น 2) + แผนสำรอง (ขั้น 3) เข้ากับกิจวัตรประจำวัน`,
+      line2: `2. ตั้งจังหวะทบทวน 3-5 นาที/สัปดาห์: เช็กว่าอะไรเวิร์กและปรับเฉพาะจุดที่ติดขัดเพื่อรักษา ${stepGoal}`,
+      line3: `3. ส่งต่อความรู้ (Teach-Back): ลองเล่าหรือแนะนำแก่นของ ${topic} ให้คนใกล้ตัว 1 ประโยค เพื่อตอกย้ำความเชี่ยวชาญ`,
+      example: `Check-in รายสัปดาห์: ทุกวันอาทิตย์ 5 นาที เช็ก 1 ตัวชี้วัดของ "${stepTitle}" แล้วเลือกปรับแค่ 1 จุดเล็กๆ`
+    }),
+    challenges: (topic, stepTitle, stepGoal) => [
+      {
+        id: 'gc_l4_1',
+        scenario: `เพื่อให้ "${stepTitle}" กลายเป็นระบบที่อยู่กับคุณระยะยาวในเรื่อง ${topic} วิธีใดได้ผลดีที่สุด?`,
+        options: [
+          `ผูกเข้ากับกิจวัตรที่มีอยู่แล้ว + ตั้งเวลาทบทวน 3-5 นาทีทุกสัปดาห์เพื่อรักษา ${stepGoal}`,
+          'รอให้รู้สึกมีแรงบันดาลใจจัดๆ ก่อนค่อยกลับมาทำอีกครั้ง',
+          'ตั้งเป้าให้หนักที่สุดเท่าที่จะทำได้ในวันเดียวแล้วค่อยหยุดยาว'
+        ],
+        correctIndex: 0,
+        explanation: 'ระบบนิสัยที่ยั่งยืนเกิดจากการผูกกับกิจวัตรเดิมและการทบทวนสั้นๆ เป็นประจำ ไม่ใช่แรงฮึดชั่วคราว'
+      },
+      {
+        id: 'gc_l4_2',
+        scenario: `หลังจากจบครบทั้ง 4 ขั้นของ ${topic} แล้ว สิ่งใดช่วยต่อยอดความรู้ได้ไกลที่สุด?`,
+        options: [
+          'เก็บสรุปไว้เงียบๆ โดยไม่ลองนำไปใช้หรือเชื่อมโยงกับเรื่องอื่น',
+          'นำระบบไปใช้จริง 1 สัปดาห์แล้วลองอธิบายแก่นสำคัญต่อให้ผู้อื่นฟัง',
+          'เริ่มต้นอ่านพื้นฐานขั้นที่ 1 ซ้ำแบบเดิมทุกวันโดยไม่ลงมือทำ'
+        ],
+        correctIndex: 1,
+        explanation: 'การลงมือใช้จริงควบคู่กับการอธิบายต่อ (Feynman Technique) ช่วยให้ทักษะฝังแน่นและต่อยอดสู่เรื่องใหม่ได้ไวที่สุด'
+      }
+    ],
+    animationNodes: (topic, stepTitle, stepGoal) => [
+      {
+        step: 1,
+        title: `รวมพลังทั้ง 3 ขั้นสู่ ${stepTitle}`,
+        caption: `นำความเข้าใจ (ขั้น 1) + ค่าเฉพาะตัว (ขั้น 2) + แผนสำรอง (ขั้น 3) มารวมเป็น Playbook เดียว`,
+        leftNode: 'บทเรียนขั้น 1-3',
+        actionLabel: 'ประกอบเป็นระบบ',
+        rightNode: 'Playbook ส่วนตัว',
+        highlightRatio: 25,
+        badge: 'Level 4 · Integrate'
+      },
+      {
+        step: 2,
+        title: 'ผูกกับกิจวัตรอัตโนมัติ (Habit Anchor)',
+        caption: 'เชื่อมจังหวะลงมือทำเข้ากับเวลาหรือกิจกรรมที่ทำอยู่แล้วทุกวัน/ทุกสัปดาห์',
+        leftNode: 'กิจวัตรเดิม',
+        actionLabel: 'ผูกตัวกระตุ้น',
+        rightNode: 'ทำต่อเนื่องไม่ลืม',
+        highlightRatio: 55,
+        badge: 'Level 4 · Automate'
+      },
+      {
+        step: 3,
+        title: 'วงรอบทบทวน 5 นาที/สัปดาห์',
+        caption: `เช็กผลลัพธ์สั้นๆ เพื่อปรับปรุงให้เข้ากับเป้าหมาย: ${stepGoal}`,
+        leftNode: 'ผลลัพธ์จริงรายสัปดาห์',
+        actionLabel: 'ทบทวน 5 นาที',
+        rightNode: 'ปรับจูนดีขึ้นเรื่อยๆ',
+        highlightRatio: 85,
+        badge: 'Level 4 · Review'
+      },
+      {
+        step: 4,
+        title: `เชี่ยวชาญและพร้อมต่อยอด ${topic}`,
+        caption: 'ครบ 4 ขั้นแล้ว! พร้อมนำระบบนี้ไปใช้งานจริงและสำรวจหัวข้อถัดไปได้เลย',
+        leftNode: 'ระบบยั่งยืน',
+        actionLabel: 'Mastery!',
+        rightNode: 'ต่อยอดไร้ขีดจำกัด',
+        highlightRatio: 100,
+        badge: 'Level 4 · Mastery'
+      }
+    ],
+    quizPrompt: (topic, stepTitle) =>
+      `สรุปขั้นที่ 4 ("${stepTitle}") 1 บรรทัด: คุณจะตั้งรอบทบทวนเรื่อง ${topic} ทุกเมื่อไรและวัดผลจากอะไร?`,
+    cheer: (topic) =>
+      `ยินดีด้วย! คุณเรียนครบทั้ง 4 ขั้นของ "${topic}" แล้ว นำระบบนี้ไปใช้จริงได้เลยครับ!`
+  }
+};
+
+function buildProgressiveTopicFallback(params: {
+  topicTitle: string;
+  topicSubtitle: string;
+  templateType: TemplateType;
+  varkMode: VarkMode;
+  episodeFormat: EpisodeFormat;
+  roadmapStep: number;
+  roadmapStepTitle?: string;
+  roadmapStepGoal?: string;
+}): MissionTags {
+  const step = Math.min(4, Math.max(1, Math.round(params.roadmapStep)));
+  const profile = LEVEL_PROFILES[step] ?? LEVEL_PROFILES[1];
+  const shortTitle = params.topicTitle.slice(0, 64);
+  const stepTitle = (params.roadmapStepTitle || params.topicTitle).slice(0, 48);
+  const stepGoal = (params.roadmapStepGoal || params.topicSubtitle).slice(0, 100);
+
+  const hookQuestion = `${profile.hookPrefix} "${stepTitle}" ถึงสร้างผลลัพธ์ต่างกันชัดเจนในระดับนี้?`;
+
   const experienceBeats: ExperienceBeat[] = [
     {
       phase: 'hook',
       timeWindow: '0:00–0:20',
-      title: 'จุดเอ๊ะ',
+      title: `จุดเอ๊ะ · ${profile.badgeLabel}`,
       prompt: hookQuestion
     },
     {
       phase: 'explore',
       timeWindow: '0:20–1:40',
-      title: 'สำรวจแก่นเรื่อง',
-      prompt: `ทำความเข้าใจภาพรวมของ "${shortTitle}" ผ่านตัวอย่างและคำอธิบายสั้นๆ`
+      title: `เจาะลึก: ${stepTitle}`,
+      prompt: stepGoal
     },
     {
       phase: 'challenge',
       timeWindow: '1:40–2:30',
-      title: 'ลองคิด-ตัดสินใจ',
-      prompt: `ทดลองตอบโจทย์สั้นหรือปรับมุมมองเกี่ยวกับ "${shortTitle}"`
+      title: `ฝึกท้าทายขั้นที่ ${step}`,
+      prompt: `ลองตัดสินใจและปรับใช้ "${stepTitle}" กับสถานการณ์จริง`
     },
     {
       phase: 'spark',
       timeWindow: '2:30–3:00',
-      title: 'Spark & ต่อยอด',
-      prompt: 'สรุปสิ่งที่เพิ่งค้นพบ 1 อย่าง พร้อมคำถามชวนค้นหาต่อด้วยตัวเอง'
+      title: step < 4 ? `Spark & ปลดล็อกขั้นที่ ${step + 1}` : 'Spark & ครบทั้ง 4 ขั้น',
+      prompt: `สรุป 1 บรรทัดจาก "${stepTitle}" เพื่อบันทึกความคืบหน้า`
     }
   ];
 
   const nextCuriosity: NextCuriosityBlock = {
-    discoverySummary: `คุณเพิ่งเห็นภาพแก่นหลักและจุดเริ่มต้นของ "${shortTitle}" ใน 3 นาทีแรกแล้ว`,
-    teasingQuestion: `แต่รู้ไหมว่า... เบื้องหลังของ "${shortTitle}" ยังมีกรณีพิเศษที่แม้แต่มืออาชีพก็ยังถกเถียงกันอยู่?`,
+    discoverySummary: `คุณเพิ่งผ่าน${profile.badgeLabel} ("${stepTitle}") และเห็นวิธีบรรลุ "${stepGoal}" แล้ว`,
+    teasingQuestion:
+      step < 4
+        ? `แต่รู้ไหมว่า... ในขั้นที่ ${step + 1} ยังมีเทคนิคต่อยอดจาก "${stepTitle}" ที่ช่วยให้เห็นผลต่างชัดขึ้นอีกเท่าตัว?`
+        : `แต่รู้ไหมว่า... เมื่อนำทั้ง 4 ขั้นของ "${shortTitle}" มารวมกันแล้ว คุณสามารถเอาไปต่อยอดกับทักษะไหนได้อีก?`,
     paths: [
       {
-        title: `สำรวจกรณีศึกษาจริงของ ${shortTitle}`,
-        question: `ในโลกจริงคนเอา "${shortTitle}" ไปประยุกต์ใช้แบบไหนที่น่าทึ่งที่สุด?`,
-        searchQuery: `${shortTitle} real world case study`
+        title: `เจาะลึกกรณีศึกษาของ ${stepTitle}`,
+        question: `ตัวอย่างการใช้งานจริงของ "${stepTitle}" ที่เห็นผลชัดที่สุดเป็นอย่างไร?`,
+        searchQuery: `${stepTitle} real world example`
       },
       {
-        title: `เจาะข้อผิดพลาดยอดฮิต`,
-        question: `ทำไมคนเริ่มต้นเรื่อง "${shortTitle}" ถึงมักพลาดตรงจุดเดียวกัน?`,
-        searchQuery: `${shortTitle} common mistakes beginner`
+        title: `ข้อควรระวังในขั้นที่ ${step}`,
+        question: `จุดที่คนมักเข้าใจผิดเกี่ยวกับ "${stepTitle}" คืออะไร?`,
+        searchQuery: `${stepTitle} common mistakes`
       },
       {
-        title: `ทดลองต่อยอด 1 โปรเจกต์จิ๋ว`,
-        question: `มีวิธีลองเล่น "${shortTitle}" ด้วยตัวเองภายใน 15 นาทีอย่างไร?`,
-        searchQuery: `${shortTitle} beginner mini project`
+        title: step < 4 ? `เตรียมตัวสู่ขั้นที่ ${step + 1}` : `ต่อยอด ${shortTitle} สู่โปรเจกต์จริง`,
+        question: `วิธีฝึก "${stepTitle}" ต่อเนื่องใน 1 สัปดาห์ทำอย่างไร?`,
+        searchQuery: `${stepTitle} practical checklist`
       }
     ]
   };
 
-  return { hookQuestion, experienceBeats, nextCuriosity };
-}
-
-function buildCustomTopicFallback(
-  topicTitle: string,
-  topicSubtitle: string,
-  templateType: TemplateType,
-  varkMode: VarkMode,
-  episodeFormat: EpisodeFormat = 'what-if'
-): MissionTags {
-  const shortTitle = topicTitle.slice(0, 60);
-  const curiosity = buildCustomCuriosityData(shortTitle, episodeFormat);
-  const eli12Analogy = `ลองนึกภาพ "${shortTitle}" เหมือนการประกอบเลโก้ 3 ชิ้น: เริ่มจากรู้จักชิ้นส่วนหลัก 1 ชิ้นที่สำคัญที่สุด แล้วลองต่อใช้งานเล็กๆ ใน 3 นาทีให้เห็นผลจริงก่อนค่อยต่อยอดครับ`;
-
-  const audioScript: AudioScript = {
-    intro: `สวัสดีครับ! วันนี้เรามาลองทำความเข้าใจเรื่อง "${shortTitle}" แบบสั้นๆ เข้าใจง่ายใน 2 นาทีกัน`,
-    segments: [
-      {
-        speaker: 'เพื่อนคู่เรียน',
-        text: `เรื่อง "${shortTitle}" ฟังดูใหญ่จัง สำหรับมือใหม่ควรเริ่มจับจุดไหนก่อนดีครับ?`,
-        keyWord: 'เริ่มจากแก่นหลัก'
-      },
-      {
-        speaker: 'ผู้เชี่ยวชาญ',
-        text: `เริ่มจากถามตัวเองว่า "${shortTitle}" ช่วยแก้ปัญหาอะไรได้เร็วที่สุด แล้วเลือกฝึกแค่ 1 ขั้นตอนเล็กๆ ที่ลองทำได้ทันทีในวันนี้ครับ`,
-        keyWord: 'Micro-Step 3 นาที'
-      },
-      {
-        speaker: 'เพื่อนคู่เรียน',
-        text: 'แปลว่าไม่ต้องรออ่านทฤษฎีจบทั้งเล่ม แค่เข้าใจภาพรวมแล้วทดลองสรุปเป็นภาษาตัวเองก็เริ่มได้เลยใช่ไหม?',
-        keyWord: 'สรุปเป็นภาษาตัวเอง'
-      },
-      {
-        speaker: 'ผู้เชี่ยวชาญ',
-        text: 'ถูกต้องเลยครับ ยิ่งอธิบายสั้นๆ 1 บรรทัดให้เพื่อนฟังรู้เรื่อง แปลว่าคุณเข้าใจแก่นของมันแล้วจริงๆ',
-        keyWord: 'เข้าใจจริง'
-      }
-    ],
-    outro: `ลองสรุปสิ่งที่คุณได้ไอเดียจาก "${shortTitle}" มา 1 บรรทัดกันนะครับ!`
-  };
-
-  const animationSteps: AnimationStep[] = [
-    {
-      step: 1,
-      title: `รู้จักปัญหาของ ${shortTitle}`,
-      caption: 'มองให้ออกก่อนว่าทักษะนี้เข้ามาช่วยลดความยุ่งยากตรงไหนในงานจริง',
-      leftNode: 'ปัญหาเดิม',
-      actionLabel: 'ตั้งโจทย์ให้ชัด',
-      rightNode: 'เป้าหมายที่ต้องการ',
-      highlightRatio: 25,
-      badge: 'Step 1 · Why'
-    },
-    {
-      step: 2,
-      title: 'จับแก่นสำคัญ 1 อย่าง',
-      caption: 'โฟกัสเฉพาะหลักการพื้นฐานที่ให้ผลลัพธ์ 80% ก่อนลงรายละเอียดลึก',
-      leftNode: 'เนื้อหาทั้งหมด',
-      actionLabel: 'คัดเหลือแก่น 20%',
-      rightNode: 'ภาพรวมชัดเจน',
-      highlightRatio: 55,
-      badge: 'Step 2 · Core'
-    },
-    {
-      step: 3,
-      title: 'ทดลองลงมือทำขั้นเล็ก (3 นาที)',
-      caption: 'ลงมือลองกับตัวอย่างจริง 1 ชิ้นทันที เพื่อเปลี่ยนความรู้ให้เป็นทักษะ',
-      leftNode: 'ทฤษฎีสั้นๆ',
-      actionLabel: 'ทดลองใช้จริง',
-      rightNode: 'เห็นผลลัพธ์ทันที',
-      highlightRatio: 85,
-      badge: 'Step 3 · Action'
-    },
-    {
-      step: 4,
-      title: 'สรุป 1 บรรทัดเก็บเป็น Skill Proof',
-      caption: 'เขียนสรุปด้วยภาษาตัวเองเพื่อย้ำความเข้าใจและบันทึกความคืบหน้า',
-      leftNode: 'ประสบการณ์ตรง',
-      actionLabel: 'กลั่นเป็น 1 บรรทัด',
-      rightNode: 'Verified Micro-Artifact',
-      highlightRatio: 100,
-      badge: 'Step 4 · Proof'
-    }
-  ];
-
-  const gameChallenges: GameChallenge[] = [
-    {
-      id: 'gc1',
-      scenario: `เมื่อเพิ่งเริ่มต้นเรียนรู้เรื่อง "${shortTitle}" วิธีใดช่วยให้จำแม่นและไม่ท้อเร็วที่สุด?`,
-      options: [
-        'เริ่มจากตัวอย่างเล็กๆ ที่ทำเสร็จได้ใน 3 นาที แล้วสรุป 1 บรรทัด',
-        'ท่องจำคำศัพท์ทั้งหมด 100 คำรวดเดียวก่อนเริ่มลอง',
-        'รอให้มีเวลาว่าง 5 ชั่วโมงติดกันถึงค่อยเริ่ม'
-      ],
-      correctIndex: 0,
-      explanation: 'การเริ่มจาก Micro-Step 3 นาทีและสรุปเป็นภาษาตัวเองช่วยให้สมองเชื่อมโยงและทำต่อเนื่องได้จริง'
-    },
-    {
-      id: 'gc2',
-      scenario: 'สิ่งใดสำคัญที่สุดเพื่อเช็กว่าเราเข้าใจหัวข้อนี้แล้วจริงๆ?',
-      options: [
-        'อ่านผ่านตาเร็วๆ โดยไม่ทดลอง',
-        'อธิบายแก่นสำคัญให้คนอื่นเข้าใจได้ใน 1-2 ประโยคง่ายๆ',
-        'ก๊อปปี้คำนิยามยาวๆ เก็บไว้โดยไม่อ่าน'
-      ],
-      correctIndex: 1,
-      explanation: 'ถ้าสามารถย่อยเรื่องยากให้เป็นประโยคสั้นๆ ที่เข้าใจง่ายได้ แสดงว่าคุณเข้าใจแก่นแท้ของเรื่องนั้นแล้ว'
-    }
-  ];
-
+  const animSteps = profile.animationNodes(shortTitle, stepTitle, stepGoal);
   const visualDiagram: VisualDiagram = {
-    diagramType: 'flow',
-    title: `แผนภาพแก่นเรื่อง "${shortTitle}"`,
-    centerLabel: shortTitle.slice(0, 28),
+    diagramType: step === 2 ? 'cause-effect' : step === 3 ? 'hub' : 'flow',
+    title: `แผนภาพขั้นที่ ${step}: ${stepTitle}`,
+    centerLabel: stepTitle.slice(0, 28),
     nodes: [
       {
         id: 'n1',
-        label: 'ปัญหา / จุดเริ่มต้น',
+        label: animSteps[0].leftNode,
         role: 'trigger',
-        detail: `มองให้ออกว่า "${shortTitle}" เข้ามาช่วยแก้ปัญหาหรือปลดล็อกอะไรในชีวิตจริง`
+        detail: animSteps[0].caption
       },
       {
         id: 'n2',
-        label: 'แก่นสำคัญ 20% แรก',
+        label: animSteps[1].rightNode,
         role: 'core',
-        detail: 'จับหลักการสำคัญที่สุดที่สร้างผลลัพธ์ส่วนใหญ่ก่อนลงรายละเอียดลึก'
+        detail: animSteps[1].caption
       },
       {
         id: 'n3',
-        label: 'ทดลองขั้นเล็ก 3 นาที',
+        label: animSteps[2].rightNode,
         role: 'process',
-        detail: 'หยิบตัวอย่างจริง 1 เคสแล้วลองลงมือทำทันทีเพื่อเห็นผลลัพธ์ด้วยตาตัวเอง'
+        detail: animSteps[2].caption
       },
       {
         id: 'n4',
-        label: 'ต่อยอดได้ด้วยตัวเอง',
+        label: animSteps[3].rightNode,
         role: 'outcome',
-        detail: 'เข้าใจภาพรวมพร้อมคำถามใหม่ที่อยากไปค้นคว้าต่อในชีวิตจริง'
+        detail: animSteps[3].caption
       }
     ],
     edges: [
-      { from: 'n1', to: 'n2', label: 'ตั้งโจทย์' },
-      { from: 'n2', to: 'n3', label: 'ลงมือลอง' },
-      { from: 'n3', to: 'n4', label: 'เห็นภาพรวม' }
+      { from: 'n1', to: 'n2', label: animSteps[0].actionLabel },
+      { from: 'n2', to: 'n3', label: animSteps[2].actionLabel },
+      { from: 'n3', to: 'n4', label: animSteps[3].actionLabel }
     ]
+  };
+
+  const audioScript: AudioScript = {
+    intro: `สวัสดีครับ! ยินดีต้อนรับสู่${profile.badgeLabel} เรื่อง "${stepTitle}" — เรามาดูวิธีทำ ${stepGoal} ใน 2 นาทีกัน`,
+    segments: [
+      {
+        speaker: 'เพื่อนคู่เรียน',
+        text: `พอมาถึงขั้นที่ ${step} ("${stepTitle}") แล้ว ต่างจากขั้นก่อนหน้ายังไงเหรอครับ?`,
+        keyWord: profile.badgeLabel
+      },
+      {
+        speaker: 'ผู้เชี่ยวชาญ',
+        text: `ในขั้นที่ ${step} เราไม่ได้แค่อ่านภาพรวมแล้วครับ แต่เจาะตรงไปที่ "${stepGoal}" โดยเริ่มจากการสังเกตตัวแปรและผลลัพธ์จริงทันที`,
+        keyWord: stepTitle.slice(0, 24)
+      },
+      {
+        speaker: 'เพื่อนคู่เรียน',
+        text: `ถ้าจะลองทำตาม "${stepTitle}" วันนี้เลย มีจุดไหนที่ต้องระวังเป็นพิเศษไหมครับ?`,
+        keyWord: `จุดสำคัญขั้นที่ ${step}`
+      },
+      {
+        speaker: 'ผู้เชี่ยวชาญ',
+        text: `ให้ยึดหลักสั้นๆ ของขั้นนี้ครับ: ทดลองปรับทีละจุดในบริบทจริงของคุณ แล้วสรุปผล 1 บรรทัดเพื่อเก็บเป็นหลักฐานความก้าวหน้า`,
+        keyWord: 'ลงมือ + สรุปผล'
+      }
+    ],
+    outro: `ลองสรุปสิ่งที่คุณได้จากขั้นที่ ${step} ("${stepTitle}") มา 1 บรรทัดเพื่อปลดล็อกขั้นถัดไปกันครับ!`
   };
 
   const base: MissionTags = {
     '[[TOPIC_TITLE]]': shortTitle,
-    '[[TOPIC_SUBTITLE]]': topicSubtitle,
+    '[[TOPIC_SUBTITLE]]': stepGoal,
     '[[ESTIMATED_MIN]]': 3,
-    '[[EPISODE_FORMAT]]': episodeFormat,
-    '[[HOOK_QUESTION]]': curiosity.hookQuestion,
-    '[[EXPERIENCE_BEATS]]': curiosity.experienceBeats,
-    '[[NEXT_CURIOSITY]]': curiosity.nextCuriosity,
+    '[[EPISODE_FORMAT]]': params.episodeFormat,
+    '[[HOOK_QUESTION]]': hookQuestion,
+    '[[EXPERIENCE_BEATS]]': experienceBeats,
+    '[[NEXT_CURIOSITY]]': nextCuriosity,
     '[[VISUAL_DIAGRAM]]': visualDiagram,
-    '[[ELI12_ANALOGY]]': eli12Analogy,
+    '[[ELI12_ANALOGY]]': `ขั้นที่ ${step} ("${stepTitle}") ${profile.analogyMetaphor}`,
     '[[AUDIO_SCRIPT]]': audioScript,
-    '[[QUIZ_PROMPT]]': `สรุปความเข้าใจหลักของ "${shortTitle}" ที่คุณเพิ่งค้นพบ หรือคำถามที่อยากรู้ต่อ 1 ประโยค`,
-    '[[CHARACTER_CHEER]]': `เก่งมาก! คุณเพิ่งจุดประกายเรื่อง "${shortTitle}" ใน 3 นาทีแรกสำเร็จแล้ว`
+    '[[QUIZ_PROMPT]]': profile.quizPrompt(shortTitle, stepTitle),
+    '[[CHARACTER_CHEER]]': profile.cheer(shortTitle, stepTitle)
   };
 
-  if (templateType === 'matching') {
-    base['[[MATCH_PAIR_1]]'] = {
-      id: 'p1',
-      term: 'Why (เป้าหมาย)',
-      meaning: `เหตุผลและปัญหาที่ "${shortTitle}" เข้ามาช่วยแก้ให้ดีขึ้น`
-    };
-    base['[[MATCH_PAIR_2]]'] = {
-      id: 'p2',
-      term: 'Core Concept (แก่นสำคัญ)',
-      meaning: 'หลักการพื้นฐานที่สุดที่ต้องเข้าใจก่อนลงมือทำจริง'
-    };
-    base['[[MATCH_PAIR_3]]'] = {
-      id: 'p3',
-      term: 'First Step (ก้าวแรก 3 นาที)',
-      meaning: 'การทดลองเล็กที่สุดที่ทำเสร็จได้ทันทีวันนี้โดยไม่ต้องรอพร้อม 100%'
-    };
-    base['[[MATCH_PAIR_4]]'] = {
-      id: 'p4',
-      term: 'Common Pitfall (จุดพลาดบ่อย)',
-      meaning: 'ความเข้าใจผิดของมือใหม่ที่ควรระวังตั้งแต่เริ่มต้น'
-    };
-    base['[[GAME_CHALLENGES]]'] = gameChallenges;
-  } else if (templateType === 'visual') {
+  if (params.templateType === 'matching') {
+    const meanings = profile.pairMeanings(shortTitle, stepTitle, stepGoal);
+    base['[[MATCH_PAIR_1]]'] = { id: `l${step}_p1`, term: profile.pairTerms[0], meaning: meanings[0] };
+    base['[[MATCH_PAIR_2]]'] = { id: `l${step}_p2`, term: profile.pairTerms[1], meaning: meanings[1] };
+    base['[[MATCH_PAIR_3]]'] = { id: `l${step}_p3`, term: profile.pairTerms[2], meaning: meanings[2] };
+    base['[[MATCH_PAIR_4]]'] = { id: `l${step}_p4`, term: profile.pairTerms[3], meaning: meanings[3] };
+    base['[[GAME_CHALLENGES]]'] = profile.challenges(shortTitle, stepTitle, stepGoal);
+  } else if (params.templateType === 'visual') {
     base['[[VISUAL_PRESET]]'] = {
-      presetId: 'custom-practice-depth',
       mode: 'slider',
-      leftLabel: 'เน้นจำทฤษฎีอย่างเดียว',
-      rightLabel: 'ลงมือทำ Micro-Step วันละ 3-10 นาที',
-      paramName: `เวลาฝึก "${shortTitle}" ต่อวัน`,
-      paramUnit: 'นาที',
-      min: 3,
-      max: 30,
-      defaultValue: 10,
-      takeaways: [
-        '3-5 นาที/วัน: เริ่มสร้างนิสัยได้ง่าย ไม่รู้สึกล้า เหมาะกับการทบทวนศัพท์และแก่นหลัก',
-        '10-15 นาที/วัน: พอดีสำหรับทดลองทำตัวอย่างจริง 1 ชิ้นเล็กๆ และจดสรุป',
-        '20-30 นาที/วัน: เหมาะกับการต่อยอดเป็นโปรเจกต์หรือเชื่อมโยงหลายแนวคิด'
-      ]
+      ...profile.presetParam(stepTitle)
     };
-    base['[[ANIMATION_STEPS]]'] = animationSteps;
+    base['[[ANIMATION_STEPS]]'] = animSteps;
   } else {
-    base['[[CHEAT_SHEET]]'] = {
-      line1: `1. รู้ขอบเขต: ตั้งคำถามว่า "${shortTitle}" ใช้แก้ปัญหาอะไร และผลลัพธ์ที่ดีหน้าตาเป็นแบบไหน`,
-      line2: '2. แตกเป็นขั้นเล็ก: เลือกฝึกเฉพาะ 1 เทคนิคย่อยที่เห็นผลเร็วที่สุดก่อน',
-      line3: '3. สรุปเป็นภาษาตัวเอง: ทดลองอธิบายสิ่งที่เข้าใจใน 1 ประโยคเพื่อเช็กว่าเข้าใจจริง',
-      example: `Action ทันที: เลือกตัวอย่างจริง 1 เคสเกี่ยวกับ "${shortTitle}" แล้วลองลงมือทำ 3 นาทีวันนี้`
-    };
+    base['[[CHEAT_SHEET]]'] = profile.sheetLines(shortTitle, stepTitle, stepGoal);
   }
 
   return base;
 }
 
-export function getFallbackTags(params: {
+export interface FallbackTagsParams {
   topicId: string;
   topicTitle: string;
   topicSubtitle: string;
   templateType: TemplateType;
   varkMode: VarkMode;
   episodeFormat?: EpisodeFormat;
-}): MissionTags {
+  roadmapStep?: number;
+  roadmapStepTitle?: string;
+  roadmapStepGoal?: string;
+}
+
+export function getFallbackTags(params: FallbackTagsParams): MissionTags {
   const curated = CURATED_CACHE[params.topicId];
-  if (!curated) {
-    return buildCustomTopicFallback(
-      params.topicTitle,
-      params.topicSubtitle,
-      params.templateType,
-      params.varkMode,
-      params.episodeFormat ?? 'what-if'
-    );
+  const step = params.roadmapStep;
+
+  if (!curated || (typeof step === 'number' && step >= 2)) {
+    return buildProgressiveTopicFallback({
+      topicTitle: params.topicTitle,
+      topicSubtitle: params.topicSubtitle,
+      templateType: params.templateType,
+      varkMode: params.varkMode,
+      episodeFormat: params.episodeFormat ?? curated?.episodeFormat ?? 'what-if',
+      roadmapStep: step ?? 1,
+      roadmapStepTitle: params.roadmapStepTitle,
+      roadmapStepGoal: params.roadmapStepGoal
+    });
   }
 
   const base: MissionTags = {
-    '[[TOPIC_TITLE]]': curated.title,
-    '[[TOPIC_SUBTITLE]]': curated.subtitle,
+    '[[TOPIC_TITLE]]': step === 1 ? params.topicTitle : curated.title,
+    '[[TOPIC_SUBTITLE]]':
+      step === 1 && params.roadmapStepGoal ? params.roadmapStepGoal : curated.subtitle,
     '[[ESTIMATED_MIN]]': curated.estimatedMin,
     '[[EPISODE_FORMAT]]': params.episodeFormat ?? curated.episodeFormat,
     '[[HOOK_QUESTION]]': curated.hookQuestion,
@@ -1391,3 +1757,5 @@ export function getFallbackTags(params: {
 
   return base;
 }
+
+export const buildFallbackMissionPayload = getFallbackTags;
