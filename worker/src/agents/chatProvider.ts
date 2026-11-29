@@ -84,6 +84,27 @@ export function chatMaxTokens(provider: ChatProvider, groqTuned: number): number
   return provider.name === 'openrouter' ? Math.min(groqTuned * 3, 6000) : groqTuned;
 }
 
+/**
+ * Provider-appropriate reasoning settings.
+ * - Nemotron free models allow `effort: 'none'` so JSON synthesis does not burn output tokens on thinking.
+ * - Meta Muse Spark endpoints reject `effort: 'none'` (HTTP 400), requiring at least `'minimal'`.
+ */
+export function chatReasoningConfig(
+  provider: ChatProvider,
+  purpose: 'synthesis' | 'feedback' = 'synthesis'
+): Record<string, unknown> {
+  if (provider.name === 'groq') {
+    return { reasoning_effort: purpose === 'feedback' ? 'low' : 'medium' };
+  }
+  const requiresReasoning = /^meta\/muse-/i.test(provider.model);
+  const effort = requiresReasoning
+    ? 'minimal'
+    : purpose === 'feedback'
+      ? 'low'
+      : 'none';
+  return { reasoning: { effort } };
+}
+
 export function chatHeaders(provider: ChatProvider): Record<string, string> {
   return {
     'Content-Type': 'application/json',

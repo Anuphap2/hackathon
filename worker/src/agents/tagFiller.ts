@@ -24,7 +24,14 @@ import type { StorageAdapter } from '../db.js';
 import type { WorkerEnv } from '../env.js';
 import { getEnvValue } from '../env.js';
 import type { CurriculumRouteResult } from './curriculumRouter.js';
-import { chatHeaders, chatMaxTokens, chatTimeoutMs, resolveChatProvider, type ChatProvider } from './chatProvider.js';
+import {
+  chatHeaders,
+  chatMaxTokens,
+  chatReasoningConfig,
+  chatTimeoutMs,
+  resolveChatProvider,
+  type ChatProvider
+} from './chatProvider.js';
 import { getFallbackTags } from './fallbackCache.js';
 import { researchRealTopic, type ResearchDossier } from './researcher.js';
 
@@ -633,31 +640,41 @@ async function tryGroqSynthesize(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetchImpl(provider.url, {
-      method: 'POST',
-      headers: chatHeaders(provider),
-      signal: controller.signal,
-      body: JSON.stringify({
-        model,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are 1st-ep Agent 2 (Grounded Tag Synthesizer). Output ONLY valid JSON matching the requested [[TAG]] schema in warm, engaging conversational Thai.'
-          },
-          {
-            role: 'user',
-            content: buildSynthesizerPrompt(route, dossier)
-          }
-        ],
-        // OpenRouter takes a unified `reasoning` object. Free reasoning models can burn the whole token budget
-        // thinking and return empty content (measured on nemotron-3.5-super-vl), so turn reasoning off for JSON.
-        ...(provider.name === 'openrouter' ? { reasoning: { effort: 'none' } } : { reasoning_effort: 'medium' }),
-        response_format: { type: 'json_object' },
-        max_tokens: chatMaxTokens(provider, 2400),
-        temperature: 0.45
-      })
-    });
+    const send = (reasoningOverride?: Record<string, unknown>) =>
+      fetchImpl(provider.url, {
+        method: 'POST',
+        headers: chatHeaders(provider),
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are 1st-ep Agent 2 (Grounded Tag Synthesizer). Output ONLY valid JSON matching the requested [[TAG]] schema in warm, engaging conversational Thai.'
+            },
+            {
+              role: 'user',
+              content: buildSynthesizerPrompt(route, dossier)
+            }
+          ],
+          ...(reasoningOverride ?? chatReasoningConfig(provider, 'synthesis')),
+          response_format: { type: 'json_object' },
+          max_tokens: chatMaxTokens(provider, 2400),
+          temperature: 0.45
+        })
+      });
+
+    let response = await send();
+    if (!response.ok && response.status === 400 && provider.name === 'openrouter') {
+      const errBody = await response.text().catch(() => '');
+      if (/reasoning is mandatory|cannot be disabled/i.test(errBody)) {
+        response = await send({ reasoning: { effort: 'minimal' } });
+      } else {
+        console.warn(`[agent2] ${provider.name}:${model} HTTP 400`);
+        return null;
+      }
+    }
 
     if (!response.ok) {
       console.warn(`[agent2] ${provider.name}:${model} HTTP ${response.status}`);
@@ -843,7 +860,7 @@ ${JSON.stringify(params.draft)}`;
           ],
           response_format: { type: 'json_object' },
           max_tokens: params.chat ? chatMaxTokens(params.chat, 2400) : 2400,
-          ...(params.chat?.name === 'openrouter' ? { reasoning: { effort: 'none' } } : {}),
+          ...(params.chat ? chatReasoningConfig(params.chat, 'synthesis') : {}),
           temperature: 0.35
         })
       });

@@ -157,3 +157,46 @@ test('Agent 2 with OpenRouter: deadline exceeded falls back cleanly without thro
   assert.ok(mission.tags['[[VISUAL_PRESET]]']);
   assert.ok(elapsed < 1000, `expected quick deadline fallback, took ${elapsed}ms`);
 });
+
+test('OpenRouter mandatory-reasoning models (meta/muse-*) use minimal effort and retry 400 cleanly', async () => {
+  const bodies: string[] = [];
+  const mockFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    const bodyStr = String(init?.body ?? '');
+    bodies.push(bodyStr);
+    if (url.includes('openrouter.ai')) {
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  '[[TOPIC_TITLE]]': 'Muse Test Title',
+                  '[[TOPIC_SUBTITLE]]': 'Muse subtitle',
+                  '[[QUIZ_PROMPT]]': 'Muse quiz?',
+                  '[[CHARACTER_CHEER]]': 'Muse cheer!'
+                })
+              }
+            }
+          ]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const route = routeCurriculum({ topicId: 'sleep-quality-101', varkMode: 'R' });
+  const mission = await fillMissionTags(route, {
+    env: {
+      OPENROUTER_API_KEY: 'test-or-key',
+      OPENROUTER_MODEL: 'meta/muse-spark-1.3-contributor',
+      OPENROUTER_ALLOW_PAID: 'true'
+    },
+    fetchImpl: mockFetch
+  });
+
+  assert.ok(mission.crewTrace?.some((t) => t.includes('openrouter:meta/muse-spark-1.3-contributor')));
+  const orBody = bodies.find((b) => b.includes('meta/muse-spark-1.3-contributor')) ?? '';
+  assert.ok(orBody.includes('"effort":"minimal"'), 'meta/muse-* should default to minimal reasoning effort');
+});

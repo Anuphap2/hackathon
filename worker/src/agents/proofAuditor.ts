@@ -2,7 +2,13 @@ import type { MissionTagPayload, ProofArtifact, TemplateType, VarkMode } from '@
 import { addDaysIso, RETENTION_DAYS } from '../db.js';
 import type { WorkerEnv } from '../env.js';
 import { getEnvValue } from '../env.js';
-import { chatHeaders, chatMaxTokens, chatTimeoutMs, resolveChatProvider } from './chatProvider.js';
+import {
+  chatHeaders,
+  chatMaxTokens,
+  chatReasoningConfig,
+  chatTimeoutMs,
+  resolveChatProvider
+} from './chatProvider.js';
 import { buildStandardFlexMessage } from '../flexMessages.js';
 
 export interface PiiRedactionResult {
@@ -270,8 +276,8 @@ Write 2-3 friendly, clear Thai sentences (review + actionable advice). Plain tex
             },
             { role: 'user', content: userPrompt }
           ],
-          ...(chat.name === 'openrouter' ? { reasoning: { effort: 'low' } } : { reasoning_effort: 'low' }),
-          max_tokens: chatMaxTokens(chat, 240),
+          ...chatReasoningConfig(chat, 'feedback'),
+          max_tokens: chatMaxTokens(chat, 400),
           temperature: 0.3
         })
       });
