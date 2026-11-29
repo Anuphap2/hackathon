@@ -19,7 +19,7 @@ export interface ChatProvider {
 export const DEFAULT_CHAT_MODEL = 'openai/gpt-oss-20b';
 
 /** OpenRouter is used with FREE models only (price 0). Paid slugs are replaced unless explicitly allowed. */
-export const DEFAULT_OPENROUTER_FREE_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free';
+export const DEFAULT_OPENROUTER_FREE_MODEL = 'nvidia/nemotron-3.5-super-vl:free';
 
 export function pickOpenRouterModel(requested: string | undefined, allowPaid: boolean): string {
   const model = requested?.trim();
@@ -81,7 +81,7 @@ export function chatTimeoutMs(provider: ChatProvider, baseMs: number, env?: Work
 
 /** Reasoning models spend tokens on thinking first; leave room so Thai output is not cut off. */
 export function chatMaxTokens(provider: ChatProvider, groqTuned: number): number {
-  return provider.name === 'openrouter' ? Math.max(groqTuned, groqTuned * 3) : groqTuned;
+  return provider.name === 'openrouter' ? Math.min(groqTuned * 3, 6000) : groqTuned;
 }
 
 export function chatHeaders(provider: ChatProvider): Record<string, string> {

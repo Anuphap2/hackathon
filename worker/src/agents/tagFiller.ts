@@ -24,7 +24,7 @@ import type { StorageAdapter } from '../db.js';
 import type { WorkerEnv } from '../env.js';
 import { getEnvValue } from '../env.js';
 import type { CurriculumRouteResult } from './curriculumRouter.js';
-import { chatHeaders, chatTimeoutMs, resolveChatProvider, type ChatProvider } from './chatProvider.js';
+import { chatHeaders, chatMaxTokens, chatTimeoutMs, resolveChatProvider, type ChatProvider } from './chatProvider.js';
 import { getFallbackTags } from './fallbackCache.js';
 import { researchRealTopic, type ResearchDossier } from './researcher.js';
 
@@ -531,22 +531,32 @@ async function tryGroqSynthesize(
             content: buildSynthesizerPrompt(route, dossier)
           }
         ],
-        // OpenRouter takes a unified `reasoning` object; low effort keeps free models within the time budget
-        ...(provider.name === 'openrouter' ? { reasoning: { effort: 'low' } } : { reasoning_effort: 'medium' }),
+        // OpenRouter takes a unified `reasoning` object. Free reasoning models can burn the whole token budget
+        // thinking and return empty content (measured on nemotron-3.5-super-vl), so turn reasoning off for JSON.
+        ...(provider.name === 'openrouter' ? { reasoning: { effort: 'none' } } : { reasoning_effort: 'medium' }),
         response_format: { type: 'json_object' },
-        max_tokens: 2400,
+        max_tokens: chatMaxTokens(provider, 2400),
         temperature: 0.45
       })
     });
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.warn(`[agent2] ${provider.name}:${model} HTTP ${response.status}`);
+      return null;
+    }
     const data = (await response.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
     const rawText = data.choices?.[0]?.message?.content;
-    if (!rawText) return null;
-    return parseJsonResponse(rawText, route.templateType);
-  } catch {
+    if (!rawText) {
+      console.warn(`[agent2] ${provider.name}:${model} empty content`);
+      return null;
+    }
+    const parsed = parseJsonResponse(rawText, route.templateType);
+    if (!parsed) console.warn(`[agent2] ${provider.name}:${model} returned JSON that failed validation`);
+    return parsed;
+  } catch (err) {
+    console.warn(`[agent2] ${provider.name}:${model} request failed: ${(err as Error)?.name ?? err}`);
     return null;
   } finally {
     clearTimeout(timer);
@@ -699,7 +709,8 @@ ${JSON.stringify(params.draft)}`;
             { role: 'user', content: prompt }
           ],
           response_format: { type: 'json_object' },
-          max_tokens: 2400,
+          max_tokens: params.chat ? chatMaxTokens(params.chat, 2400) : 2400,
+          ...(params.chat?.name === 'openrouter' ? { reasoning: { effort: 'none' } } : {}),
           temperature: 0.35
         })
       });

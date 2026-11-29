@@ -7,13 +7,13 @@ test('Chat provider: OpenRouter key wins over Groq; Groq still works alone; none
   const both = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', GROQ_API_KEY: 'groq-key' });
   assert.equal(both?.name, 'openrouter');
   assert.equal(both?.url, 'https://openrouter.ai/api/v1/chat/completions');
-  assert.equal(both?.model, 'nvidia/nemotron-3-ultra-550b-a55b:free', 'OpenRouter defaults to a free model');
+  assert.equal(both?.model, 'nvidia/nemotron-3.5-super-vl:free', 'OpenRouter defaults to a free model');
 
   const free = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', OPENROUTER_MODEL: 'openai/gpt-oss-20b:free' });
   assert.equal(free?.model, 'openai/gpt-oss-20b:free');
 
-  const paid = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', OPENROUTER_MODEL: 'nvidia/nemotron-3-ultra-550b-a55b' });
-  assert.equal(paid?.model, 'nvidia/nemotron-3-ultra-550b-a55b:free', 'paid slug is replaced by the free model');
+  const paid = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', OPENROUTER_MODEL: 'nvidia/nemotron-3.5-super-vl' });
+  assert.equal(paid?.model, 'nvidia/nemotron-3.5-super-vl:free', 'paid slug is replaced by the free model');
 
   const allowed = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', OPENROUTER_MODEL: 'openai/gpt-oss-20b', OPENROUTER_ALLOW_PAID: 'true' });
   assert.equal(allowed?.model, 'openai/gpt-oss-20b');
@@ -59,7 +59,7 @@ test('Agent 3 with OPENROUTER_API_KEY: calls OpenRouter with bearer + attributio
   assert.equal(calls[0].headers.Authorization, 'Bearer test-or-key');
   assert.equal(calls[0].headers['X-Title'], '1st-ep');
   assert.ok(calls[0].headers['HTTP-Referer']);
-  assert.ok(calls[0].body.includes('"model":"nvidia/nemotron-3-ultra-550b-a55b:free"'));
+  assert.ok(calls[0].body.includes('"model":"nvidia/nemotron-3.5-super-vl:free"'));
   assert.ok(!calls[0].body.includes('0812345678'), 'raw phone must never reach OpenRouter');
   assert.ok(artifact.auditorFeedback.includes('สรุปได้ตรงประเด็นดีมาก'));
 });
