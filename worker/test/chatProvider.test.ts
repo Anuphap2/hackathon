@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveChatProvider } from '../src/agents/chatProvider.js';
+import { routeCurriculum } from '../src/agents/curriculumRouter.js';
 import { auditProofSubmissionAsync } from '../src/agents/proofAuditor.js';
+import { fillMissionTags } from '../src/agents/tagFiller.js';
 
 test('Chat provider: OpenRouter key wins over Groq; Groq still works alone; none -> null', () => {
   const both = resolveChatProvider({ OPENROUTER_API_KEY: 'or-key', GROQ_API_KEY: 'groq-key' });
@@ -62,4 +64,96 @@ test('Agent 3 with OPENROUTER_API_KEY: calls OpenRouter with bearer + attributio
   assert.ok(calls[0].body.includes('"model":"nvidia/nemotron-3.5-super-vl:free"'));
   assert.ok(!calls[0].body.includes('0812345678'), 'raw phone must never reach OpenRouter');
   assert.ok(artifact.auditorFeedback.includes('สรุปได้ตรงประเด็นดีมาก'));
+});
+
+test('Agent 2 with OpenRouter: missing/partial template tags are backfilled and keep openrouter: label', async () => {
+  // Visual missing [[VISUAL_PRESET]], Matching missing id & pair 4, Audio missing [[CHEAT_SHEET]]
+  const responses: Record<string, Record<string, unknown>> = {
+    visual: {
+      '[[TOPIC_TITLE]]': 'Visual Test Title',
+      '[[TOPIC_SUBTITLE]]': 'Visual subtitle',
+      '[[QUIZ_PROMPT]]': 'Visual quiz?',
+      '[[CHARACTER_CHEER]]': 'Visual cheer!'
+    },
+    matching: {
+      '[[TOPIC_TITLE]]': 'Matching Test Title',
+      '[[TOPIC_SUBTITLE]]': 'Matching subtitle',
+      '[[MATCH_PAIR_1]]': { term: 'Term 1', meaning: 'Meaning 1' },
+      '[[MATCH_PAIR_2]]': { term: 'Term 2', meaning: 'Meaning 2' },
+      '[[QUIZ_PROMPT]]': 'Matching quiz?',
+      '[[CHARACTER_CHEER]]': 'Matching cheer!'
+    },
+    audio: {
+      '[[TOPIC_TITLE]]': 'Audio Test Title',
+      '[[TOPIC_SUBTITLE]]': 'Audio subtitle',
+      '[[AUDIO_SCRIPT]]': {
+        intro: 'สวัสดีครับ',
+        segments: [
+          { speaker: 'เพื่อนคู่เรียน', text: 'วันนี้อยากรู้เรื่องการนอนครับ', keyWord: 'การนอน' },
+          { speaker: 'ผู้เชี่ยวชาญ', text: 'เริ่มจากวางมือถือก่อนนอน 30 นาทีครับ', keyWord: 'วางมือถือ' }
+        ],
+        outro: 'ลองทำคืนนี้นะครับ'
+      },
+      '[[QUIZ_PROMPT]]': 'Audio quiz?',
+      '[[CHARACTER_CHEER]]': 'Audio cheer!'
+    }
+  };
+
+  for (const mode of ['V', 'K', 'A'] as const) {
+    const route = routeCurriculum({ topicId: 'personal-finance-503020', varkMode: mode });
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes('openrouter.ai')) {
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: JSON.stringify(responses[route.templateType]) } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    const mission = await fillMissionTags(route, {
+      env: { OPENROUTER_API_KEY: 'test-or-key' },
+      fetchImpl: mockFetch
+    });
+
+    assert.ok(
+      mission.crewTrace?.some((t) => t.includes('openrouter:nvidia/nemotron-3.5-super-vl:free')),
+      `mode ${mode} should keep openrouter synthesizer label`
+    );
+    assert.ok(mission.tags['[[TOPIC_TITLE]]'].includes('Test Title'));
+    if (route.templateType === 'visual') {
+      assert.ok(mission.tags['[[VISUAL_PRESET]]']?.takeaways.length === 3);
+    } else if (route.templateType === 'matching') {
+      assert.equal(mission.tags['[[MATCH_PAIR_1]]']?.id, 'p1');
+      assert.equal(mission.tags['[[MATCH_PAIR_1]]']?.term, 'Term 1');
+      assert.ok(mission.tags['[[MATCH_PAIR_4]]']?.term, 'missing pair 4 should be backfilled');
+    } else if (route.templateType === 'audio') {
+      assert.ok(mission.tags['[[CHEAT_SHEET]]']?.line1, 'missing cheat sheet in audio mode should be backfilled');
+    }
+  }
+});
+
+test('Agent 2 with OpenRouter: deadline exceeded falls back cleanly without throwing', async () => {
+  const route = routeCurriculum({ topicId: 'sleep-quality-101', varkMode: 'V' });
+  const slowFetch: typeof fetch = (_input, init) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => resolve(new Response('{}', { status: 200 })), 5000);
+      init?.signal?.addEventListener('abort', () => {
+        clearTimeout(timer);
+        reject(new DOMException('Aborted', 'AbortError'));
+      });
+    });
+
+  const start = Date.now();
+  const mission = await fillMissionTags(route, {
+    env: { OPENROUTER_API_KEY: 'test-or-key', GEMINI_API_KEY: 'test-gem-key' },
+    totalBudgetMs: 60,
+    fetchImpl: slowFetch
+  });
+  const elapsed = Date.now() - start;
+
+  assert.equal(mission.source, 'fallback_cache');
+  assert.ok(mission.tags['[[VISUAL_PRESET]]']);
+  assert.ok(elapsed < 1000, `expected quick deadline fallback, took ${elapsed}ms`);
 });

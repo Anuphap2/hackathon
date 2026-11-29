@@ -32,6 +32,7 @@ export interface TagFillerOptions {
   env?: WorkerEnv;
   storage?: StorageAdapter;
   timeoutMs?: number;
+  totalBudgetMs?: number;
   fetchImpl?: typeof fetch;
   forceFallback?: boolean;
 }
@@ -39,45 +40,85 @@ export interface TagFillerOptions {
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
 const DEFAULT_TIMEOUT_MS = 12000;
+const DEFAULT_TOTAL_BUDGET_MS = 25000;
 
 function isNonEmptyString(val: unknown): val is string {
   return typeof val === 'string' && val.trim().length > 0;
 }
 
-function isValidMatchPair(val: unknown): val is MatchPair {
-  if (!val || typeof val !== 'object') return false;
-  const obj = val as Record<string, unknown>;
-  return isNonEmptyString(obj.id) && isNonEmptyString(obj.term) && isNonEmptyString(obj.meaning);
+function toFiniteNumber(val: unknown): number | undefined {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string' && val.trim()) {
+    const n = Number(val.trim());
+    if (Number.isFinite(n)) return n;
+  }
+  return undefined;
 }
 
-function isValidVisualPreset(val: unknown): val is VisualPreset {
-  if (!val || typeof val !== 'object') return false;
+function normalizeMatchPair(val: unknown, fallbackId: string): MatchPair | undefined {
+  if (!val || typeof val !== 'object') return undefined;
   const obj = val as Record<string, unknown>;
-  return (
-    isNonEmptyString(obj.presetId) &&
-    (obj.mode === 'comparison' || obj.mode === 'slider') &&
-    isNonEmptyString(obj.leftLabel) &&
-    isNonEmptyString(obj.rightLabel) &&
-    isNonEmptyString(obj.paramName) &&
-    isNonEmptyString(obj.paramUnit) &&
-    typeof obj.min === 'number' &&
-    typeof obj.max === 'number' &&
-    typeof obj.defaultValue === 'number' &&
-    Array.isArray(obj.takeaways) &&
-    obj.takeaways.length === 3 &&
-    obj.takeaways.every(isNonEmptyString)
-  );
+  const term = isNonEmptyString(obj.term) ? obj.term.trim() : undefined;
+  const meaning = isNonEmptyString(obj.meaning) ? obj.meaning.trim() : undefined;
+  if (!term || !meaning) return undefined;
+  return {
+    id: isNonEmptyString(obj.id) ? obj.id.trim() : fallbackId,
+    term,
+    meaning
+  };
 }
 
-function isValidReadSheet(val: unknown): val is ReadSheet {
-  if (!val || typeof val !== 'object') return false;
+function normalizeVisualPreset(val: unknown): VisualPreset | undefined {
+  if (!val || typeof val !== 'object') return undefined;
   const obj = val as Record<string, unknown>;
-  return (
-    isNonEmptyString(obj.line1) &&
-    isNonEmptyString(obj.line2) &&
-    isNonEmptyString(obj.line3) &&
-    isNonEmptyString(obj.example)
-  );
+  const leftLabel = isNonEmptyString(obj.leftLabel) ? obj.leftLabel.trim() : undefined;
+  const rightLabel = isNonEmptyString(obj.rightLabel) ? obj.rightLabel.trim() : undefined;
+  const paramName = isNonEmptyString(obj.paramName) ? obj.paramName.trim() : undefined;
+  if (!leftLabel || !rightLabel || !paramName) return undefined;
+
+  const minVal = toFiniteNumber(obj.min) ?? 1;
+  const rawMax = toFiniteNumber(obj.max) ?? 10;
+  const maxVal = rawMax > minVal ? rawMax : minVal + 10;
+  const rawDefault = toFiniteNumber(obj.defaultValue) ?? Math.round((minVal + maxVal) / 2);
+  const defaultValue = Math.min(maxVal, Math.max(minVal, rawDefault));
+
+  const rawTakeaways = Array.isArray(obj.takeaways)
+    ? obj.takeaways.filter(isNonEmptyString).map((t) => t.trim())
+    : [];
+  const takeaways: [string, string, string] = [
+    rawTakeaways[0] || `${leftLabel} ช่วยให้เห็นจุดตั้งต้นได้ชัดเจน`,
+    rawTakeaways[1] || `${rightLabel} แสดงผลลัพธ์เมื่อปรับ ${paramName}`,
+    rawTakeaways[2] || `ปรับค่า ${paramName} เพื่อเปรียบเทียบความเปลี่ยนแปลงได้ทันที`
+  ];
+
+  return {
+    presetId: isNonEmptyString(obj.presetId) ? obj.presetId.trim() : 'custom',
+    mode: obj.mode === 'comparison' ? 'comparison' : 'slider',
+    leftLabel,
+    rightLabel,
+    paramName,
+    paramUnit: isNonEmptyString(obj.paramUnit) ? obj.paramUnit.trim() : '%',
+    min: minVal,
+    max: maxVal,
+    defaultValue,
+    takeaways
+  };
+}
+
+function normalizeReadSheet(val: unknown): Partial<ReadSheet> | undefined {
+  if (!val || typeof val !== 'object') return undefined;
+  const obj = val as Record<string, unknown>;
+  const line1 = isNonEmptyString(obj.line1) ? obj.line1.trim() : undefined;
+  const line2 = isNonEmptyString(obj.line2) ? obj.line2.trim() : undefined;
+  const line3 = isNonEmptyString(obj.line3) ? obj.line3.trim() : undefined;
+  const example = isNonEmptyString(obj.example) ? obj.example.trim() : undefined;
+  if (!line1 || !line2) return undefined;
+  return {
+    line1,
+    line2,
+    ...(line3 ? { line3 } : {}),
+    ...(example ? { example } : {})
+  };
 }
 
 function validateAnimationSteps(val: unknown): AnimationStep[] | undefined {
@@ -287,20 +328,57 @@ function validateVisualDiagram(val: unknown): VisualDiagram | undefined {
   };
 }
 
+const KNOWN_BRACKETED_KEYS = new Set([
+  'TOPIC_TITLE',
+  'TOPIC_SUBTITLE',
+  'ESTIMATED_MIN',
+  'EPISODE_FORMAT',
+  'HOOK_QUESTION',
+  'EXPERIENCE_BEATS',
+  'NEXT_CURIOSITY',
+  'ELI12_ANALOGY',
+  'AUDIO_SCRIPT',
+  'MATCH_PAIR_1',
+  'MATCH_PAIR_2',
+  'MATCH_PAIR_3',
+  'MATCH_PAIR_4',
+  'MATCH_PAIRS',
+  'GAME_CHALLENGES',
+  'VISUAL_PRESET',
+  'VISUAL_DIAGRAM',
+  'ANIMATION_STEPS',
+  'CHEAT_SHEET',
+  'QUIZ_PROMPT',
+  'CHARACTER_CHEER'
+]);
+
+function normalizeTagObjectKeys(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const trimmed = key.trim();
+    const unwrapped = trimmed.replace(/^\[\[/, '').replace(/\]\]$/, '').toUpperCase();
+    if (KNOWN_BRACKETED_KEYS.has(unwrapped)) {
+      out[`[[${unwrapped}]]`] = value;
+    } else {
+      out[trimmed] = value;
+    }
+  }
+  return out;
+}
+
 function validateSynthesizedTags(
   raw: unknown,
   templateType: TemplateType
-): MissionTags | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as Record<string, unknown>;
+): { tags: MissionTags | null; reason?: string } {
+  const obj = normalizeTagObjectKeys(raw);
+  if (!obj) return { tags: null, reason: 'not an object' };
 
-  if (
-    !isNonEmptyString(obj['[[TOPIC_TITLE]]']) ||
-    !isNonEmptyString(obj['[[TOPIC_SUBTITLE]]']) ||
-    !isNonEmptyString(obj['[[QUIZ_PROMPT]]']) ||
-    !isNonEmptyString(obj['[[CHARACTER_CHEER]]'])
-  ) {
-    return null;
+  const missingCore = (['[[TOPIC_TITLE]]', '[[TOPIC_SUBTITLE]]', '[[QUIZ_PROMPT]]', '[[CHARACTER_CHEER]]'] as const).filter(
+    (k) => !isNonEmptyString(obj[k])
+  );
+  if (missingCore.length > 0) {
+    return { tags: null, reason: `missing core keys: ${missingCore.join(', ')}` };
   }
 
   const estimatedMin =
@@ -309,11 +387,11 @@ function validateSynthesizedTags(
       : 3;
 
   const result: MissionTags = {
-    '[[TOPIC_TITLE]]': obj['[[TOPIC_TITLE]]'].trim(),
-    '[[TOPIC_SUBTITLE]]': obj['[[TOPIC_SUBTITLE]]'].trim(),
+    '[[TOPIC_TITLE]]': (obj['[[TOPIC_TITLE]]'] as string).trim(),
+    '[[TOPIC_SUBTITLE]]': (obj['[[TOPIC_SUBTITLE]]'] as string).trim(),
     '[[ESTIMATED_MIN]]': estimatedMin,
-    '[[QUIZ_PROMPT]]': obj['[[QUIZ_PROMPT]]'].trim(),
-    '[[CHARACTER_CHEER]]': obj['[[CHARACTER_CHEER]]'].trim()
+    '[[QUIZ_PROMPT]]': (obj['[[QUIZ_PROMPT]]'] as string).trim(),
+    '[[CHARACTER_CHEER]]': (obj['[[CHARACTER_CHEER]]'] as string).trim()
   };
 
   const episodeFormat = validateEpisodeFormat(obj['[[EPISODE_FORMAT]]']);
@@ -342,27 +420,24 @@ function validateSynthesizedTags(
   }
 
   if (templateType === 'matching') {
-    if (
-      !isValidMatchPair(obj['[[MATCH_PAIR_1]]']) ||
-      !isValidMatchPair(obj['[[MATCH_PAIR_2]]']) ||
-      !isValidMatchPair(obj['[[MATCH_PAIR_3]]']) ||
-      !isValidMatchPair(obj['[[MATCH_PAIR_4]]'])
-    ) {
-      return null;
-    }
-    result['[[MATCH_PAIR_1]]'] = obj['[[MATCH_PAIR_1]]'];
-    result['[[MATCH_PAIR_2]]'] = obj['[[MATCH_PAIR_2]]'];
-    result['[[MATCH_PAIR_3]]'] = obj['[[MATCH_PAIR_3]]'];
-    result['[[MATCH_PAIR_4]]'] = obj['[[MATCH_PAIR_4]]'];
+    const pairArray = Array.isArray(obj['[[MATCH_PAIRS]]']) ? obj['[[MATCH_PAIRS]]'] : [];
+    const p1 = normalizeMatchPair(obj['[[MATCH_PAIR_1]]'] ?? pairArray[0], 'p1');
+    const p2 = normalizeMatchPair(obj['[[MATCH_PAIR_2]]'] ?? pairArray[1], 'p2');
+    const p3 = normalizeMatchPair(obj['[[MATCH_PAIR_3]]'] ?? pairArray[2], 'p3');
+    const p4 = normalizeMatchPair(obj['[[MATCH_PAIR_4]]'] ?? pairArray[3], 'p4');
+    if (p1) result['[[MATCH_PAIR_1]]'] = p1;
+    if (p2) result['[[MATCH_PAIR_2]]'] = p2;
+    if (p3) result['[[MATCH_PAIR_3]]'] = p3;
+    if (p4) result['[[MATCH_PAIR_4]]'] = p4;
     const challenges = validateGameChallenges(obj['[[GAME_CHALLENGES]]']);
     if (challenges) {
       result['[[GAME_CHALLENGES]]'] = challenges;
     }
   } else if (templateType === 'visual') {
-    if (!isValidVisualPreset(obj['[[VISUAL_PRESET]]'])) {
-      return null;
+    const preset = normalizeVisualPreset(obj['[[VISUAL_PRESET]]']);
+    if (preset) {
+      result['[[VISUAL_PRESET]]'] = preset;
     }
-    result['[[VISUAL_PRESET]]'] = obj['[[VISUAL_PRESET]]'];
     const steps = validateAnimationSteps(obj['[[ANIMATION_STEPS]]']);
     if (steps) {
       result['[[ANIMATION_STEPS]]'] = steps;
@@ -372,13 +447,14 @@ function validateSynthesizedTags(
       result['[[VISUAL_DIAGRAM]]'] = diagram;
     }
   } else if (templateType === 'read' || templateType === 'audio') {
-    if (!isValidReadSheet(obj['[[CHEAT_SHEET]]'])) {
-      return null;
+    const sheet = normalizeReadSheet(obj['[[CHEAT_SHEET]]']);
+    if (sheet) {
+      // Partial sheet (e.g. missing line3/example) will be completed in backfillRichOptionalTags
+      result['[[CHEAT_SHEET]]'] = sheet as ReadSheet;
     }
-    result['[[CHEAT_SHEET]]'] = obj['[[CHEAT_SHEET]]'];
   }
 
-  return result;
+  return { tags: result };
 }
 
 function buildSynthesizerPrompt(
@@ -450,7 +526,7 @@ Episode Format: ${route.episodeFormat} (${formatMeta.label})
 VARK learning preference: ${route.varkMode}
 Template: ${route.templateType}
 ${factsBlock}
-Return ONLY valid JSON matching this exact key structure (keep keys wrapped in [[...]]):
+Return ONLY a single raw JSON object (no markdown fences, no extra prose) matching this exact key structure (keep keys wrapped in [[...]], and include every sub-key such as "id", "presetId", "mode", "paramUnit", exactly 3 strings in "takeaways", and "example" in [[CHEAT_SHEET]]):
 {
   "[[TOPIC_TITLE]]": "concise engaging Thai+English title",
   "[[TOPIC_SUBTITLE]]": "1-sentence practical takeaway",
@@ -489,17 +565,38 @@ Return ONLY valid JSON matching this exact key structure (keep keys wrapped in [
 }`;
 }
 
-function parseJsonResponse(rawText: string, templateType: TemplateType): MissionTags | null {
+function parseJsonResponseWithReason(
+  rawText: string,
+  templateType: TemplateType
+): { tags: MissionTags | null; reason?: string } {
+  const cleaned = rawText
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```$/i, '')
+    .trim();
+
+  let parsed: unknown;
   try {
-    const cleaned = rawText
-      .replace(/^```json\s*/i, '')
-      .replace(/```$/i, '')
-      .trim();
-    const parsed = JSON.parse(cleaned) as unknown;
-    return validateSynthesizedTags(parsed, templateType);
+    parsed = JSON.parse(cleaned);
   } catch {
-    return null;
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      try {
+        parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+      } catch (err) {
+        return { tags: null, reason: `json parse failed: ${(err as Error).message}` };
+      }
+    } else {
+      return { tags: null, reason: 'no JSON object in response' };
+    }
   }
+
+  return validateSynthesizedTags(parsed, templateType);
+}
+
+function parseJsonResponse(rawText: string, templateType: TemplateType): MissionTags | null {
+  return parseJsonResponseWithReason(rawText, templateType).tags;
 }
 
 async function tryGroqSynthesize(
@@ -552,8 +649,10 @@ async function tryGroqSynthesize(
       console.warn(`[agent2] ${provider.name}:${model} empty content`);
       return null;
     }
-    const parsed = parseJsonResponse(rawText, route.templateType);
-    if (!parsed) console.warn(`[agent2] ${provider.name}:${model} returned JSON that failed validation`);
+    const { tags: parsed, reason } = parseJsonResponseWithReason(rawText, route.templateType);
+    if (!parsed) {
+      console.warn(`[agent2] ${provider.name}:${model} returned JSON that failed validation (${reason ?? 'unknown'})`);
+    }
     return parsed;
   } catch (err) {
     console.warn(`[agent2] ${provider.name}:${model} request failed: ${(err as Error)?.name ?? err}`);
@@ -774,14 +873,45 @@ function backfillRichOptionalTags(
   if (!merged['[[AUDIO_SCRIPT]]'] && fallback['[[AUDIO_SCRIPT]]']) {
     merged['[[AUDIO_SCRIPT]]'] = fallback['[[AUDIO_SCRIPT]]'];
   }
-  if (templateType === 'matching' && !merged['[[GAME_CHALLENGES]]'] && fallback['[[GAME_CHALLENGES]]']) {
-    merged['[[GAME_CHALLENGES]]'] = fallback['[[GAME_CHALLENGES]]'];
-  }
-  if (templateType === 'visual' && !merged['[[ANIMATION_STEPS]]'] && fallback['[[ANIMATION_STEPS]]']) {
-    merged['[[ANIMATION_STEPS]]'] = fallback['[[ANIMATION_STEPS]]'];
-  }
-  if (!merged['[[VISUAL_DIAGRAM]]'] && fallback['[[VISUAL_DIAGRAM]]']) {
-    merged['[[VISUAL_DIAGRAM]]'] = fallback['[[VISUAL_DIAGRAM]]'];
+  if (templateType === 'matching') {
+    if (!merged['[[MATCH_PAIR_1]]'] && fallback['[[MATCH_PAIR_1]]']) {
+      merged['[[MATCH_PAIR_1]]'] = fallback['[[MATCH_PAIR_1]]'];
+    }
+    if (!merged['[[MATCH_PAIR_2]]'] && fallback['[[MATCH_PAIR_2]]']) {
+      merged['[[MATCH_PAIR_2]]'] = fallback['[[MATCH_PAIR_2]]'];
+    }
+    if (!merged['[[MATCH_PAIR_3]]'] && fallback['[[MATCH_PAIR_3]]']) {
+      merged['[[MATCH_PAIR_3]]'] = fallback['[[MATCH_PAIR_3]]'];
+    }
+    if (!merged['[[MATCH_PAIR_4]]'] && fallback['[[MATCH_PAIR_4]]']) {
+      merged['[[MATCH_PAIR_4]]'] = fallback['[[MATCH_PAIR_4]]'];
+    }
+    if (!merged['[[GAME_CHALLENGES]]'] && fallback['[[GAME_CHALLENGES]]']) {
+      merged['[[GAME_CHALLENGES]]'] = fallback['[[GAME_CHALLENGES]]'];
+    }
+  } else if (templateType === 'visual') {
+    if (!merged['[[VISUAL_PRESET]]'] && fallback['[[VISUAL_PRESET]]']) {
+      merged['[[VISUAL_PRESET]]'] = fallback['[[VISUAL_PRESET]]'];
+    }
+    if (!merged['[[ANIMATION_STEPS]]'] && fallback['[[ANIMATION_STEPS]]']) {
+      merged['[[ANIMATION_STEPS]]'] = fallback['[[ANIMATION_STEPS]]'];
+    }
+    if (!merged['[[VISUAL_DIAGRAM]]'] && fallback['[[VISUAL_DIAGRAM]]']) {
+      merged['[[VISUAL_DIAGRAM]]'] = fallback['[[VISUAL_DIAGRAM]]'];
+    }
+  } else if (templateType === 'read' || templateType === 'audio') {
+    const fbSheet = fallback['[[CHEAT_SHEET]]'];
+    if (fbSheet) {
+      const cur = merged['[[CHEAT_SHEET]]'] as Partial<ReadSheet> | undefined;
+      merged['[[CHEAT_SHEET]]'] = cur
+        ? {
+            line1: cur.line1 || fbSheet.line1,
+            line2: cur.line2 || fbSheet.line2,
+            line3: cur.line3 || fbSheet.line3,
+            example: cur.example || fbSheet.example
+          }
+        : fbSheet;
+    }
   }
   return merged;
 }
@@ -808,6 +938,7 @@ export async function fillMissionTags(
   }
 
   // OpenAI-compatible text-gen slot: OpenRouter if configured, otherwise Groq
+  const startedAt = Date.now();
   const chat = options.forceFallback ? null : resolveChatProvider(options.env, DEFAULT_GROQ_MODEL);
   const groqKey = chat?.apiKey;
   const groqModel = chat?.model ?? DEFAULT_GROQ_MODEL;
@@ -816,6 +947,12 @@ export async function fillMissionTags(
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const fetchImpl = options.fetchImpl ?? fetch;
 
+  // Enforce a total deadline under the 30s Next.js API proxy ceiling when no explicit unit-test timeoutMs is fixed.
+  const useDeadline = options.timeoutMs === undefined || options.totalBudgetMs !== undefined;
+  const totalBudgetMs = options.totalBudgetMs ?? DEFAULT_TOTAL_BUDGET_MS;
+  const deadlineAt = startedAt + totalBudgetMs;
+  const remainingMs = () => deadlineAt - Date.now();
+
   let dossier: ResearchDossier = {
     verifiedFacts: [],
     sources: [],
@@ -823,10 +960,16 @@ export async function fillMissionTags(
   };
 
   if (!options.forceFallback && (groqKey || geminiKey)) {
+    const researchTimeout =
+      options.timeoutMs !== undefined
+        ? options.timeoutMs
+        : chat?.name === 'openrouter'
+          ? Math.min(6000, Math.max(15, Math.floor(totalBudgetMs * 0.25)))
+          : undefined;
     dossier = await researchRealTopic(route, {
       env: options.env,
       fetchImpl,
-      timeoutMs: options.timeoutMs
+      timeoutMs: researchTimeout
     });
   }
 
@@ -844,34 +987,47 @@ export async function fillMissionTags(
   let synthesizerLabel = 'fallback_cache';
 
   if (chat) {
-    const groqTags = await tryGroqSynthesize(
-      route,
-      dossier,
-      chat,
-      groqModel,
-      chatTimeoutMs(chat, timeoutMs, options.env),
-      fetchImpl
-    );
-    if (groqTags) {
-      tags = backfillRichOptionalTags(groqTags, fallbackTags, route.templateType, route.episodeFormat);
-      usedProvider = 'groq';
-      synthesizerLabel = `${chat.name}:${groqModel}`;
+    const reserveForFallback = geminiKey ? 2500 : 300;
+    const rawChatBudget = chatTimeoutMs(chat, timeoutMs, options.env);
+    const chatBudget = useDeadline
+      ? Math.min(rawChatBudget, remainingMs() - reserveForFallback)
+      : rawChatBudget;
+
+    if (!useDeadline || chatBudget >= 1500) {
+      const groqTags = await tryGroqSynthesize(
+        route,
+        dossier,
+        chat,
+        groqModel,
+        chatBudget,
+        fetchImpl
+      );
+      if (groqTags) {
+        tags = backfillRichOptionalTags(groqTags, fallbackTags, route.templateType, route.episodeFormat);
+        usedProvider = 'groq';
+        synthesizerLabel = `${chat.name}:${groqModel}`;
+      }
+    } else {
+      console.warn(`[agent2] ${chat.name}:${groqModel} skipped due to tight remaining budget (${chatBudget}ms)`);
     }
   }
 
   if (!tags && geminiKey) {
-    const geminiTags = await tryGeminiSynthesize(
-      route,
-      dossier,
-      geminiKey,
-      geminiModel,
-      timeoutMs,
-      fetchImpl
-    );
-    if (geminiTags) {
-      tags = backfillRichOptionalTags(geminiTags, fallbackTags, route.templateType, route.episodeFormat);
-      usedProvider = 'gemini';
-      synthesizerLabel = `gemini:${geminiModel}`;
+    const gemBudget = useDeadline ? Math.min(timeoutMs, remainingMs() - 300) : timeoutMs;
+    if (!useDeadline || gemBudget >= 1200) {
+      const geminiTags = await tryGeminiSynthesize(
+        route,
+        dossier,
+        geminiKey,
+        geminiModel,
+        gemBudget,
+        fetchImpl
+      );
+      if (geminiTags) {
+        tags = backfillRichOptionalTags(geminiTags, fallbackTags, route.templateType, route.episodeFormat);
+        usedProvider = 'gemini';
+        synthesizerLabel = `gemini:${geminiModel}`;
+      }
     }
   }
 
@@ -883,10 +1039,16 @@ export async function fillMissionTags(
 
   let critique = evaluateTagsQuality(tags, route.templateType);
   let refinedByCritic = false;
-  if (critique.score < 80 && usedProvider !== 'fallback_cache' && options.timeoutMs === undefined) {
+  const allowCritic =
+    critique.score < 80 &&
+    options.timeoutMs === undefined &&
+    (!useDeadline || remainingMs() >= (chat?.name === 'openrouter' ? 9000 : 3500));
+
+  if (allowCritic && usedProvider !== 'fallback_cache') {
     const activeKey = usedProvider === 'groq' ? groqKey : geminiKey;
     const activeModel = usedProvider === 'groq' ? groqModel : geminiModel;
-    if (activeKey) {
+    const criticBudget = useDeadline ? Math.min(8000, remainingMs() - 500) : Math.min(timeoutMs, 8000);
+    if (activeKey && criticBudget >= 1500) {
       const refined = await refineTagsWithCritic({
         draft: tags,
         issues: critique.issues,
@@ -895,7 +1057,7 @@ export async function fillMissionTags(
         chat: chat ?? undefined,
         apiKey: activeKey,
         model: activeModel,
-        timeoutMs: Math.min(timeoutMs, 8000),
+        timeoutMs: criticBudget,
         fetchImpl
       });
       if (refined) {
