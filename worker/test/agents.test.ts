@@ -96,7 +96,9 @@ test('Agent 2: aborts slow Gemini calls via AbortController and falls back clean
 });
 
 test('Agent 2: uses Gemini response when valid JSON tags are returned', async () => {
-  const route = routeCurriculum({ topicId: 'custom-sql', customTopic: 'SQL Joins', varkMode: 'R' });
+  const route = routeCurriculum({ customTopic: 'SQL Joins', varkMode: 'R' });
+  assert.equal(route.topicId, 'sql-joins');
+  assert.equal(route.searchTopic, 'SQL Joins');
   const mockGeminiFetch: typeof fetch = async () =>
     new Response(
       JSON.stringify({
@@ -1629,4 +1631,398 @@ test('Curiosity Starter: EpisodeFormat routing, 4-beat Experience Director, and 
   assert.equal(payload.episodeFormat, 'mind-trick');
   assert.equal(payload.tags?.['[[EPISODE_FORMAT]]'], 'mind-trick');
   assert.ok(Array.isArray(payload.nextCuriosity?.paths) && payload.nextCuriosity.paths.length === 3);
+});
+
+test('Bug 1 Regression: Roadmap Levels 1->2->3->4 progression, distinct levels, step cache isolation, and review non-inflation (preset & custom)', async () => {
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const app = createApp({ storage, env: {}, forceFallback: true });
+  const userHash = 'u_bug1_progression';
+  await storage.upsertUser({ userHash, varkMode: 'V', consentCore: true });
+
+  const runFullProgression = async (params: {
+    label: string;
+    initialQuery: string;
+    expectedTopicId: string;
+    customTopicTitle?: string;
+  }) => {
+    const initialRes = await app.request(`/api/roadmap?${params.initialQuery}&userHash=${userHash}`);
+    assert.equal(initialRes.status, 200, `${params.label}: initial roadmap`);
+    let roadmapData = (await initialRes.json()) as {
+      ok: boolean;
+      roadmap: {
+        topicId: string;
+        topicTitle: string;
+        currentStep: number;
+        steps: Array<{
+          step: number;
+          title: string;
+          goal: string;
+          status: 'done' | 'current' | 'locked';
+          missionId?: string;
+          completedAt?: string;
+        }>;
+      };
+    };
+
+    assert.equal(roadmapData.roadmap.topicId, params.expectedTopicId);
+    assert.equal(roadmapData.roadmap.currentStep, 1);
+    assert.deepEqual(
+      roadmapData.roadmap.steps.map((s) => s.status),
+      ['current', 'locked', 'locked', 'locked']
+    );
+
+    const titles: string[] = [];
+    const analogies: string[] = [];
+    const presets: string[] = [];
+    const quizPrompts: string[] = [];
+
+    for (let stepNum = 1; stepNum <= 4; stepNum += 1) {
+      const stepObj = roadmapData.roadmap.steps[stepNum - 1];
+      assert.equal(stepObj.status, 'current', `${params.label}: step ${stepNum} must be current`);
+      const previousSteps = roadmapData.roadmap.steps
+        .filter((s) => s.step < stepNum)
+        .map((s) => ({ step: s.step, title: s.title, goal: s.goal }));
+
+      const genRes = await app.request('/api/mission/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userHash,
+          topicId: roadmapData.roadmap.topicId,
+          customTopic: params.customTopicTitle ?? roadmapData.roadmap.topicTitle,
+          roadmapTopicId: roadmapData.roadmap.topicId,
+          roadmapTopicTitle: roadmapData.roadmap.topicTitle,
+          roadmapStep: stepNum,
+          roadmapStepTitle: stepObj.title,
+          roadmapStepGoal: stepObj.goal,
+          previousSteps,
+          searchQuery: roadmapData.roadmap.topicTitle,
+          varkMode: 'V'
+        })
+      });
+      assert.equal(genRes.status, 200, `${params.label}: generate step ${stepNum}`);
+      const mission = (await genRes.json()) as {
+        missionId: string;
+        topicId: string;
+        roadmapTopicId?: string;
+        roadmapStep?: number;
+        tags: {
+          '[[TOPIC_TITLE]]': string;
+          '[[ELI12_ANALOGY]]'?: string;
+          '[[VISUAL_PRESET]]'?: { presetId: string };
+          '[[QUIZ_PROMPT]]': string;
+        };
+      };
+
+      assert.equal(mission.topicId, params.expectedTopicId);
+      assert.equal(mission.roadmapTopicId, params.expectedTopicId);
+      assert.equal(mission.roadmapStep, stepNum);
+      titles.push(mission.tags['[[TOPIC_TITLE]]']);
+      analogies.push(mission.tags['[[ELI12_ANALOGY]]'] ?? '');
+      presets.push(mission.tags['[[VISUAL_PRESET]]']?.presetId ?? '');
+      quizPrompts.push(mission.tags['[[QUIZ_PROMPT]]']);
+
+      const proofRes = await app.request('/api/proof/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userHash,
+          missionId: mission.missionId,
+          topicId: roadmapData.roadmap.topicId,
+          roadmapTopicId: roadmapData.roadmap.topicId,
+          roadmapTopicTitle: roadmapData.roadmap.topicTitle,
+          roadmapStep: stepNum,
+          topicTitle: mission.tags['[[TOPIC_TITLE]]'],
+          templateType: 'visual',
+          varkMode: 'V',
+          summaryText: `สรุปบทเรียนขั้นที่ ${stepNum} สำหรับ ${params.label}`
+        })
+      });
+      assert.equal(proofRes.status, 200, `${params.label}: submit proof step ${stepNum}`);
+      const artifact = (await proofRes.json()) as { topicId?: string; roadmapStep?: number };
+      assert.equal(artifact.topicId, params.expectedTopicId);
+      assert.equal(artifact.roadmapStep, stepNum);
+
+      const refreshRes = await app.request(
+        `/api/roadmap?topicId=${encodeURIComponent(roadmapData.roadmap.topicId)}&topicTitle=${encodeURIComponent(
+          roadmapData.roadmap.topicTitle
+        )}&userHash=${userHash}`
+      );
+      assert.equal(refreshRes.status, 200);
+      roadmapData = (await refreshRes.json()) as typeof roadmapData;
+
+      if (stepNum < 4) {
+        assert.equal(roadmapData.roadmap.currentStep, stepNum + 1);
+        for (let i = 0; i < 4; i += 1) {
+          const expectedStatus = i < stepNum ? 'done' : i === stepNum ? 'current' : 'locked';
+          assert.equal(
+            roadmapData.roadmap.steps[i]?.status,
+            expectedStatus,
+            `${params.label}: after step ${stepNum}, step ${i + 1} should be ${expectedStatus}`
+          );
+        }
+      } else {
+        assert.deepEqual(
+          roadmapData.roadmap.steps.map((s) => s.status),
+          ['done', 'done', 'done', 'done']
+        );
+        assert.ok(roadmapData.roadmap.steps.every((s) => Boolean(s.completedAt)));
+      }
+
+      // After finishing Step 1, review Step 1 again -> must NOT unlock Step 3 or corrupt currentStep === 2
+      if (stepNum === 1) {
+        const reviewGen = await app.request('/api/mission/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userHash,
+            topicId: roadmapData.roadmap.topicId,
+            customTopic: roadmapData.roadmap.topicTitle,
+            roadmapTopicId: roadmapData.roadmap.topicId,
+            roadmapTopicTitle: roadmapData.roadmap.topicTitle,
+            roadmapStep: 1,
+            roadmapStepTitle: roadmapData.roadmap.steps[0].title,
+            roadmapStepGoal: roadmapData.roadmap.steps[0].goal,
+            varkMode: 'V'
+          })
+        });
+        assert.equal(reviewGen.status, 200);
+        const reviewMission = (await reviewGen.json()) as { missionId: string };
+        const reviewProof = await app.request('/api/proof/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userHash,
+            missionId: reviewMission.missionId,
+            topicId: roadmapData.roadmap.topicId,
+            roadmapTopicId: roadmapData.roadmap.topicId,
+            roadmapStep: 1,
+            topicTitle: roadmapData.roadmap.topicTitle,
+            templateType: 'visual',
+            varkMode: 'V',
+            summaryText: 'ทบทวนขั้นที่ 1 อีกรอบเพื่อความแม่นยำ'
+          })
+        });
+        assert.equal(reviewProof.status, 200);
+
+        const afterReviewRes = await app.request(
+          `/api/roadmap?topicId=${encodeURIComponent(roadmapData.roadmap.topicId)}&topicTitle=${encodeURIComponent(
+            roadmapData.roadmap.topicTitle
+          )}&userHash=${userHash}`
+        );
+        const afterReview = (await afterReviewRes.json()) as typeof roadmapData;
+        assert.equal(afterReview.roadmap.currentStep, 2);
+        assert.deepEqual(
+          afterReview.roadmap.steps.map((s) => s.status),
+          ['done', 'current', 'locked', 'locked']
+        );
+        roadmapData = afterReview;
+      }
+    }
+
+    // All 4 levels must have distinct content across title, analogy, preset, and quiz prompt
+    assert.equal(new Set(titles).size, 4, `${params.label}: expected 4 distinct level titles`);
+    assert.equal(new Set(analogies).size, 4, `${params.label}: expected 4 distinct level analogies`);
+    assert.equal(new Set(presets).size, 4, `${params.label}: expected 4 distinct level presets`);
+    assert.equal(new Set(quizPrompts).size, 4, `${params.label}: expected 4 distinct level quiz prompts`);
+  };
+
+  await runFullProgression({
+    label: 'preset-sleep',
+    initialQuery: 'topicId=sleep-quality-101',
+    expectedTopicId: 'sleep-quality-101'
+  });
+
+  await runFullProgression({
+    label: 'custom-thai-dividend',
+    initialQuery: `topicTitle=${encodeURIComponent('การลงทุนหุ้นปันผล')}`,
+    expectedTopicId: 'การลงทุนหุ้นปันผล',
+    customTopicTitle: 'การลงทุนหุ้นปันผล'
+  });
+});
+
+test('Bug 2 Regression: strips custom-* prefixes, retries Gemini search model on !res.ok, falls back to Thai Wikipedia, and never caches sourceless missions', async () => {
+  const { researchRealTopic } = await import('../src/agents/researcher.js');
+
+  // 1. Legacy custom-* topicId and custom-prefixed search inputs are stripped cleanly
+  const legacyRoute = routeCurriculum({ topicId: 'custom-sql', varkMode: 'R' });
+  assert.equal(legacyRoute.topicId, 'sql');
+  assert.equal(legacyRoute.topicTitle, 'sql');
+  assert.equal(legacyRoute.searchTopic, 'sql');
+  assert.ok(!JSON.stringify(legacyRoute).toLowerCase().includes('custom'));
+
+  const thaiRoadmapRoute = routeCurriculum({
+    topicId: 'custom-ควอนตัมเบื้องต้น',
+    customTopic: 'custom: กลศาสตร์ควอนตัมเบื้องต้น',
+    roadmapTopicId: 'custom-ควอนตัมเบื้องต้น',
+    roadmapTopicTitle: 'custom: กลศาสตร์ควอนตัมเบื้องต้น',
+    roadmapStep: 1,
+    roadmapStepTitle: 'ปูพื้นฐาน: กลศาสตร์ควอนตัมเบื้องต้น',
+    roadmapStepGoal: 'เข้าใจหลักการซ้อนทับของควอนตัมใน 3 นาที',
+    searchQuery: 'custom-กลศาสตร์ควอนตัมเบื้องต้น',
+    varkMode: 'R'
+  });
+  assert.equal(thaiRoadmapRoute.topicId, 'ควอนตัมเบื้องต้น');
+  assert.equal(thaiRoadmapRoute.roadmapTopicId, 'ควอนตัมเบื้องต้น');
+  assert.equal(thaiRoadmapRoute.roadmapTopicTitle, 'กลศาสตร์ควอนตัมเบื้องต้น');
+  assert.equal(thaiRoadmapRoute.searchTopic, 'กลศาสตร์ควอนตัมเบื้องต้น');
+
+  // 2. Capture outgoing queries to Gemini Grounding, OpenAlex, and Wikipedia; verify model fallback & Thai Wiki fallback
+  const geminiUrls: string[] = [];
+  const geminiPrompts: string[] = [];
+  const openAlexQueries: string[] = [];
+  const wikiQueries: string[] = [];
+
+  const mockResearchFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('generativelanguage.googleapis.com')) {
+      geminiUrls.push(url);
+      geminiPrompts.push(String(init?.body ?? ''));
+      if (url.includes('gemini-3.5-flash:')) {
+        return new Response(JSON.stringify({ error: { message: 'model overloaded' } }), { status: 503 });
+      }
+      // Fallback model returns 200 with no grounding chunks so Wikipedia fallback triggers
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: '' }] }, groundingMetadata: { groundingChunks: [] } }]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.includes('api.openalex.org')) {
+      const parsed = new URL(url);
+      openAlexQueries.push(parsed.searchParams.get('search') ?? '');
+      return new Response(JSON.stringify({ results: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (url.includes('th.wikipedia.org/w/api.php')) {
+      const parsed = new URL(url);
+      if (parsed.searchParams.get('list') === 'search') {
+        wikiQueries.push(parsed.searchParams.get('srsearch') ?? '');
+        return new Response(
+          JSON.stringify({
+            query: {
+              search: [
+                {
+                  pageid: 101,
+                  title: 'กลศาสตร์ควอนตัม',
+                  snippet: 'สาขาหนึ่งของฟิสิกส์ที่อธิบายพฤติกรรมของสสารและพลังงานในระดับอะตอม'
+                }
+              ]
+            }
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (parsed.searchParams.get('prop') === 'extracts') {
+        return new Response(
+          JSON.stringify({
+            query: {
+              pages: {
+                '101': {
+                  title: 'กลศาสตร์ควอนตัม',
+                  extract: 'กลศาสตร์ควอนตัมเป็นทฤษฎีพื้นฐานทางฟิสิกส์ที่อธิบายธรรมชาติในระดับอนุภาคและอะตอม'
+                }
+              }
+            }
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const dossier = await researchRealTopic(thaiRoadmapRoute, {
+    env: { GEMINI_API_KEY: 'test-key' },
+    fetchImpl: mockResearchFetch
+  });
+
+  assert.equal(geminiUrls.length, 2, 'Should retry with fallback Gemini search model on !res.ok');
+  assert.ok(geminiUrls[0].includes('gemini-3.5-flash:'));
+  assert.ok(geminiUrls[1].includes('gemini-2.5-flash:'));
+  assert.ok(wikiQueries.length >= 1);
+  for (const text of [...geminiPrompts, ...openAlexQueries, ...wikiQueries]) {
+    assert.ok(!/\bcustom\b/i.test(text), `Search query leaked "custom": ${text}`);
+    assert.ok(!text.includes('จุดประกายความอยากรู้เรื่อง'), `Search query leaked subtitle boilerplate: ${text}`);
+  }
+  assert.ok(dossier.sources.some((s) => s.provider === 'wikipedia' && s.url.startsWith('https://th.wikipedia.org/wiki/')));
+  assert.ok(dossier.verifiedFacts.some((f) => f.includes('กลศาสตร์ควอนตัม')));
+  assert.ok(dossier.traceLabel.includes('wikipedia:1'));
+
+  // 3. Sourceless and fallback_cache missions must NOT be written to mission_cache
+  const storage = new LocalJsonStorageAdapter(':memory:');
+  const cacheKeyStep1 = `${thaiRoadmapRoute.topicId}:step:1:${thaiRoadmapRoute.templateType}:${thaiRoadmapRoute.varkMode}:${thaiRoadmapRoute.episodeFormat}`;
+
+  const fallbackMission = await fillMissionTags(thaiRoadmapRoute, {
+    storage,
+    forceFallback: true
+  });
+  assert.equal(fallbackMission.source, 'fallback_cache');
+  assert.equal(await storage.getCachedMission(cacheKeyStep1), null, 'fallback_cache must never be cached');
+
+  const sourcelessGroqFetch: typeof fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('api.groq.com')) {
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  '[[TOPIC_TITLE]]': 'กลศาสตร์ควอนตัมเบื้องต้น',
+                  '[[TOPIC_SUBTITLE]]': 'เข้าใจโลกอนุภาคใน 3 นาที',
+                  '[[ESTIMATED_MIN]]': 3,
+                  '[[CHEAT_SHEET]]': {
+                    line1: '1. พลังงานมีลักษณะเป็นหน่วยย่อย (Quanta)',
+                    line2: '2. อนุภาคแสดงสมบัติทั้งคลื่นและอนุภาค',
+                    line3: '3. สถานะซ้อนทับจะยุบเมื่อมีการวัด',
+                    example: 'ชิปคอมพิวเตอร์สมัยใหม่ใช้หลักการควอนตัมในทรานซิสเตอร์'
+                  },
+                  '[[QUIZ_PROMPT]]': 'สรุปความต่างระหว่างโลกคลาสสิกกับควอนตัม 1 บรรทัด',
+                  '[[CHARACTER_CHEER]]': 'เยี่ยมมาก! เริ่มเข้าใจโลกควอนตัมแล้ว'
+                })
+              }
+            }
+          ]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    // OpenAlex & Wikipedia fail / return 0 sources
+    return new Response(JSON.stringify({ results: [], query: { search: [] } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  };
+
+  const sourcelessMission = await fillMissionTags(thaiRoadmapRoute, {
+    env: { GROQ_API_KEY: 'test-groq-key' },
+    storage,
+    fetchImpl: sourcelessGroqFetch
+  });
+  assert.equal(sourcelessMission.source, 'groq');
+  assert.equal(sourcelessMission.sources, undefined);
+  assert.equal(await storage.getCachedMission(cacheKeyStep1), null, 'Sourceless LLM mission must NOT poison mission_cache');
+
+  // Once a live source (Wikipedia) IS present, crew_grounded mission IS cached for step:1 without colliding with step:2
+  const groundedGroqFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('api.groq.com')) {
+      return sourcelessGroqFetch(input, init);
+    }
+    return mockResearchFetch(input, init);
+  };
+  const groundedStep1 = await fillMissionTags(thaiRoadmapRoute, {
+    env: { GROQ_API_KEY: 'test-groq-key', GEMINI_API_KEY: 'test-key' },
+    storage,
+    fetchImpl: groundedGroqFetch
+  });
+  assert.equal(groundedStep1.source, 'crew_grounded');
+  assert.ok((groundedStep1.sources?.length ?? 0) >= 1);
+  assert.ok(await storage.getCachedMission(cacheKeyStep1), 'Grounded mission should be cached under step:1');
+  const cacheKeyStep2 = `${thaiRoadmapRoute.topicId}:step:2:${thaiRoadmapRoute.templateType}:${thaiRoadmapRoute.varkMode}:${thaiRoadmapRoute.episodeFormat}`;
+  assert.equal(await storage.getCachedMission(cacheKeyStep2), null, 'step:1 cache must not collide with step:2');
 });
