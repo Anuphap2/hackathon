@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   AlertTriangle,
-  ArrowLeft,
+  Home,
   MessageSquare,
   Volume2,
   VolumeX,
@@ -154,10 +154,10 @@ export function AppShell({
             {backHref ? (
               <Link
                 href={backHref}
-                aria-label="ย้อนกลับ"
+                aria-label="หน้าหลัก"
                 className="w-8 h-8 rounded-xl border border-line bg-white flex items-center justify-center text-ink hover:border-brand transition-colors shrink-0"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <Home className="w-4 h-4" />
               </Link>
             ) : (
               <Link

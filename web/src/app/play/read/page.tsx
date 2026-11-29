@@ -21,7 +21,7 @@ import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
 import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
-import { StarCharacter } from '@/components/StarCharacter';
+import { LevelChallengeGate } from '@/components/LevelChallengeGate';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
 import {
   buildProofUrl,
@@ -327,21 +327,18 @@ export default function ReadPlayPage() {
           </div>
         </div>
 
-        <div className="px-1">
-          <StarCharacter mood="idle" size="sm" speech={cheerText} />
-        </div>
-
         <MissionSourcesCard mission={mission} />
 
-        {/* CTA to Spark & Next Curiosity */}
-        <div className="pt-2">
-          <Link
-            href={proofHref}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm min-h-[44px]"
-          >
-            <span>ไปต่อ 04 Spark: บันทึกสิ่งที่ค้นพบ & Next Curiosity</span>
-            <ArrowRight className="w-4 h-4 text-accent" />
-          </Link>
+        {/* Level Mini-Game Challenge Gate (Hangman / Memory / Timed Quiz + Mascot + SFX + Pass >= 60%) */}
+        <div className="pt-1">
+          <LevelChallengeGate
+            mission={mission}
+            defaultGame="hangman"
+            proofHref={proofHref}
+            roadmapStep={roadmapStep}
+            roadmapTopicTitle={roadmapTopicTitle}
+            roadmapStepTitle={roadmapStepTitle}
+          />
         </div>
       </div>
     </AppShell>

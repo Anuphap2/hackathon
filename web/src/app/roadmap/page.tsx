@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertTriangle,
-  ArrowLeft,
   BookOpen,
   Check,
   Flame,
+  Home,
   Loader2,
   Lock,
   Play,
@@ -36,6 +36,11 @@ import {
   loadActiveMission,
   saveActiveMission,
 } from '@/lib/liff-client';
+import {
+  getContiguousPassedCount,
+  saveActiveLevelContext,
+} from '@/lib/level-progress';
+import { playSfx } from '@/lib/sfx-client';
 
 const ROADMAP_TOPIC_KEY = 'sparkstep_roadmap_topic';
 
@@ -252,12 +257,13 @@ function RoadmapPageContent() {
 
   const handleStartStep = async (step: RoadmapStep) => {
     if (step.status === 'locked' || startingStep !== null || !roadmap) return;
+    playSfx('step');
     setActionError(null);
     setStartingStep(step.step);
     try {
       const varkMode = user?.varkMode ?? 'V';
       const activeUserHash = userHash || getStoredUserHash() || 'u_demo_guest';
-      const previousSteps = roadmap.steps
+      const previousSteps = steps
         .filter((s) => s.step < step.step)
         .map((s) => ({
           step: s.step,
@@ -295,6 +301,15 @@ function RoadmapPageContent() {
       };
       const enrichedMission = attachRoadmapContextToMission(mission, roadmapCtx);
       saveActiveRoadmapContext(roadmapCtx);
+      saveActiveLevelContext({
+        roadmapTopicId: roadmap.topicId,
+        roadmapTopicTitle: roadmap.topicTitle,
+        step: step.step,
+        totalSteps: steps.length || 4,
+        stepTitle: step.title,
+        missionId: mission.missionId,
+        passed: step.status === 'done',
+      });
       saveActiveMission(enrichedMission);
       router.push(buildPlayUrl(enrichedMission, roadmapCtx));
     } catch (err) {
@@ -316,7 +331,36 @@ function RoadmapPageContent() {
     }
   };
 
-  const steps = roadmap?.steps ?? [];
+  // Enforce strictly ascending checkpoints (Lv.1 -> Lv.2 -> Lv.3 -> Lv.4)
+  const steps: RoadmapStep[] = useMemo(() => {
+    const raw = [...(roadmap?.steps ?? [])].sort((a, b) => a.step - b.step);
+    if (raw.length === 0) return [];
+    let serverContiguousDone = 0;
+    for (const s of raw) {
+      if (s.status === 'done' && s.step === serverContiguousDone + 1) {
+        serverContiguousDone = s.step;
+      } else {
+        break;
+      }
+    }
+    const localContiguousDone = roadmap?.topicTitle
+      ? getContiguousPassedCount(roadmap.topicTitle)
+      : 0;
+    const effectiveDone = Math.min(
+      raw.length,
+      Math.max(serverContiguousDone, localContiguousDone)
+    );
+    return raw.map((s, idx) => {
+      const lv = idx + 1;
+      const status: RoadmapStep['status'] =
+        lv <= effectiveDone
+          ? 'done'
+          : lv === effectiveDone + 1
+            ? 'current'
+            : 'locked';
+      return { ...s, step: lv, status };
+    });
+  }, [roadmap]);
   const totalSteps = steps.length;
   const doneCount = steps.filter((s) => s.status === 'done').length;
   const remainingSteps = Math.max(0, totalSteps - doneCount);
@@ -417,11 +461,11 @@ function RoadmapPageContent() {
         <header className="flex items-center justify-between gap-2 pt-1">
           <button
             type="button"
-            onClick={handleBack}
-            aria-label="ย้อนกลับ"
+            onClick={() => router.push('/mission')}
+            aria-label="หน้าหลัก"
             className="w-10 h-10 rounded-2xl bg-white border-2 border-[#E2DCFB] shadow-[0_3px_0_#E8E2FF] flex items-center justify-center text-[#1E1642] hover:border-[#3A00F8] active:translate-y-0.5 transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A00F8]"
           >
-            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+            <Home className="w-5 h-5" aria-hidden="true" />
           </button>
 
           <div className="inline-flex items-center gap-1.5 min-w-0">

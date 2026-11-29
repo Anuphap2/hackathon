@@ -26,7 +26,9 @@ import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
 import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
 import { FlashcardDeck } from '@/components/FlashcardDeck';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
+import { LevelChallengeGate } from '@/components/LevelChallengeGate';
 import { StarCharacter } from '@/components/StarCharacter';
+import { playSfx } from '@/lib/sfx-client';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
 import {
   buildProofUrl,
@@ -212,6 +214,7 @@ export default function MatchingPlayPage() {
   const checkMatch = (term: TermCardItem, meaning: MeaningCardItem) => {
     if (term.pairId === meaning.pairId) {
       // Match success!
+      playSfx('correct');
       setMatchedPairIds((prev) => [...prev, term.pairId]);
       setSelectedTermId(null);
       setSelectedMeaningId(null);
@@ -224,6 +227,7 @@ export default function MatchingPlayPage() {
       setLastMatchedTime(Date.now());
     } else {
       // Mismatch: reset streak & trigger shake
+      playSfx('wrong');
       setStreak(0);
       setMistakes((prev) => prev + 1);
       setOops(true);
@@ -246,8 +250,11 @@ export default function MatchingPlayPage() {
 
     const currentChallenge = challenges[challengeIndex];
     if (currentChallenge && optIndex === currentChallenge.correctIndex) {
+      playSfx('correct');
       setChallengeScore((prev) => prev + 1);
       setScore((prev) => prev + 150);
+    } else {
+      playSfx('wrong');
     }
   };
 
@@ -668,39 +675,41 @@ export default function MatchingPlayPage() {
           </div>
         )}
 
-        {/* Completion Card & Next Step */}
+        {/* Completion Summary Card */}
         {playTab === 'matching' && isStage1Finished && isStage2Finished ? (
           <div className="space-y-3">
-          <div className="px-1">
-            <StarCharacter mood="celebrate" size="sm" speech={cheerText} />
-          </div>
-          <div className="bg-brand/10 border border-brand/30 rounded-2xl p-4.5 space-y-3.5 shadow-xs animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-bold text-brand-strong bg-white border border-brand/30 px-2.5 py-0.5 rounded-full">
-                คะแนนรวม: {score}
-              </span>
-              <span className="text-[10px] font-bold text-accent-ink bg-accent/20 px-2.5 py-0.5 rounded-full">
-                ถูกต่อเนื่องสูงสุด: x{Math.max(1, maxStreak)}
-              </span>
-              <span className="text-[10px] font-bold text-ink bg-white border border-line px-2.5 py-0.5 rounded-full">
-                แม่นยำ {Math.round((totalPairs / Math.max(totalPairs, totalPairs + mistakes)) * 100)}%
-              </span>
+            <div className="bg-brand/10 border border-brand/30 rounded-2xl p-4 space-y-2.5 shadow-xs animate-in fade-in zoom-in-95 duration-200">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold text-brand-strong bg-white border border-brand/30 px-2.5 py-0.5 rounded-full">
+                  คะแนนรวม: {score}
+                </span>
+                <span className="text-[10px] font-bold text-accent-ink bg-accent/20 px-2.5 py-0.5 rounded-full">
+                  ถูกต่อเนื่องสูงสุด: x{Math.max(1, maxStreak)}
+                </span>
+                <span className="text-[10px] font-bold text-ink bg-white border border-line px-2.5 py-0.5 rounded-full">
+                  แม่นยำ {Math.round((totalPairs / Math.max(totalPairs, totalPairs + mistakes)) * 100)}%
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-brand-strong">
+                ผ่านมินิเกมทดสอบด้านล่างให้ได้ ≥ 60% เพื่อปลดล็อกด่านถัดไปเลย!
+              </p>
             </div>
-
-            <div className="pt-1 border-t border-brand/20 flex items-center gap-2">
-              <Link
-                href={proofHref}
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm min-h-[44px]"
-              >
-                <span>ไปต่อ 04 Spark: บันทึกสิ่งที่ค้นพบ & Next Curiosity</span>
-                <ArrowRight className="w-4 h-4 text-accent" />
-              </Link>
-            </div>
-          </div>
           </div>
         ) : null}
 
         <MissionSourcesCard mission={mission} />
+
+        {/* Level Mini-Game Challenge Gate (Hangman / Memory / Timed Quiz + Mascot + SFX + Pass >= 60%) */}
+        <div className="pt-1">
+          <LevelChallengeGate
+            mission={mission}
+            defaultGame="memory"
+            proofHref={proofHref}
+            roadmapStep={roadmapStep}
+            roadmapTopicTitle={roadmapTopicTitle}
+            roadmapStepTitle={roadmapStepTitle}
+          />
+        </div>
       </div>
     </AppShell>
   );
