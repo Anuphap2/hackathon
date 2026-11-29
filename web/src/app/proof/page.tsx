@@ -29,12 +29,20 @@ import {
   closeLiffWindow,
 } from '@/lib/liff-client';
 import {
-  submitProof,
-  getActiveMission,
+  attachRoadmapContextToMission,
+  buildPlayFallbackGeneratePayload,
+  buildRoadmapUrl,
+  extractMissionRoadmapContext,
   generateMission,
+  getActiveMission,
+  loadActiveRoadmapContext,
+  parsePlayQueryParams,
+  saveActiveRoadmapContext,
+  submitProof,
   type MissionTagPayload,
   type NextCuriosityPath,
   type ProofArtifact,
+  type RoadmapStepContext,
   type TemplateType,
   type VarkMode,
 } from '@/lib/api';
@@ -56,6 +64,7 @@ const TEMPLATE_LABELS: Record<TemplateType, string> = {
 export default function ProofPage() {
   const router = useRouter();
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
+  const [roadmapCtx, setRoadmapCtx] = useState<RoadmapStepContext | null>(null);
   const [userHash, setUserHash] = useState<string>('');
   const [summaryText, setSummaryText] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -69,36 +78,83 @@ export default function ProofPage() {
     let cancelled = false;
     const initPage = async () => {
       const loaded = loadActiveMission();
+      const storedCtx = loadActiveRoadmapContext();
+      const query =
+        typeof window !== 'undefined'
+          ? parsePlayQueryParams(window.location.search)
+          : {};
+      const queryCtx: RoadmapStepContext | null =
+        query.topicId || query.topicTitle || query.step !== undefined
+          ? {
+              topicId: query.topicId,
+              topicTitle: query.topicTitle,
+              step: query.step,
+            }
+          : null;
+
       if (loaded) {
-        if (!cancelled) setMission(loaded);
+        const resolvedCtx = extractMissionRoadmapContext(
+          loaded,
+          storedCtx || queryCtx
+        );
+        const enriched = attachRoadmapContextToMission(loaded, resolvedCtx);
+        if (!cancelled) {
+          setMission(enriched);
+          setRoadmapCtx(resolvedCtx);
+        }
+      } else if (storedCtx || queryCtx) {
+        if (!cancelled) {
+          setRoadmapCtx(storedCtx || queryCtx);
+        }
       }
+
       try {
         const liffRes = await initLiff();
-        const activeHash = liffRes.userHash || getStoredUserHash();
+        const activeHash =
+          liffRes.userHash || getStoredUserHash() || 'u_demo_guest';
         if (!cancelled) setUserHash(activeHash);
 
         if (!loaded) {
-          const topicParam = typeof window !== 'undefined'
-            ? new URLSearchParams(window.location.search).get('topicId')
-            : null;
-
-          if (!topicParam) {
+          if (!query.topicId && !query.topicTitle && query.step === undefined) {
             const serverMission = await getActiveMission(activeHash);
             if (serverMission && !cancelled) {
-              saveActiveMission(serverMission);
-              setMission(serverMission);
+              const resolvedCtx = extractMissionRoadmapContext(
+                serverMission,
+                storedCtx
+              );
+              const enriched = attachRoadmapContextToMission(
+                serverMission,
+                resolvedCtx
+              );
+              saveActiveRoadmapContext(resolvedCtx);
+              saveActiveMission(enriched);
+              setMission(enriched);
+              setRoadmapCtx(resolvedCtx);
               return;
             }
           }
 
-          const fallback = await generateMission({
-            userHash: activeHash,
-            topicId: topicParam || 'personal-finance-503020',
-            preferredTemplate: 'matching',
-          });
+          const fallback = await generateMission(
+            buildPlayFallbackGeneratePayload({
+              userHash: activeHash,
+              query,
+              defaultTopicId: 'personal-finance-503020',
+              preferredTemplate: 'matching',
+            })
+          );
           if (!cancelled) {
-            saveActiveMission(fallback);
-            setMission(fallback);
+            const resolvedCtx = extractMissionRoadmapContext(
+              fallback,
+              queryCtx || storedCtx
+            );
+            const enriched = attachRoadmapContextToMission(
+              fallback,
+              resolvedCtx
+            );
+            saveActiveRoadmapContext(resolvedCtx);
+            saveActiveMission(enriched);
+            setMission(enriched);
+            setRoadmapCtx(resolvedCtx);
           }
         }
       } catch (err) {
@@ -119,12 +175,16 @@ export default function ProofPage() {
     setIsSubmitting(true);
     setErrorMsg(null);
 
-    const activeUserHash = userHash || getStoredUserHash();
+    const activeUserHash = userHash || getStoredUserHash() || 'u_demo_guest';
     const missionId = mission?.missionId || `m_${Date.now()}`;
     const topicTitle =
       mission?.tags?.['[[TOPIC_TITLE]]'] || 'Micro-Learning Skill Proof';
     const templateType = mission?.templateType || 'matching';
     const varkMode = mission?.varkMode || 'V';
+    const activeCtx = extractMissionRoadmapContext(
+      mission,
+      roadmapCtx || loadActiveRoadmapContext()
+    );
 
     try {
       const res = await submitProof({
@@ -134,6 +194,12 @@ export default function ProofPage() {
         templateType,
         varkMode,
         summaryText: summaryText.trim(),
+        topicId: activeCtx?.topicId || mission?.topicId,
+        roadmapTopicId:
+          activeCtx?.topicId || mission?.roadmapTopicId || mission?.topicId,
+        roadmapTopicTitle:
+          activeCtx?.topicTitle || mission?.roadmapTopicTitle,
+        roadmapStep: activeCtx?.step ?? mission?.roadmapStep,
       });
       setArtifact(res);
     } catch (err: unknown) {
@@ -176,15 +242,19 @@ export default function ProofPage() {
     setExploringTitle(path.title);
     setErrorMsg(null);
     try {
-      const activeUserHash = userHash || getStoredUserHash();
+      const activeUserHash = userHash || getStoredUserHash() || 'u_demo_guest';
+      const cleanTopic = (path.searchQuery || path.title).trim().slice(0, 160);
       const nextMission = await generateMission({
         userHash: activeUserHash,
-        customTopic: `${path.title}: ${path.question}`.slice(0, 160),
+        topicId: undefined,
+        customTopic: cleanTopic,
+        searchQuery: cleanTopic,
       });
       if (!nextMission.safetyPassed) {
         setErrorMsg(nextMission.safetyReason || 'ไม่สามารถเปิด Episode ใหม่ได้');
         return;
       }
+      saveActiveRoadmapContext(null);
       saveActiveMission(nextMission);
       router.push(nextMission.route);
     } catch (err) {
@@ -196,6 +266,8 @@ export default function ProofPage() {
     }
   };
 
+  const activeRoadmapStep = roadmapCtx?.step ?? mission?.roadmapStep;
+  const activeRoadmapCtx = extractMissionRoadmapContext(mission, roadmapCtx);
   const topicTitle = mission?.tags?.['[[TOPIC_TITLE]]'] || '04 Spark · สรุปสิ่งที่เพิ่งค้นพบ';
   const topicSubtitle = mission?.tags?.['[[TOPIC_SUBTITLE]]'] || '';
   const quizPrompt =
@@ -211,6 +283,11 @@ export default function ProofPage() {
             <span className="font-semibold text-ink flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-brand" />
               04 Spark (2:30–3:00)
+              {activeRoadmapStep !== undefined && (
+                <span className="inline-flex items-center rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-bold text-brand-strong">
+                  Level {activeRoadmapStep}
+                </span>
+              )}
             </span>
             <span className="inline-flex items-center gap-1 font-medium bg-surface px-2 py-0.5 rounded-md border border-line">
               <Clock className="w-3 h-3 text-brand" />
@@ -487,7 +564,20 @@ export default function ProofPage() {
               </button>
 
               <Link
-                href={`/roadmap?topicTitle=${encodeURIComponent(artifact.topicTitle)}`}
+                href={buildRoadmapUrl(
+                  {
+                    topicId:
+                      artifact.roadmapTopicId ||
+                      artifact.topicId ||
+                      activeRoadmapCtx?.topicId,
+                    topicTitle:
+                      artifact.roadmapTopicTitle ||
+                      activeRoadmapCtx?.topicTitle ||
+                      artifact.topicTitle,
+                    step: artifact.roadmapStep ?? activeRoadmapCtx?.step,
+                  },
+                  artifact.topicTitle
+                )}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-zinc-800 transition-colors min-h-[44px]"
               >
                 <span>ไปขั้นถัดไปบนแผนการเรียน</span>

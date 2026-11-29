@@ -15,14 +15,18 @@ import {
 } from 'lucide-react';
 import { StarCharacter } from '@/components/StarCharacter';
 import {
+  attachRoadmapContextToMission,
   fetchRoadmap,
   generateMission,
   getUser,
+  loadActiveRoadmapContext,
+  saveActiveRoadmapContext,
   type LearningRoadmap,
   type RoadmapStep,
   type UserProfile,
 } from '@/lib/api';
 import {
+  getStoredUserHash,
   initLiff,
   loadActiveMission,
   saveActiveMission,
@@ -37,12 +41,20 @@ function RoadmapPageContent() {
   const [streakCount, setStreakCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [startingStep, setStartingStep] = useState<number | null>(null);
+  const [stepError, setStepError] = useState<string | null>(null);
 
   useEffect(() => {
     const active = loadActiveMission();
+    const activeCtx = loadActiveRoadmapContext();
+    const rawTopicId = searchParams.get('topicId')?.trim() || undefined;
+    const rawTopicTitle = searchParams.get('topicTitle')?.trim() || undefined;
     const topicIdParam =
-      searchParams.get('topicId') || active?.topicId || 'personal-finance-503020';
-    const topicTitleParam = searchParams.get('topicTitle') || undefined;
+      rawTopicId ||
+      (rawTopicTitle
+        ? undefined
+        : activeCtx?.topicId || active?.topicId || 'personal-finance-503020');
+    const topicTitleParam =
+      rawTopicTitle || (!rawTopicId ? activeCtx?.topicTitle : undefined);
 
     let cancelled = false;
     async function load() {
@@ -50,15 +62,15 @@ function RoadmapPageContent() {
       try {
         const liffRes = await initLiff();
         if (cancelled) return;
-        const hash = liffRes.userHash || '';
+        const hash = liffRes.userHash || getStoredUserHash() || 'u_demo_guest';
         setUserHash(hash);
 
         const [profileRes, roadmapRes] = await Promise.all([
           hash ? getUser(hash).catch(() => null) : Promise.resolve(null),
           fetchRoadmap({
-            topicId: topicTitleParam ? undefined : topicIdParam,
+            topicId: topicIdParam,
             topicTitle: topicTitleParam,
-            userHash: hash || undefined,
+            userHash: hash,
           }),
         ]);
         if (cancelled) return;
@@ -80,15 +92,53 @@ function RoadmapPageContent() {
   const handleStartStep = async (step: RoadmapStep) => {
     if (step.status === 'locked' || startingStep !== null || !roadmap) return;
     setStartingStep(step.step);
+    setStepError(null);
     try {
       const varkMode = user?.varkMode ?? 'V';
+      const activeUserHash = userHash || getStoredUserHash() || 'u_demo_guest';
+      const previousSteps = roadmap.steps
+        .filter((s) => s.step < step.step)
+        .map((s) => ({
+          step: s.step,
+          title: s.title,
+          goal: s.goal,
+        }));
+
       const mission = await generateMission({
-        userHash: userHash || 'u_demo_local',
+        userHash: activeUserHash,
+        topicId: roadmap.topicId,
+        customTopic: roadmap.topicTitle,
+        roadmapTopicId: roadmap.topicId,
+        roadmapTopicTitle: roadmap.topicTitle,
+        roadmapStep: step.step,
+        roadmapStepTitle: step.title,
+        roadmapStepGoal: step.goal,
+        previousSteps,
+        searchQuery: roadmap.topicTitle,
         varkMode,
-        customTopic: `${roadmap.topicTitle} - ${step.title}`,
       });
-      saveActiveMission(mission);
+
+      if (!mission.safetyPassed) {
+        setStepError(
+          mission.safetyReason || 'ไม่สามารถเปิดภารกิจขั้นนี้ได้ กรุณาลองใหม่'
+        );
+        return;
+      }
+
+      const roadmapCtx = {
+        topicId: roadmap.topicId,
+        topicTitle: roadmap.topicTitle,
+        step: step.step,
+        stepTitle: step.title,
+        stepGoal: step.goal,
+      };
+      saveActiveRoadmapContext(roadmapCtx);
+      saveActiveMission(attachRoadmapContextToMission(mission, roadmapCtx));
       router.push(mission.route);
+    } catch (err) {
+      setStepError(
+        err instanceof Error ? err.message : 'ไม่สามารถเริ่มภารกิจได้ กรุณาลองใหม่'
+      );
     } finally {
       setStartingStep(null);
     }
@@ -171,6 +221,11 @@ function RoadmapPageContent() {
             </section>
 
             <section aria-label="ขั้นตอนการเรียน" className="space-y-3">
+              {stepError && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+                  {stepError}
+                </div>
+              )}
               {roadmap.steps.map((step) => {
                 const isDone = step.status === 'done';
                 const isCurrent = step.status === 'current';
@@ -207,6 +262,9 @@ function RoadmapPageContent() {
                       </div>
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-2 text-ink">
+                            Level {step.step}
+                          </span>
                           <span className="text-[11px] font-bold text-muted">
                             ขั้นที่ {step.step} · ~3 นาที
                           </span>
@@ -220,6 +278,11 @@ function RoadmapPageContent() {
                               ผ่านแล้ว
                             </span>
                           )}
+                          {isLocked && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-line/70 text-muted">
+                              ล็อกอยู่
+                            </span>
+                          )}
                         </div>
                         <h2 className="text-sm font-bold text-ink">
                           {step.title}
@@ -230,8 +293,18 @@ function RoadmapPageContent() {
                       </div>
                     </div>
 
-                    {!isLocked && (
-                      <div className="mt-3 pt-3 border-t border-line/70 flex justify-end">
+                    <div className="mt-3 pt-3 border-t border-line/70 flex justify-end">
+                      {isLocked ? (
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 min-h-[44px] text-xs font-bold bg-surface-2 text-muted border border-line cursor-not-allowed"
+                        >
+                          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>ผ่านขั้นก่อนหน้าเพื่อปลดล็อก Level {step.step}</span>
+                        </button>
+                      ) : (
                         <button
                           type="button"
                           disabled={startingStep !== null}
@@ -254,8 +327,8 @@ function RoadmapPageContent() {
                             </>
                           )}
                         </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 );
               })}

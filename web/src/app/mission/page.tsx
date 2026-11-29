@@ -41,10 +41,12 @@ import {
   updateVark,
 } from '@/lib/api';
 import {
+  getStoredUserHash,
   initLiff,
   loadActiveMission,
   saveActiveMission,
 } from '@/lib/liff-client';
+import { saveActiveRoadmapContext } from '@/lib/api';
 
 const CUSTOM_TOPIC_MAX = 80;
 const CUSTOM_TOPIC_SUGGESTIONS = [
@@ -122,13 +124,14 @@ export default function MissionPage() {
     let cancelled = false;
     initLiff().then(async (res) => {
       if (cancelled) return;
-      if (res.error || res.redirecting || !res.userHash) {
+      if (res.redirecting) {
         setLoadingUser(false);
         return;
       }
-      setUserHash(res.userHash);
+      const activeUserHash = res.userHash || getStoredUserHash() || 'u_demo_guest';
+      setUserHash(activeUserHash);
       try {
-        const user = await getUser(res.userHash);
+        const user = await getUser(activeUserHash);
         if (!cancelled && user?.varkMode) {
           setVarkMode(user.varkMode);
           setStreakCount(user.streakCount ?? 0);
@@ -166,12 +169,14 @@ export default function MissionPage() {
     const topicIdToSend = activeCustom
       ? undefined
       : overrideTopicId || selectedTopicId;
+    const activeUserHash = userHash || getStoredUserHash() || 'u_demo_guest';
 
     try {
       const mission = await generateMission({
-        userHash: userHash || 'u_demo_guest',
+        userHash: activeUserHash,
         topicId: topicIdToSend,
         customTopic: activeCustom || undefined,
+        searchQuery: activeCustom || undefined,
         varkMode,
         preferredTemplate:
           templateChoice === 'auto' ? undefined : templateChoice,
@@ -187,6 +192,7 @@ export default function MissionPage() {
         return;
       }
 
+      saveActiveRoadmapContext(null);
       saveActiveMission(mission);
       router.push(mission.route);
     } catch (err) {
@@ -629,7 +635,9 @@ export default function MissionPage() {
               href={
                 customTopic.trim()
                   ? `/roadmap?topicTitle=${encodeURIComponent(customTopic.trim())}`
-                  : `/roadmap?topicId=${encodeURIComponent(selectedTopicId)}`
+                  : `/roadmap?topicId=${encodeURIComponent(selectedTopicId)}&topicTitle=${encodeURIComponent(
+                      PRESET_TOPICS.find((t) => t.id === selectedTopicId)?.title || ''
+                    )}`
               }
               className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-white hover:bg-surface-2 shadow-2xs text-ink font-bold text-xs px-4 py-3 transition-colors min-h-[44px]"
             >

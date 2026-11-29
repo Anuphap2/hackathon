@@ -30,15 +30,19 @@ import { StarCharacter } from '@/components/StarCharacter';
 import { VisualDiagramCard } from '@/components/VisualDiagramCard';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
 import {
+  buildProofUrl,
   generateMission,
-  getActiveMission,
-  type MissionTagPayload,
-  type VisualPreset,
+  resolvePlayMission,
+  saveActiveRoadmapContext,
   type AnimationStep,
+  type MissionTagPayload,
+  type RoadmapStepContext,
+  type VisualPreset,
 } from '@/lib/api';
 
 export default function VisualPlayPage() {
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
+  const [roadmapCtx, setRoadmapCtx] = useState<RoadmapStepContext | null>(null);
   const [loadingSample, setLoadingSample] = useState(true);
   const [loadStep, setLoadStep] = useState<1 | 2>(1);
   const [sliderValue, setSliderValue] = useState<number>(50);
@@ -51,53 +55,27 @@ export default function VisualPlayPage() {
   useEffect(() => {
     let cancelled = false;
     const initPageMission = async () => {
-      const loaded = loadActiveMission();
-      const topicParam = typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search).get('topicId')
-        : null;
-
-      if (loaded && (!topicParam || loaded.topicId === topicParam)) {
-        if (!cancelled) {
-          setMission(loaded);
-          const preset = loaded.tags?.['[[VISUAL_PRESET]]'];
-          if (preset && typeof preset.defaultValue === 'number') {
-            setSliderValue(preset.defaultValue);
-          }
-          setLoadingSample(false);
-        }
-        return;
-      }
-
       setLoadingSample(true);
       setLoadStep(1);
       try {
-        const liffRes = await initLiff();
-        const activeUserHash = liffRes.userHash || getStoredUserHash();
-        if (!cancelled) setLoadStep(2);
-
-        if (!topicParam) {
-          const serverMission = await getActiveMission(activeUserHash);
-          if (serverMission && !cancelled) {
-            saveActiveMission(serverMission);
-            setMission(serverMission);
-            const preset = serverMission.tags?.['[[VISUAL_PRESET]]'];
-            if (preset && typeof preset.defaultValue === 'number') {
-              setSliderValue(preset.defaultValue);
-            }
-            setLoadingSample(false);
-            return;
-          }
-        }
-
-        const generated = await generateMission({
-          userHash: activeUserHash,
-          topicId: topicParam || 'personal-finance-503020',
+        const { mission: resolvedMission, roadmapContext } = await resolvePlayMission({
+          search: typeof window !== 'undefined' ? window.location.search : '',
+          defaultTopicId: 'personal-finance-503020',
           preferredTemplate: 'visual',
+          loadCachedMission: loadActiveMission,
+          saveCachedMission: saveActiveMission,
+          resolveUserHash: async () => {
+            const liffRes = await initLiff();
+            return liffRes.userHash || getStoredUserHash() || 'u_demo_guest';
+          },
+          onStage: (stage) => {
+            if (!cancelled) setLoadStep(stage);
+          },
         });
         if (!cancelled) {
-          saveActiveMission(generated);
-          setMission(generated);
-          const preset = generated.tags?.['[[VISUAL_PRESET]]'];
+          setMission(resolvedMission);
+          setRoadmapCtx(roadmapContext);
+          const preset = resolvedMission.tags?.['[[VISUAL_PRESET]]'];
           if (preset && typeof preset.defaultValue === 'number') {
             setSliderValue(preset.defaultValue);
           }
@@ -171,11 +149,13 @@ export default function VisualPlayPage() {
     setLoadingSample(true);
     try {
       const res = await generateMission({
-        userHash: 'u_demo_visual',
+        userHash: getStoredUserHash() || 'u_demo_guest',
         topicId: 'personal-finance-503020',
         preferredTemplate: 'visual',
       });
+      saveActiveRoadmapContext(null);
       saveActiveMission(res);
+      setRoadmapCtx(null);
       setMission(res);
       const preset = res.tags?.['[[VISUAL_PRESET]]'];
       if (preset && typeof preset.defaultValue === 'number') {
@@ -284,10 +264,31 @@ export default function VisualPlayPage() {
 
   const currentStep = animationSteps[currentStepIdx] || animationSteps[0];
   const activeBeat = sliderValue !== (preset.defaultValue ?? 50) ? 'challenge' : 'explore';
+  const roadmapStep = roadmapCtx?.step ?? mission.roadmapStep;
+  const roadmapTopicTitle = roadmapCtx?.topicTitle || mission.roadmapTopicTitle;
+  const roadmapStepTitle = roadmapCtx?.stepTitle || mission.roadmapStepTitle;
+  const proofHref = buildProofUrl(mission, roadmapCtx);
 
   return (
     <AppShell title={topicTitle} subtitle={topicSubtitle} backHref="/mission">
       <div className="space-y-4">
+        {roadmapStep !== undefined && (
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-brand-tint/70 border border-brand-line px-3 py-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 font-bold text-brand-strong min-w-0">
+              <span className="rounded-full bg-brand text-white px-2 py-0.5 text-[10px] shrink-0">
+                Level {roadmapStep}
+              </span>
+              {roadmapTopicTitle && (
+                <span className="truncate">{roadmapTopicTitle}</span>
+              )}
+            </span>
+            {roadmapStepTitle && (
+              <span className="text-[10px] font-semibold text-muted-strong truncate shrink-0 max-w-[140px]">
+                {roadmapStepTitle}
+              </span>
+            )}
+          </div>
+        )}
         <EpisodeExperienceHeader
           mission={mission}
           activeBeat={activeBeat}
@@ -620,7 +621,7 @@ export default function VisualPlayPage() {
         {/* CTA to Spark & Next Curiosity */}
         <div className="pt-2">
           <Link
-            href="/proof"
+            href={proofHref}
             className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm min-h-[44px]"
           >
             <span>ไปต่อ 04 Spark: บันทึกสิ่งที่ค้นพบ & Next Curiosity</span>

@@ -1,12 +1,41 @@
 import type {
   EpisodeFormat,
-  MissionTagPayload,
-  ProofArtifact,
+  MissionTagPayload as SharedMissionTagPayload,
+  ProofArtifact as SharedProofArtifact,
   SimulatorChatMessage,
   TemplateType,
   UserProfile,
   VarkMode,
 } from '@sparkstep/shared';
+
+export interface PreviousRoadmapStep {
+  step: number;
+  title: string;
+  goal: string;
+}
+
+export interface RoadmapStepContext {
+  topicId?: string;
+  topicTitle?: string;
+  step?: number;
+  stepTitle?: string;
+  stepGoal?: string;
+}
+
+export interface MissionTagPayload extends SharedMissionTagPayload {
+  roadmapTopicId?: string;
+  roadmapTopicTitle?: string;
+  roadmapStep?: number;
+  roadmapStepTitle?: string;
+  roadmapStepGoal?: string;
+}
+
+export interface ProofArtifact extends SharedProofArtifact {
+  topicId?: string;
+  roadmapTopicId?: string;
+  roadmapTopicTitle?: string;
+  roadmapStep?: number;
+}
 
 export type {
   AnimationStep,
@@ -20,13 +49,11 @@ export type {
   GameChallenge,
   LearningRoadmap,
   MatchPair,
-  MissionTagPayload,
   MissionTags,
   MissionTopic,
   NextCuriosityBlock,
   NextCuriosityPath,
   PlayRoute,
-  ProofArtifact,
   ReadSheet,
   RoadmapResponse,
   RoadmapStep,
@@ -89,6 +116,13 @@ export interface GenerateMissionPayload {
   varkMode?: VarkMode;
   preferredTemplate?: TemplateType;
   preferredFormat?: EpisodeFormat;
+  roadmapTopicId?: string;
+  roadmapTopicTitle?: string;
+  roadmapStep?: number;
+  roadmapStepTitle?: string;
+  roadmapStepGoal?: string;
+  previousSteps?: PreviousRoadmapStep[];
+  searchQuery?: string;
 }
 
 export interface SubmitProofPayload {
@@ -98,6 +132,10 @@ export interface SubmitProofPayload {
   templateType: TemplateType;
   varkMode: VarkMode;
   summaryText: string;
+  topicId?: string;
+  roadmapTopicId?: string;
+  roadmapTopicTitle?: string;
+  roadmapStep?: number;
 }
 
 export interface PortfolioResponse {
@@ -420,4 +458,255 @@ export async function generateRoadmap(params: {
     method: 'POST',
     body: JSON.stringify(params),
   });
+}
+
+const ACTIVE_ROADMAP_CONTEXT_KEY = 'sparkstep_active_roadmap_context';
+
+export interface PlayQueryParams {
+  topicId?: string;
+  topicTitle?: string;
+  step?: number;
+}
+
+/** Persist active roadmap step metadata in sessionStorage for cross-page handoffs. */
+export function saveActiveRoadmapContext(ctx: RoadmapStepContext | null): void {
+  if (typeof window === 'undefined') return;
+  if (!ctx || (!ctx.topicId && !ctx.topicTitle && ctx.step === undefined)) {
+    window.sessionStorage.removeItem(ACTIVE_ROADMAP_CONTEXT_KEY);
+    return;
+  }
+  window.sessionStorage.setItem(ACTIVE_ROADMAP_CONTEXT_KEY, JSON.stringify(ctx));
+}
+
+/** Load active roadmap step metadata from sessionStorage. */
+export function loadActiveRoadmapContext(): RoadmapStepContext | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(ACTIVE_ROADMAP_CONTEXT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as RoadmapStepContext;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Extract normalized roadmap step context from a mission object with optional fallback. */
+export function extractMissionRoadmapContext(
+  mission?: MissionTagPayload | null,
+  fallback?: RoadmapStepContext | null
+): RoadmapStepContext | null {
+  const topicId =
+    mission?.roadmapTopicId ||
+    fallback?.topicId ||
+    mission?.topicId ||
+    undefined;
+  const topicTitle =
+    mission?.roadmapTopicTitle ||
+    fallback?.topicTitle ||
+    undefined;
+  const step = mission?.roadmapStep ?? fallback?.step;
+  const stepTitle = mission?.roadmapStepTitle || fallback?.stepTitle;
+  const stepGoal = mission?.roadmapStepGoal || fallback?.stepGoal;
+
+  if (!topicId && !topicTitle && step === undefined) {
+    return null;
+  }
+
+  return {
+    topicId,
+    topicTitle,
+    step,
+    stepTitle,
+    stepGoal,
+  };
+}
+
+/** Attach roadmap step metadata onto a mission payload without mutating server-supplied fields. */
+export function attachRoadmapContextToMission(
+  mission: MissionTagPayload,
+  ctx?: RoadmapStepContext | null
+): MissionTagPayload {
+  if (!ctx) return mission;
+  return {
+    ...mission,
+    roadmapTopicId: mission.roadmapTopicId || ctx.topicId || mission.topicId,
+    roadmapTopicTitle: mission.roadmapTopicTitle || ctx.topicTitle,
+    roadmapStep: mission.roadmapStep ?? ctx.step,
+    roadmapStepTitle: mission.roadmapStepTitle || ctx.stepTitle,
+    roadmapStepGoal: mission.roadmapStepGoal || ctx.stepGoal,
+  };
+}
+
+/** Parse topicId, topicTitle, and step query parameters from a URL search string. */
+export function parsePlayQueryParams(search: string): PlayQueryParams {
+  const qs = new URLSearchParams(search);
+  const topicId = qs.get('topicId')?.trim() || undefined;
+  const topicTitle = qs.get('topicTitle')?.trim() || undefined;
+  const rawStep = qs.get('step');
+  const parsedStep = rawStep ? Number(rawStep) : NaN;
+  const step =
+    Number.isInteger(parsedStep) && parsedStep >= 1 && parsedStep <= 4
+      ? parsedStep
+      : undefined;
+  return { topicId, topicTitle, step };
+}
+
+/** Determine whether a cached sessionStorage mission matches the requested URL query params. */
+export function shouldReuseLoadedMission(
+  loaded: MissionTagPayload | null,
+  query: PlayQueryParams
+): boolean {
+  if (!loaded) return false;
+  if (
+    query.topicId &&
+    loaded.topicId !== query.topicId &&
+    loaded.roadmapTopicId !== query.topicId
+  ) {
+    return false;
+  }
+  if (
+    query.topicTitle &&
+    loaded.roadmapTopicTitle !== query.topicTitle &&
+    loaded.tags?.['[[TOPIC_TITLE]]'] !== query.topicTitle
+  ) {
+    return false;
+  }
+  if (query.step !== undefined && loaded.roadmapStep !== query.step) {
+    return false;
+  }
+  return true;
+}
+
+/** Build a GenerateMissionPayload from play-page URL params when sessionStorage lacks a match. */
+export function buildPlayFallbackGeneratePayload(args: {
+  userHash: string;
+  query: PlayQueryParams;
+  defaultTopicId: string;
+  preferredTemplate: TemplateType;
+}): GenerateMissionPayload {
+  const { userHash, query, defaultTopicId, preferredTemplate } = args;
+  if (query.topicTitle) {
+    return {
+      userHash,
+      topicId: query.topicId,
+      customTopic: query.topicTitle,
+      searchQuery: query.topicTitle,
+      roadmapTopicId: query.topicId,
+      roadmapTopicTitle: query.topicTitle,
+      roadmapStep: query.step,
+      preferredTemplate,
+    };
+  }
+  if (query.topicId) {
+    return {
+      userHash,
+      topicId: query.topicId,
+      roadmapTopicId: query.topicId,
+      roadmapStep: query.step,
+      preferredTemplate,
+    };
+  }
+  return {
+    userHash,
+    topicId: defaultTopicId,
+    preferredTemplate,
+  };
+}
+
+/** Build the /proof link preserving roadmap step query params when present. */
+export function buildProofUrl(
+  mission?: MissionTagPayload | null,
+  fallback?: RoadmapStepContext | null
+): string {
+  const ctx = extractMissionRoadmapContext(mission, fallback);
+  const qs = new URLSearchParams();
+  if (ctx?.topicId) qs.set('topicId', ctx.topicId);
+  if (ctx?.topicTitle) qs.set('topicTitle', ctx.topicTitle);
+  if (ctx?.step !== undefined) qs.set('step', String(ctx.step));
+  const query = qs.toString();
+  return query ? `/proof?${query}` : '/proof';
+}
+
+/** Build the /roadmap link preserving both topicId and topicTitle query params. */
+export function buildRoadmapUrl(
+  ctx?: RoadmapStepContext | null,
+  fallbackTopicTitle?: string
+): string {
+  const qs = new URLSearchParams();
+  if (ctx?.topicId) qs.set('topicId', ctx.topicId);
+  const title = ctx?.topicTitle || fallbackTopicTitle;
+  if (title) qs.set('topicTitle', title);
+  const query = qs.toString();
+  return query ? `/roadmap?${query}` : '/roadmap';
+}
+
+/** Resolve or generate a play-page mission while preserving URL and roadmap context. */
+export async function resolvePlayMission(args: {
+  search: string;
+  defaultTopicId: string;
+  preferredTemplate: TemplateType;
+  loadCachedMission: () => SharedMissionTagPayload | null;
+  saveCachedMission: (mission: SharedMissionTagPayload) => void;
+  resolveUserHash: () => Promise<string>;
+  onStage?: (stage: 1 | 2) => void;
+}): Promise<{ mission: MissionTagPayload; roadmapContext: RoadmapStepContext | null }> {
+  const {
+    search,
+    defaultTopicId,
+    preferredTemplate,
+    loadCachedMission,
+    saveCachedMission,
+    resolveUserHash,
+    onStage,
+  } = args;
+
+  const query = parsePlayQueryParams(search);
+  const queryCtx: RoadmapStepContext | null =
+    query.topicId || query.topicTitle || query.step !== undefined
+      ? {
+          topicId: query.topicId,
+          topicTitle: query.topicTitle,
+          step: query.step,
+        }
+      : null;
+  const storedCtx = loadActiveRoadmapContext();
+  const loaded = loadCachedMission() as MissionTagPayload | null;
+
+  if (loaded && shouldReuseLoadedMission(loaded, query)) {
+    const resolvedCtx = extractMissionRoadmapContext(loaded, queryCtx || storedCtx);
+    const enriched = attachRoadmapContextToMission(loaded, resolvedCtx);
+    saveActiveRoadmapContext(resolvedCtx);
+    saveCachedMission(enriched);
+    return { mission: enriched, roadmapContext: resolvedCtx };
+  }
+
+  onStage?.(1);
+  const activeUserHash = await resolveUserHash();
+  onStage?.(2);
+
+  if (!query.topicId && !query.topicTitle && query.step === undefined) {
+    const serverMission = await getActiveMission(activeUserHash);
+    if (serverMission) {
+      const resolvedCtx = extractMissionRoadmapContext(serverMission, storedCtx);
+      const enriched = attachRoadmapContextToMission(serverMission, resolvedCtx);
+      saveActiveRoadmapContext(resolvedCtx);
+      saveCachedMission(enriched);
+      return { mission: enriched, roadmapContext: resolvedCtx };
+    }
+  }
+
+  const generated = await generateMission(
+    buildPlayFallbackGeneratePayload({
+      userHash: activeUserHash,
+      query,
+      defaultTopicId,
+      preferredTemplate,
+    })
+  );
+  const resolvedCtx = extractMissionRoadmapContext(generated, queryCtx || storedCtx);
+  const enriched = attachRoadmapContextToMission(generated, resolvedCtx);
+  saveActiveRoadmapContext(resolvedCtx);
+  saveCachedMission(enriched);
+  return { mission: enriched, roadmapContext: resolvedCtx };
 }

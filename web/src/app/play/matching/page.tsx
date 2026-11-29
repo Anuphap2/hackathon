@@ -29,11 +29,14 @@ import { MissionSourcesCard } from '@/components/MissionSourcesCard';
 import { StarCharacter } from '@/components/StarCharacter';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
 import {
+  buildProofUrl,
   generateMission,
-  getActiveMission,
+  resolvePlayMission,
+  saveActiveRoadmapContext,
+  type GameChallenge,
   type MatchPair,
   type MissionTagPayload,
-  type GameChallenge,
+  type RoadmapStepContext,
 } from '@/lib/api';
 
 interface TermCardItem {
@@ -51,6 +54,7 @@ interface MeaningCardItem {
 export default function MatchingPlayPage() {
   const router = useRouter();
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
+  const [roadmapCtx, setRoadmapCtx] = useState<RoadmapStepContext | null>(null);
   const [loadingSample, setLoadingSample] = useState(true);
   const [loadStep, setLoadStep] = useState<1 | 2>(1);
   const [selectedTermId, setSelectedTermId] = useState<string | null>(null);
@@ -88,44 +92,26 @@ export default function MatchingPlayPage() {
   useEffect(() => {
     let cancelled = false;
     const initPageMission = async () => {
-      const loaded = loadActiveMission();
-      const topicParam = typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search).get('topicId')
-        : null;
-
-      if (loaded && (!topicParam || loaded.topicId === topicParam)) {
-        if (!cancelled) {
-          setMission(loaded);
-          setLoadingSample(false);
-        }
-        return;
-      }
-
       setLoadingSample(true);
       setLoadStep(1);
       try {
-        const liffRes = await initLiff();
-        const activeUserHash = liffRes.userHash || getStoredUserHash();
-        if (!cancelled) setLoadStep(2);
-
-        if (!topicParam) {
-          const serverMission = await getActiveMission(activeUserHash);
-          if (serverMission && !cancelled) {
-            saveActiveMission(serverMission);
-            setMission(serverMission);
-            setLoadingSample(false);
-            return;
-          }
-        }
-
-        const generated = await generateMission({
-          userHash: activeUserHash,
-          topicId: topicParam || 'active-listening',
+        const { mission: resolvedMission, roadmapContext } = await resolvePlayMission({
+          search: typeof window !== 'undefined' ? window.location.search : '',
+          defaultTopicId: 'active-listening',
           preferredTemplate: 'matching',
+          loadCachedMission: loadActiveMission,
+          saveCachedMission: saveActiveMission,
+          resolveUserHash: async () => {
+            const liffRes = await initLiff();
+            return liffRes.userHash || getStoredUserHash() || 'u_demo_guest';
+          },
+          onStage: (stage) => {
+            if (!cancelled) setLoadStep(stage);
+          },
         });
         if (!cancelled) {
-          saveActiveMission(generated);
-          setMission(generated);
+          setMission(resolvedMission);
+          setRoadmapCtx(roadmapContext);
         }
       } catch (err) {
         console.error('Failed to auto-load matching mission', err);
@@ -269,11 +255,13 @@ export default function MatchingPlayPage() {
     setLoadingSample(true);
     try {
       const res = await generateMission({
-        userHash: 'u_demo_matching',
+        userHash: getStoredUserHash() || 'u_demo_guest',
         topicId: 'active-listening',
         preferredTemplate: 'matching',
       });
+      saveActiveRoadmapContext(null);
       saveActiveMission(res);
+      setRoadmapCtx(null);
       setMission(res);
     } catch (err) {
       console.error('Failed to load sample mission', err);
@@ -366,10 +354,31 @@ export default function MatchingPlayPage() {
       : playTab === 'matching'
         ? 'challenge'
         : 'explore';
+  const roadmapStep = roadmapCtx?.step ?? mission.roadmapStep;
+  const roadmapTopicTitle = roadmapCtx?.topicTitle || mission.roadmapTopicTitle;
+  const roadmapStepTitle = roadmapCtx?.stepTitle || mission.roadmapStepTitle;
+  const proofHref = buildProofUrl(mission, roadmapCtx);
 
   return (
     <AppShell title={topicTitle} subtitle={topicSubtitle} backHref="/mission">
       <div className="space-y-4">
+        {roadmapStep !== undefined && (
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-brand-tint/70 border border-brand-line px-3 py-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 font-bold text-brand-strong min-w-0">
+              <span className="rounded-full bg-brand text-white px-2 py-0.5 text-[10px] shrink-0">
+                Level {roadmapStep}
+              </span>
+              {roadmapTopicTitle && (
+                <span className="truncate">{roadmapTopicTitle}</span>
+              )}
+            </span>
+            {roadmapStepTitle && (
+              <span className="text-[10px] font-semibold text-muted-strong truncate shrink-0 max-w-[140px]">
+                {roadmapStepTitle}
+              </span>
+            )}
+          </div>
+        )}
         <EpisodeExperienceHeader
           mission={mission}
           activeBeat={activeBeat}
@@ -680,7 +689,7 @@ export default function MatchingPlayPage() {
 
             <div className="pt-1 border-t border-brand/20 flex items-center gap-2">
               <Link
-                href="/proof"
+                href={proofHref}
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm min-h-[44px]"
               >
                 <span>ไปต่อ 04 Spark: บันทึกสิ่งที่ค้นพบ & Next Curiosity</span>
