@@ -1,9 +1,21 @@
-# 1st-ep — เพื่อนคู่เรียน 3 นาทีใน LINE OA (Self-Learning Platform)
+<div align="center">
 
-> **Hackathon Project (Live Beta Prototype)** — แพลตฟอร์มส่งเสริมการเรียนรู้ด้วยตัวเอง (Self-Learning Platform) ที่พัฒนาขึ้นเพื่อแข่งขันในงาน Hackathon ภายใต้แนวคิด **SMART PEOPLE** (ส่งเสริมการพัฒนาทักษะของนักเรียน นักศึกษา และคนทำงานในเชียงใหม่)
+<img src="./images/Playful%201st-ep%20Learning%20Banner.png" alt="1st-ep Learning Banner" width="720" />
 
-เพื่อนคู่เรียนใน LINE OA และ LINE Mini App (LIFF) สำหรับผู้ที่อยากเริ่มต้นเรียนรู้ทักษะใหม่ ๆ ภายใน **3 นาที** โดยใช้ AI ช่วยจัดรูปแบบบทเรียนให้เหมาะกับสไตล์การเรียนรู้เฉพาะบุคคล (VARK)  
-ออกแบบภายใต้ **Reply-Only Architecture (`pushCalls: 0` ลดค่า Messaging Quota)**, **Template-Driven Tag Injection (`[[TAG]]`)** และ **PDPA-by-Design (มาตรา 19, มาตรา 33, ลบ PII อัตโนมัติ, Retention Policy 90 วัน + Purge)**
+# 1st-ep — เพื่อนคู่เรียน 3 นาทีใน LINE OA
+
+**Self-Learning Platform • Hackathon Project (Live Beta Prototype)**
+
+![LINE OA & LIFF](https://img.shields.io/badge/Platform-LINE%20OA%20%26%20LIFF-06C755?style=flat-square&logo=line&logoColor=white)
+![Architecture](https://img.shields.io/badge/Architecture-Reply--Only%20(pushCalls%3A%200)-5B21B6?style=flat-square)
+![Privacy](https://img.shields.io/badge/Privacy-PDPA--by--Design%20(90d)-0284C7?style=flat-square)
+![Track](https://img.shields.io/badge/Hackathon-SMART%20PEOPLE-F59E0B?style=flat-square)
+
+เพื่อนคู่เรียนใน **LINE OA** และ **LINE Mini App (LIFF)** สำหรับผู้ที่อยากเริ่มต้นเรียนรู้ทักษะใหม่ ๆ ภายใน **3 นาที**  
+พัฒนาขึ้นเพื่อแข่งขันในงาน Hackathon ภายใต้แนวคิด **SMART PEOPLE** (ส่งเสริมการพัฒนาทักษะของนักเรียน นักศึกษา และคนทำงานในเชียงใหม่)  
+ออกแบบภายใต้ **Reply-Only Architecture (`pushCalls: 0`)**, **Template-Driven Tag Injection (`[[TAG]]`)** และ **PDPA-by-Design (มาตรา 19, มาตรา 33, ลบ PII อัตโนมัติ, Retention 90 วัน)**
+
+</div>
 
 ---
 
@@ -40,6 +52,71 @@
 - **Microlearning:** บทเรียนกระชับ ~3 นาที ลดแรงต้านในการเริ่มต้นเรียนรู้
 - **Progress Tracking & Skill Proof:** ติดตามความก้าวหน้าผ่าน Roadmap และบันทึกหลักฐานการเรียนรู้ (Verified Micro-Artifact)
 - **Scalability:** รองรับการขยายผลสู่สถาบันการศึกษาและองค์กร
+
+---
+
+## ภาพตัวอย่างการใช้งานจริง (Screenshots)
+
+### 1. LINE OA — Onboarding, แบบทดสอบ VARK และบทเรียน 3 นาที
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="./images/screenshots/01-line-pdpa-and-vark-intro.jpg" alt="PDPA Consent และแนะนำ VARK" width="230" /><br />
+      <sub><b>1. PDPA Consent & VARK Intro</b><br />ขอความยินยอม PDPA (90 วัน) และเริ่มประเมินสไตล์การเรียน</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./images/screenshots/02-line-vark-quiz-and-lesson.jpg" alt="แบบทดสอบ VARK และบทเรียน 3 นาที" width="230" /><br />
+      <sub><b>2. VARK Quiz & 3-Min Lesson</b><br />พิมพ์หัวข้อที่อยากเรียนแล้วรับบทเรียนจาก AI พร้อมแหล่งอ้างอิง</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./images/screenshots/03-line-rich-menu.jpg" alt="LINE OA Rich Menu และ Carousel" width="230" /><br />
+      <sub><b>3. Rich Menu & Lesson Carousel</b><br />เลือกภารกิจ 3 นาที, คลัง Skill Proof, เปลี่ยน VARK และจัดการ PDPA</sub>
+    </td>
+  </tr>
+</table>
+
+### 2. LINE Mini App (LIFF) — สำรวจบทเรียน & มินิเกมทบทวนความเข้าใจ
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="./images/screenshots/04-liff-loading.jpg" alt="หน้าโหลด LIFF" width="190" /><br />
+      <sub><b>4. เตรียมพื้นที่การเรียน</b><br />เชื่อมต่อ LINE ID และโปรไฟล์</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./images/screenshots/05-liff-explore-vark.jpg" alt="หน้าสำรวจ 3 นาที และสลับโหมด VARK" width="190" /><br />
+      <sub><b>5. สำรวจ 3 นาที & สลับ VARK</b><br />เลือก Episode และสลับโหมด V/A/R/K ได้ตลอด</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./images/screenshots/06-liff-game-hangman.jpg" alt="มินิเกมทายคำแฮงแมน" width="190" /><br />
+      <sub><b>6. ทายคำแฮงแมน</b><br />ทบทวนคำศัพท์และคอนเซ็ปต์หลัก</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./images/screenshots/07-liff-game-matching.jpg" alt="มินิเกมจับคู่ความจำ" width="190" /><br />
+      <sub><b>7. จับคู่ความจำ</b><br />ฝึกเชื่อมโยงความเข้าใจแบบมีส่วนร่วม</sub>
+    </td>
+  </tr>
+</table>
+
+### 3. ควิซจับเวลา, แผนการเรียนรู้ (Roadmap) และคลัง Skill Proof
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="./images/screenshots/08-liff-game-quiz.jpg" alt="ควิซจับเวลา" width="230" /><br />
+      <sub><b>8. ควิซจับเวลา</b><br />ทดสอบความเข้าใจพร้อมระบบคำใบ้</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./images/screenshots/09-liff-roadmap.jpg" alt="แผนการเรียนรู้ Roadmap" width="230" /><br />
+      <sub><b>9. แผนการเรียนรู้ (Roadmap)</b><br />ติดตามความคืบหน้าทีละด่านและสถิติวันต่อเนื่อง</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./images/screenshots/10-liff-skill-proof.jpg" alt="คลัง Skill Proof" width="230" /><br />
+      <sub><b>10. คลังสรุปการเรียน (Skill Proof)</b><br />สะสมการ์ดสรุป 1 บรรทัดและหลักฐานทักษะ</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
