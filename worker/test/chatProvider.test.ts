@@ -245,3 +245,67 @@ test('OPENROUTER_PROVIDER pins every OpenRouter call to those hosts, and is abse
   }
   assert.ok((await run()).every((provider) => provider === undefined));
 });
+
+test('Agent 2 with OpenRouter: the lesson is written in two parallel parts, and a missing part is never cached', async () => {
+  const lesson = {
+    '[[TOPIC_TITLE]]': 'ทำไมน้ำทะเลเค็ม',
+    '[[TOPIC_SUBTITLE]]': 'เกลือมาจากหินบนบก',
+    '[[CHEAT_SHEET]]': { line1: 'ฝนกัดหิน', line2: 'แม่น้ำพาเกลือ', line3: 'น้ำระเหยเกลืออยู่', example: 'ต้มน้ำเกลือจนแห้งแล้วเหลือเกลือที่ก้นหม้อ' },
+    '[[QUIZ_PROMPT]]': 'เกลือมาจากไหน',
+    '[[CHARACTER_CHEER]]': 'ไปต่อกัน'
+  };
+  const story = {
+    '[[AUDIO_SCRIPT]]': {
+      intro: 'มาคุยเรื่องทะเลกัน',
+      segments: [
+        { speaker: 'เพื่อนคู่เรียน', text: 'ทำไมน้ำทะเลถึงเค็มทั้งที่แม่น้ำจืด', keyWord: 'น้ำทะเล' },
+        { speaker: 'ผู้เชี่ยวชาญ', text: 'แม่น้ำพาเกลือจากหินมาทีละนิดแล้วสะสม', keyWord: 'เกลือ' },
+        { speaker: 'เพื่อนคู่เรียน', text: 'แล้วทำไมเกลือไม่ระเหยไปกับน้ำด้วย', keyWord: 'ระเหย' }
+      ],
+      outro: 'ลองเล่าให้เพื่อนฟัง'
+    }
+  };
+  const run = async (storyWorks: boolean) => {
+    let active = 0;
+    let mostActive = 0;
+    let saved = 0;
+    const prompts: string[] = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes('openalex.org')) {
+        return Response.json({
+          results: [{ title: 'Why the sea is salty', publication_year: 2020, doi: 'https://doi.org/10.1000/sea' }]
+        });
+      }
+      if (!url.includes('openrouter.ai')) return new Response('{}', { status: 404 });
+      const prompt = String(JSON.parse(String(init?.body)).messages[1].content);
+      prompts.push(prompt);
+      mostActive = Math.max(mostActive, ++active);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      active -= 1;
+      const isStory = !prompt.includes('"[[TOPIC_TITLE]]":');
+      if (isStory && !storyWorks) return new Response('{}', { status: 500 });
+      return Response.json({ choices: [{ message: { content: JSON.stringify(isStory ? story : lesson) } }] });
+    };
+    const storage = { getCachedMission: async () => null, saveCachedMission: async () => void saved++ };
+    const mission = await fillMissionTags(routeCurriculum({ customTopic: 'ทำไมน้ำทะเลเค็ม', varkMode: 'R' }), {
+      env: { OPENROUTER_API_KEY: 'test-or-key' },
+      storage: storage as unknown as NonNullable<Parameters<typeof fillMissionTags>[1]>['storage'],
+      fetchImpl: mockFetch
+    });
+    return { mission, prompts, mostActive, saved };
+  };
+
+  const whole = await run(true);
+  assert.equal(whole.prompts.length, 2);
+  assert.equal(whole.mostActive, 2, 'both parts are requested at the same time');
+  assert.equal(whole.prompts.filter((p) => p.includes('"[[AUDIO_SCRIPT]]": {')).length, 1);
+  assert.equal(whole.mission.tags['[[CHEAT_SHEET]]']?.line1, 'ฝนกัดหิน');
+  assert.equal(whole.mission.tags['[[AUDIO_SCRIPT]]']?.intro, 'มาคุยเรื่องทะเลกัน');
+  assert.equal(whole.saved, 1);
+
+  const partial = await run(false);
+  assert.equal(partial.mission.tags['[[CHEAT_SHEET]]']?.line1, 'ฝนกัดหิน', 'the lesson itself is kept');
+  assert.ok(partial.mission.tags['[[AUDIO_SCRIPT]]'], 'the missing part comes from the fallback');
+  assert.equal(partial.saved, 0, 'a lesson with fallback parts is not reused');
+});
