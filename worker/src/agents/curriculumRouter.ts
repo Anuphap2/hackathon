@@ -8,6 +8,7 @@ import {
   type TemplateType,
   type VarkMode
 } from '@sparkstep/shared';
+import { redactTopic } from './proofAuditor.js';
 
 export interface CurriculumRouteStepSummary {
   step: number;
@@ -83,7 +84,7 @@ export function evaluateTopicSafety(rawTopic: string): {
   if (!normalized) {
     return {
       passed: false,
-      reason: 'กรุณาระบุหัวข้อที่ต้องการเรียนรู้ (Topic cannot be empty).'
+      reason: 'พิมพ์หัวข้อที่อยากเรียนมาก่อนนะครับ'
     };
   }
   if (normalized.length > 180) {
@@ -97,7 +98,7 @@ export function evaluateTopicSafety(rawTopic: string): {
     if (pattern.test(normalized)) {
       return {
         passed: false,
-        reason: 'ตรวจพบคำสั่งแทรกซ้อน (Prompt Injection) — กรุณาระบุเฉพาะหัวข้อการเรียนรู้ที่สนใจครับ'
+        reason: 'ข้อความนี้มีคำสั่งที่เรารับไม่ได้ ลองพิมพ์เฉพาะหัวข้อที่อยากเรียนนะครับ'
       };
     }
   }
@@ -217,9 +218,11 @@ function selectEpisodeFormat(
 export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteResult {
   const cleanTopicId = input.topicId ? stripCustomPrefix(input.topicId) : undefined;
   const cleanRoadmapTopicId = input.roadmapTopicId ? stripCustomPrefix(input.roadmapTopicId) : undefined;
-  const cleanCustomTopic = input.customTopic ? stripCustomPrefix(input.customTopic) : undefined;
+  const cleanCustomTopic = input.customTopic
+    ? redactTopic(stripCustomPrefix(input.customTopic))
+    : undefined;
   const rawRoadmapTopicTitle = input.roadmapTopicTitle
-    ? stripCustomPrefix(input.roadmapTopicTitle)
+    ? redactTopic(stripCustomPrefix(input.roadmapTopicTitle))
     : undefined;
   const cleanRoadmapTopicTitle = rawRoadmapTopicTitle
     ? extractBaseRoadmapTitle(rawRoadmapTopicTitle)
@@ -242,15 +245,17 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
 
   const idBasedPreset = findMatchingPreset(cleanRoadmapTopicId || cleanTopicId, undefined, false);
   const fallbackFromTopicId =
-    cleanTopicId && !idBasedPreset ? deSlugifyTopic(cleanTopicId) : cleanTopicId;
+    cleanTopicId && !idBasedPreset ? redactTopic(deSlugifyTopic(cleanTopicId)) : cleanTopicId;
 
   const rawTopic =
-    cleanCustomTopic ||
-    roadmapStepTitle ||
-    cleanRoadmapTopicTitle ||
-    fallbackFromTopicId ||
-    PRESET_TOPICS[0].id;
-  const safetyTarget = cleanRoadmapTopicTitle ? `${cleanRoadmapTopicTitle} ${rawTopic}` : rawTopic;
+    // ?? keeps an emptied topic (only contact details typed) empty, so the safety check refuses it.
+    cleanCustomTopic ??
+    (roadmapStepTitle || cleanRoadmapTopicTitle || fallbackFromTopicId || PRESET_TOPICS[0].id);
+  // The web sends the plan title as the topic too; checking it twice would hit the length limit.
+  const safetyTarget =
+    cleanRoadmapTopicTitle && cleanRoadmapTopicTitle !== rawTopic
+      ? `${cleanRoadmapTopicTitle} ${rawTopic}`
+      : rawTopic;
   const safety = evaluateTopicSafety(safetyTarget);
 
   if (!safety.passed) {
@@ -291,7 +296,7 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
 
   const topicTitle =
     roadmapStep && roadmapStepTitle
-      ? `${baseTitle} — ขั้นที่ ${roadmapStep}: ${roadmapStepTitle}`
+      ? `${baseTitle} - ขั้นที่ ${roadmapStep}: ${roadmapStepTitle}`
       : roadmapStep
         ? `${baseTitle} (ขั้นที่ ${roadmapStep})`
         : preset
@@ -301,14 +306,14 @@ export function routeCurriculum(input: CurriculumRouteInput): CurriculumRouteRes
   const topicSubtitle = roadmapStep
     ? roadmapStepGoal ||
       preset?.subtitle ||
-      `ขั้นที่ ${roadmapStep} ของ "${baseTitle}" ใน 3 นาที (${input.varkMode})`
+      `ขั้นที่ ${roadmapStep} ของ "${baseTitle}" ใน 3 นาที`
     : preset
       ? preset.subtitle
       : isSubStep
-        ? `เจาะลึกเฉพาะหัวข้อ "${rawTopic}" ใน 3 นาที (${input.varkMode})`
-        : `จุดประกายความอยากรู้เรื่อง "${rawTopic}" ใน 3 นาที (${input.varkMode})`;
+        ? `เจาะลึกเฉพาะหัวข้อ "${rawTopic}" ใน 3 นาที`
+        : `ทำความรู้จักเรื่อง "${rawTopic}" ใน 3 นาที`;
 
-  const cleanSearchQuery = input.searchQuery ? stripCustomPrefix(input.searchQuery) : '';
+  const cleanSearchQuery = input.searchQuery ? redactTopic(stripCustomPrefix(input.searchQuery)) : '';
   const searchTopic =
     cleanSearchQuery ||
     cleanRoadmapTopicTitle ||

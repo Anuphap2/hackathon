@@ -1,15 +1,15 @@
 'use client';
 
 import React from 'react';
-import { Eye, Loader2, RefreshCw } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/LessonStages';
+import '@/app/lesson.css';
 
 export interface SparkLoadingScreenProps {
   phase?: 'loading' | 'ready' | 'error';
   title?: string;
   statusLine1?: string;
   statusLine2?: string;
-  stepCurrent?: number;
-  stepTotal?: number;
   progress?: number;
   errorDetail?: string | null;
   onRetry?: () => void;
@@ -22,8 +22,6 @@ export function SparkLoadingScreen({
   title,
   statusLine1,
   statusLine2,
-  stepCurrent,
-  stepTotal,
   progress,
   errorDetail,
   onRetry,
@@ -36,26 +34,22 @@ export function SparkLoadingScreen({
   const resolvedTitle =
     title ??
     (isReady
-      ? 'พร้อมเริ่มต้นแล้ว!'
+      ? 'พร้อมแล้ว'
       : isError
         ? 'เชื่อมต่อไม่สำเร็จ'
-        : 'กำลังเตรียมพื้นที่ให้คุณ...');
+        : 'กำลังเตรียมให้อยู่');
 
   const resolvedLine1 =
     statusLine1 ??
     (isReady
-      ? 'เชื่อมต่อ LINE เรียบร้อยแล้ว'
+      ? 'เชื่อมต่อกับ LINE แล้ว'
       : isError
-        ? 'ไม่สามารถโหลด LINE ID ได้ในขณะนี้'
-        : 'กำลังเชื่อมต่อ LINE MINI App');
+        ? 'ยังเข้าสู่ระบบ LINE ไม่ได้'
+        : 'กำลังเชื่อมต่อกับ LINE');
 
   const resolvedLine2 =
     statusLine2 ??
-    (isReady
-      ? 'ไปเริ่มก้าวแรกของคุณกันเลย'
-      : isError
-        ? 'กรุณาลองใหม่อีกครั้ง'
-        : 'และตรวจสอบข้อมูลที่จำเป็น');
+    (isReady ? 'มาเริ่มกันเลย' : isError ? 'ลองใหม่อีกครั้งนะ' : 'รอสักครู่นะ');
 
   const clampedProgress = Math.max(
     6,
@@ -63,54 +57,43 @@ export function SparkLoadingScreen({
   );
 
   return (
-    <main className="min-h-dvh w-full bg-[#F9F9F9] flex flex-col items-center justify-center overflow-hidden">
-      <div className="w-full max-w-[430px] flex flex-col items-center">
+    <main className="flex min-h-dvh w-full justify-center bg-white text-ink">
+      <div className="flex w-full max-w-md flex-col md:border-x md:border-line">
+        <div className="flex flex-col items-center rounded-b-[28px] bg-brand px-6 pb-10 pt-[max(3.5rem,env(safe-area-inset-top))]">
+          <p className="-rotate-3 text-6xl font-bold leading-none text-white">1st-ep</p>
+          <svg viewBox="0 0 120 12" width="168" height="17" className="mt-3 block -rotate-3" aria-hidden="true">
+            <path d="M4 9 C 32 3, 78 2, 116 5" fill="none" stroke="var(--color-accent)" strokeWidth="6" strokeLinecap="round" />
+          </svg>
+        </div>
+
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 750 1000"
-          className="w-full h-auto max-h-[92dvh] block select-none"
-          role="img"
-          aria-label="1st-ep Animated Loading Screen"
+          viewBox="195 255 360 300"
+          className="spark-loading mx-auto mt-10 block h-auto w-56 select-none overflow-visible"
+          aria-hidden="true"
+          focusable="false"
         >
           <defs>
             <style>{`
-              @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=Prompt:wght@500;600;700;800&display=swap');
+              /* Walking means loading, so it only runs under .is-walking.
+                 Without it (error, reduced motion) the star stands still. */
+              #walk-root { transform-origin: 200px 346px; }
+              #walk-upper { transform-origin: 200px 268px; }
+              #walk-head { transform-origin: 200px 236px; }
+              #walk-foot-l { transform-origin: 164px 318px; }
+              #walk-foot-r { transform-origin: 236px 318px; }
+              #walk-arm-l { transform-origin: 132px 236px; }
+              #walk-arm-r { transform-origin: 268px 236px; }
+              #walk-shadow { transform-origin: 200px 352px; }
 
-              .font-th { font-family: 'Prompt', 'Sukhumvit Set', 'Thonburi', sans-serif; }
-              .font-en { font-family: 'Nunito', 'Prompt', sans-serif; }
-
-              #walk-root {
-                transform-origin: 200px 346px;
-                animation: walkBob 0.48s ease-in-out infinite;
-              }
-              #walk-upper {
-                transform-origin: 200px 268px;
-                animation: walkLean 0.96s ease-in-out infinite;
-              }
-              #walk-head {
-                transform-origin: 200px 236px;
-                animation: walkHeadBob 0.48s ease-in-out infinite;
-              }
-              #walk-foot-l {
-                transform-origin: 164px 318px;
-                animation: walkFootL 0.96s ease-in-out infinite;
-              }
-              #walk-foot-r {
-                transform-origin: 236px 318px;
-                animation: walkFootR 0.96s ease-in-out infinite;
-              }
-              #walk-arm-l {
-                transform-origin: 132px 236px;
-                animation: walkArmL 0.96s ease-in-out infinite;
-              }
-              #walk-arm-r {
-                transform-origin: 268px 236px;
-                animation: walkArmR 0.96s ease-in-out infinite;
-              }
-              #walk-shadow {
-                transform-origin: 200px 352px;
-                animation: walkShadow 0.48s ease-in-out infinite;
-              }
+              .is-walking #walk-root { animation: walkBob 0.48s ease-in-out infinite; }
+              .is-walking #walk-upper { animation: walkLean 0.96s ease-in-out infinite; }
+              .is-walking #walk-head { animation: walkHeadBob 0.48s ease-in-out infinite; }
+              .is-walking #walk-foot-l { animation: walkFootL 0.96s ease-in-out infinite; }
+              .is-walking #walk-foot-r { animation: walkFootR 0.96s ease-in-out infinite; }
+              .is-walking #walk-arm-l { animation: walkArmL 0.96s ease-in-out infinite; }
+              .is-walking #walk-arm-r { animation: walkArmR 0.96s ease-in-out infinite; }
+              .is-walking #walk-shadow { animation: walkShadow 0.48s ease-in-out infinite; }
 
               @keyframes walkBob {
                 0%, 100% { transform: translateY(0px) scaleY(0.94) scaleX(1.04); }
@@ -151,112 +134,95 @@ export function SparkLoadingScreen({
                 50%      { transform: scaleX(0.82); opacity: 0.12; }
               }
 
-              .dust-1 {
-                transform-box: fill-box;
-                transform-origin: center;
-                animation: dustPop 0.96s ease-out infinite;
-              }
+              .dust-1,
               .dust-2 {
                 transform-box: fill-box;
                 transform-origin: center;
-                animation: dustPop 0.96s ease-out 0.48s infinite;
+                opacity: 0;
               }
+              .is-walking .dust-1 { animation: dustPop 0.96s ease-out infinite; }
+              .is-walking .dust-2 { animation: dustPop 0.96s ease-out 0.48s infinite; }
               @keyframes dustPop {
                 0%   { transform: translate(0px, 0px) scale(0.4); opacity: 0.85; }
                 100% { transform: translate(-28px, -18px) scale(1.6); opacity: 0; }
               }
 
+              /* Celebrate: three jumps, then rest with the arms up. Every keyframe set
+                 starts and ends on the rest pose. The spark- prefix keeps these names
+                 apart from the StarCharacter keyframes in globals.css. */
               #cel-root {
                 transform-origin: 200px 346px;
-                animation: celebrateJump 0.82s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
+                animation: spark-cel-jump 0.82s ease-in-out 3;
               }
               #cel-head {
                 transform-origin: 200px 236px;
-                animation: celebrateHead 0.82s ease-in-out infinite;
+                animation: spark-cel-head 0.82s ease-in-out 3;
               }
               #cel-arm-l {
                 transform-origin: 132px 236px;
-                animation: celebrateArmL 0.41s ease-in-out infinite alternate;
+                transform: rotate(120deg);
+                animation: spark-cel-arm-l 0.82s ease-in-out 3;
               }
               #cel-arm-r {
                 transform-origin: 268px 236px;
-                animation: celebrateArmR 0.41s ease-in-out infinite alternate;
+                transform: rotate(-120deg);
+                animation: spark-cel-arm-r 0.82s ease-in-out 3;
               }
               #cel-shadow {
                 transform-origin: 200px 352px;
-                animation: celebrateShadow 0.82s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
+                animation: spark-cel-shadow 0.82s ease-in-out 3;
               }
 
-              @keyframes celebrateJump {
-                0%   { transform: translateY(0px) scaleX(1.12) scaleY(0.88); }
-                20%  { transform: translateY(-10px) scaleX(0.92) scaleY(1.1); }
-                48%  { transform: translateY(-42px) scaleX(0.96) scaleY(1.05); }
-                76%  { transform: translateY(0px) scaleX(1.14) scaleY(0.86); }
-                90%  { transform: translateY(-4px) scaleX(0.98) scaleY(1.02); }
-                100% { transform: translateY(0px) scaleX(1.12) scaleY(0.88); }
+              @keyframes spark-cel-jump {
+                0%, 100% { transform: translateY(0px) scale(1, 1); }
+                12%  { transform: translateY(0px) scale(1.1, 0.9); }
+                26%  { transform: translateY(-14px) scale(0.92, 1.1); }
+                50%  { transform: translateY(-42px) scale(0.96, 1.05); }
+                78%  { transform: translateY(0px) scale(1.12, 0.88); }
               }
-              @keyframes celebrateHead {
-                0%, 100% { transform: rotate(-4.5deg); }
-                50%      { transform: rotate(4.5deg); }
+              @keyframes spark-cel-head {
+                0%, 100% { transform: rotate(0deg); }
+                25%      { transform: rotate(-4.5deg); }
+                75%      { transform: rotate(4.5deg); }
               }
-              @keyframes celebrateArmL {
-                0%   { transform: rotate(102deg); }
-                100% { transform: rotate(138deg); }
+              @keyframes spark-cel-arm-l {
+                0%, 100% { transform: rotate(120deg); }
+                25%      { transform: rotate(102deg); }
+                65%      { transform: rotate(138deg); }
               }
-              @keyframes celebrateArmR {
-                0%   { transform: rotate(-102deg); }
-                100% { transform: rotate(-138deg); }
+              @keyframes spark-cel-arm-r {
+                0%, 100% { transform: rotate(-120deg); }
+                25%      { transform: rotate(-102deg); }
+                65%      { transform: rotate(-138deg); }
               }
-              @keyframes celebrateShadow {
-                0%, 100% { transform: scaleX(1.08); opacity: 0.22; }
-                48%      { transform: scaleX(0.6); opacity: 0.08; }
-                76%      { transform: scaleX(1.12); opacity: 0.24; }
-              }
-
-              .sparkle-idle {
-                transform-box: fill-box;
-                transform-origin: center;
-                animation: sparkleTwinkle 2.2s ease-in-out infinite;
-              }
-              .sparkle-idle-delay {
-                transform-box: fill-box;
-                transform-origin: center;
-                animation: sparkleTwinkle 2.2s ease-in-out 0.9s infinite;
-              }
-              @keyframes sparkleTwinkle {
-                0%, 100% { transform: scale(0.85) rotate(0deg); opacity: 0.75; }
-                50%      { transform: scale(1.15) rotate(12deg); opacity: 1; }
+              @keyframes spark-cel-shadow {
+                0%, 100% { transform: scaleX(1); opacity: 0.2; }
+                50%      { transform: scaleX(0.6); opacity: 0.08; }
+                78%      { transform: scaleX(1.12); opacity: 0.24; }
               }
 
-              .fx-burst {
-                transform-box: fill-box;
-                transform-origin: center;
-                animation: fxBurstAnim 0.82s ease-in-out infinite;
-              }
+              /* Confetti pops in once and stays. */
+              .fx-burst,
               .fx-burst-delay {
                 transform-box: fill-box;
                 transform-origin: center;
-                animation: fxBurstAnim 0.82s ease-in-out 0.25s infinite;
+                animation: spark-burst 0.6s ease-out backwards;
               }
-              @keyframes fxBurstAnim {
-                0%, 100% { transform: scale(0.3) rotate(0deg); opacity: 0; }
-                45%      { transform: scale(1.18) rotate(18deg); opacity: 1; }
-                82%      { transform: scale(0.9) rotate(32deg); opacity: 0.85; }
+              .fx-burst-delay { animation-delay: 0.2s; }
+              @keyframes spark-burst {
+                0%   { transform: scale(0.3); opacity: 0; }
+                60%  { transform: scale(1.18); opacity: 1; }
+                100% { transform: scale(1); opacity: 1; }
               }
 
-              .shine-sweep {
-                animation: barShineOnce 1.2s ease-in-out infinite;
-              }
-              @keyframes barShineOnce {
-                0%   { opacity: 0; transform: translateX(-180px) skewX(-24deg); }
-                30%  { opacity: 0.7; }
-                100% { opacity: 0; transform: translateX(520px) skewX(-24deg); }
+
+              @media (prefers-reduced-motion: reduce) {
+                .spark-loading * {
+                  animation: none !important;
+                  transition: none !important;
+                }
               }
             `}</style>
-
-            <clipPath id="progress-track-clip">
-              <rect x="145" y="766" width="460" height="28" rx="14" />
-            </clipPath>
 
             <linearGradient id="star-yellow" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#FFF839" />
@@ -269,90 +235,15 @@ export function SparkLoadingScreen({
               <stop offset="80%" stopColor="#3A00F8" />
               <stop offset="100%" stopColor="#2B00BD" />
             </linearGradient>
-
-            <linearGradient id="shine-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-              <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.65" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-            </linearGradient>
           </defs>
 
-          {/* BACKGROUND */}
-          <rect x="0" y="0" width="750" height="1000" fill="#F9F9F9" />
-          <path
-            d="M 0 0 L 176 0 C 148 48 112 64 68 88 C 34 107 16 144 0 176 Z"
-            fill="#FFF839"
-          />
-          <path
-            d="M 750 1000 L 516 1000 C 548 948 598 930 648 906 C 694 884 724 852 750 822 Z"
-            fill="#FFF839"
-          />
-
-          {/* TOP BRAND LOGO */}
-          <g id="brand-logo" transform="translate(375, 148)">
-            <g transform="rotate(-5.5)">
-              <text
-                x="0"
-                y="0"
-                textAnchor="middle"
-                fill="#2A00B8"
-                className="font-en"
-                fontSize="74"
-                fontWeight="900"
-                letterSpacing="-1.5"
-              >
-                1st-ep
-              </text>
-              <path
-                d="M -82 26 Q -5 8 72 16"
-                fill="none"
-                stroke="#FFF839"
-                strokeWidth="11"
-                strokeLinecap="round"
-              />
-            </g>
-            <g stroke="#FFF839" strokeWidth="7.5" strokeLinecap="round">
-              <line x1="108" y1="-8" x2="128" y2="-4" />
-              <line x1="104" y1="6" x2="122" y2="18" />
-              <line x1="92" y1="16" x2="100" y2="33" />
-            </g>
-          </g>
-
-          {/* CENTER STAGE BACKDROP */}
-          <g id="stage-backdrop">
-            <ellipse cx="268" cy="422" rx="116" ry="86" fill="#EBE5FF" />
-            <ellipse cx="468" cy="392" rx="134" ry="112" fill="#EBE5FF" />
-            <ellipse cx="372" cy="442" rx="158" ry="82" fill="#EBE5FF" />
-
-            <g stroke="#FFF839" strokeWidth="11" strokeLinecap="round">
-              <line x1="256" y1="246" x2="266" y2="278" />
-              <line x1="214" y1="268" x2="238" y2="294" />
-              <line x1="196" y1="308" x2="228" y2="316" />
-            </g>
-
-            <g className="sparkle-idle">
-              <path
-                d="M 552 344 C 555 358 560 363 574 366 C 560 369 555 374 552 388 C 549 374 544 369 530 366 C 544 363 549 358 552 344 Z"
-                fill="#F9F9F9"
-                stroke="#3A00F8"
-                strokeWidth="4.5"
-                strokeLinejoin="round"
-              />
-            </g>
-            <g className="sparkle-idle-delay">
-              <path
-                d="M 518 402 C 520 411 523 414 532 416 C 523 418 520 421 518 430 C 516 421 513 418 504 416 C 513 414 516 411 518 402 Z"
-                fill="#F9F9F9"
-                stroke="#3A00F8"
-                strokeWidth="4"
-                strokeLinejoin="round"
-              />
-            </g>
-          </g>
-
-          {/* CHARACTER: WALKING (loading/error) vs CELEBRATING (ready) */}
+          {/* CHARACTER: WALKING (loading), STANDING (error) or CELEBRATING (ready) */}
           {!isReady ? (
-            <g id="phase-walking" transform="translate(203, 232) scale(0.86)">
+            <g
+              id="phase-walking"
+              className={isError ? undefined : 'is-walking'}
+              transform="translate(203, 232) scale(0.86)"
+            >
               <ellipse
                 id="walk-shadow"
                 cx="200"
@@ -362,8 +253,8 @@ export function SparkLoadingScreen({
                 fill="#3A00F8"
                 opacity="0.2"
               />
-              <circle className="dust-1" cx="145" cy="342" r="9" fill="#3A00F8" opacity="0.18" />
-              <circle className="dust-2" cx="162" cy="346" r="7" fill="#3A00F8" opacity="0.16" />
+              <circle className="dust-1" cx="145" cy="342" r="9" fill="#3A00F8" />
+              <circle className="dust-2" cx="162" cy="346" r="7" fill="#3A00F8" />
 
               <g id="walk-root">
                 <g id="walk-foot-l">
@@ -532,43 +423,32 @@ export function SparkLoadingScreen({
           ) : (
             <g id="phase-celebrating" transform="translate(203, 232) scale(0.86)">
               <g id="cel-sparkles">
-                <path
-                  className="fx-burst"
-                  d="M 68 92 L 75 74 L 82 92 L 100 99 L 82 106 L 75 124 L 68 106 L 50 99 Z"
-                  fill="#3A00F8"
-                />
-                <path
-                  className="fx-burst-delay"
-                  d="M 322 80 L 328 64 L 334 80 L 350 86 L 334 92 L 328 108 L 322 92 L 306 86 Z"
-                  fill="#FFF839"
-                  stroke="#1A1A1A"
-                  strokeWidth="3"
-                  strokeLinejoin="round"
-                />
                 <circle className="fx-burst-delay" cx="52" cy="182" r="8" fill="#3A00F8" />
                 <circle className="fx-burst" cx="350" cy="176" r="9" fill="#3A00F8" />
-                <rect
-                  className="fx-burst"
-                  x="114"
-                  y="42"
-                  width="12"
-                  height="12"
-                  rx="3"
-                  fill="#FFF839"
-                  stroke="#3A00F8"
-                  strokeWidth="3"
-                  transform="rotate(25 120 48)"
-                />
-                <rect
-                  className="fx-burst-delay"
-                  x="278"
-                  y="40"
-                  width="12"
-                  height="12"
-                  rx="3"
-                  fill="#3A00F8"
-                  transform="rotate(-22 284 46)"
-                />
+                <g transform="rotate(25 120 48)">
+                  <rect
+                    className="fx-burst"
+                    x="114"
+                    y="42"
+                    width="12"
+                    height="12"
+                    rx="3"
+                    fill="#FFF839"
+                    stroke="#3A00F8"
+                    strokeWidth="3"
+                  />
+                </g>
+                <g transform="rotate(-22 284 46)">
+                  <rect
+                    className="fx-burst-delay"
+                    x="278"
+                    y="40"
+                    width="12"
+                    height="12"
+                    rx="3"
+                    fill="#3A00F8"
+                  />
+                </g>
               </g>
 
               <ellipse
@@ -746,94 +626,29 @@ export function SparkLoadingScreen({
             </g>
           )}
 
-          {/* DYNAMIC STATUS TEXTS */}
-          <g id="status-texts">
-            <text
-              x="375"
-              y="624"
-              textAnchor="middle"
-              fill={isReady ? '#3A00F8' : '#2A00B8'}
-              className="font-th"
-              fontSize="44"
-              fontWeight="800"
-            >
-              {resolvedTitle}
-            </text>
-            <text
-              x="375"
-              y="676"
-              textAnchor="middle"
-              fill="#2E2A42"
-              className="font-th"
-              fontSize="25"
-              fontWeight="600"
-            >
-              {resolvedLine1}
-            </text>
-            <text
-              x="375"
-              y="712"
-              textAnchor="middle"
-              fill="#5A5575"
-              className="font-th"
-              fontSize="23"
-              fontWeight="500"
-            >
-              {resolvedLine2}
-            </text>
-          </g>
-
-          {/* PROGRESS BAR */}
-          <g id="progress-bar-group">
-            <rect x="145" y="766" width="460" height="28" rx="14" fill="#DCD6FA" />
-            <g clipPath="url(#progress-track-clip)">
-              <rect
-                x="145"
-                y="766"
-                width="460"
-                height="28"
-                rx="14"
-                fill="#3A00F8"
-                style={{
-                  transformOrigin: '145px 780px',
-                  transform: `scaleX(${clampedProgress / 100})`,
-                  transition: 'transform 450ms cubic-bezier(0.4, 0, 0.2, 1)',
-                }}
-              />
-              {isReady && (
-                <rect
-                  className="shine-sweep"
-                  x="145"
-                  y="766"
-                  width="140"
-                  height="28"
-                  fill="url(#shine-grad)"
-                />
-              )}
-            </g>
-            {typeof stepCurrent === 'number' && typeof stepTotal === 'number' && stepTotal > 0 && (
-              <g id="step-counter-badge">
-                <rect x="305" y="814" width="140" height="44" rx="22" fill="#EBE5FF" />
-                <text
-                  x="375"
-                  y="844"
-                  textAnchor="middle"
-                  fill="#3A00F8"
-                  className="font-en"
-                  fontSize="24"
-                  fontWeight="900"
-                >
-                  {`${Math.min(stepCurrent, stepTotal)} / ${stepTotal}`}
-                </text>
-              </g>
-            )}
-          </g>
         </svg>
 
+        <div className="mt-6 px-6 text-center">
+          <h1 className="text-2xl font-bold leading-[1.35]">{resolvedTitle}</h1>
+          <p role="status" className="mt-2 text-[15px] leading-[1.65] text-ink-2">
+            {resolvedLine1}
+            <br />
+            {resolvedLine2}
+          </p>
+          {!isError && (
+            <div aria-hidden="true" className="mx-auto mt-5 h-2.5 w-56 overflow-hidden rounded-full bg-line">
+              <div
+                className="lesson-bar h-full w-full origin-left bg-brand"
+                style={{ transform: `scaleX(${clampedProgress / 100})` }}
+              />
+            </div>
+          )}
+        </div>
+
         {isError && (
-          <div className="w-full px-8 -mt-14 pb-8 space-y-2.5 z-10">
+          <div className="mt-6 w-full space-y-3 px-6 pb-8">
             {errorDetail && (
-              <p className="text-center text-xs text-[#5A5575] break-words">
+              <p className="text-center text-sm leading-relaxed text-ink-2 break-words">
                 {errorDetail}
               </p>
             )}
@@ -841,10 +656,10 @@ export function SparkLoadingScreen({
               <button
                 type="button"
                 onClick={onRetry}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#3A00F8] hover:bg-[#2900CC] text-white text-xs font-bold px-4 py-2.5 shadow-xs transition-colors cursor-pointer"
+                className={PRIMARY_BUTTON}
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>ลองเชื่อมต่ออีกครั้ง</span>
+                <RefreshCw className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>ลองใหม่</span>
               </button>
             )}
             {onLocalPreview && (
@@ -852,14 +667,12 @@ export function SparkLoadingScreen({
                 type="button"
                 disabled={enteringPreview}
                 onClick={onLocalPreview}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#D3CFF4] bg-white hover:bg-[#F0EFFB] text-[#3A00F8] text-xs font-semibold px-4 py-2.5 transition-colors cursor-pointer"
+                className={SECONDARY_BUTTON}
               >
-                {enteringPreview ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Eye className="w-3.5 h-3.5" />
+                {enteringPreview && (
+                  <Loader2 className="w-5 h-5 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
                 )}
-                <span>เปิดดูแบบ Local Preview</span>
+                <span>{enteringPreview ? 'กำลังเปิด' : 'ลองใช้แบบไม่เข้าสู่ระบบ'}</span>
               </button>
             )}
           </div>

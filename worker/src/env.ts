@@ -8,6 +8,8 @@ export interface WorkerEnv {
   /** Text generation via OpenRouter (OpenAI-compatible). When set, it replaces the Groq slot. */
   OPENROUTER_API_KEY?: string;
   OPENROUTER_MODEL?: string;
+  /** Comma-separated provider slugs, e.g. "deepinfra/fp8". Empty lets OpenRouter choose. */
+  OPENROUTER_PROVIDER?: string;
   OPENROUTER_SITE_URL?: string;
   OPENROUTER_ALLOW_PAID?: string;
   OPENROUTER_TIMEOUT_MS?: string;
@@ -24,6 +26,9 @@ export interface WorkerEnv {
   ALLOW_WEBHOOK_SIMULATOR?: string;
   ADMIN_PURGE_SECRET?: string;
   LOCAL_DB_PATH?: string;
+  SUPABASE_URL?: string;
+  /** Server-only key. Never expose it through a NEXT_PUBLIC_ variable. */
+  SUPABASE_SECRET_KEY?: string;
 }
 
 const FALLBACK_PUBLIC_ASSET_BASE =

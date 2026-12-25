@@ -1,25 +1,11 @@
 'use client';
 
 import React from 'react';
-import {
-  Brain,
-  Clock,
-  HelpCircle,
-  Puzzle,
-  Sparkles,
-  Wrench,
-} from 'lucide-react';
-import {
-  EPISODE_FORMAT_META,
-  type EpisodeFormat,
-  type ExperienceBeatPhase,
-  type MissionTagPayload,
-} from '@/lib/api';
+import { Brain, Clock, HelpCircle, Puzzle, Wrench } from 'lucide-react';
+import { EPISODE_FORMAT_META, type EpisodeFormat, type MissionTagPayload } from '@/lib/api';
 
 interface EpisodeExperienceHeaderProps {
   mission: MissionTagPayload;
-  activeBeat?: ExperienceBeatPhase;
-  icon?: React.ReactNode;
   modeLabel: string;
 }
 
@@ -30,45 +16,30 @@ const FORMAT_ICON_MAP: Record<EpisodeFormat, React.ComponentType<{ className?: s
   'build-idea': Wrench,
 };
 
-export function EpisodeExperienceHeader({
-  mission,
-  icon,
-  modeLabel,
-}: EpisodeExperienceHeaderProps) {
+/** What this lesson is about and how long it takes. The app header already shows its title. */
+export function EpisodeExperienceHeader({ mission, modeLabel }: EpisodeExperienceHeaderProps) {
   const tags = mission.tags;
-  const topicTitle = tags?.['[[TOPIC_TITLE]]'] || 'Episode 3 นาที';
-  const topicSubtitle = tags?.['[[TOPIC_SUBTITLE]]'] || '';
-  const estimatedMin = tags?.['[[ESTIMATED_MIN]]'] || 3;
-  const episodeFormat: EpisodeFormat =
+  const subtitle = tags?.['[[TOPIC_SUBTITLE]]'] || '';
+  const minutes = tags?.['[[ESTIMATED_MIN]]'] || 3;
+  const format: EpisodeFormat =
     mission.episodeFormat || tags?.['[[EPISODE_FORMAT]]'] || 'what-if';
-  const formatMeta = EPISODE_FORMAT_META[episodeFormat];
-  const FormatIcon = FORMAT_ICON_MAP[episodeFormat] || Sparkles;
+  const formatMeta = EPISODE_FORMAT_META[format] ?? EPISODE_FORMAT_META['what-if'];
+  const FormatIcon = FORMAT_ICON_MAP[format] ?? HelpCircle;
 
   return (
-    <div className="bg-white rounded-2xl p-4 shadow-2xs space-y-2.5">
-      <div className="flex items-center justify-between gap-2 text-xs text-muted">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="inline-flex items-center gap-1 rounded-full bg-brand-tint px-2.5 py-0.5 text-[11px] font-bold text-brand-strong">
-            <FormatIcon className="w-3.5 h-3.5" />
-            <span>{formatMeta.label}</span>
-          </span>
-          <span className="font-semibold text-muted-strong flex items-center gap-1 text-[11px]">
-            {icon}
-            <span>{modeLabel}</span>
-          </span>
-        </div>
-        <span className="inline-flex items-center gap-1 font-medium bg-surface-2 px-2.5 py-0.5 rounded-full shrink-0">
-          <Clock className="w-3 h-3 text-brand" />
-          <span>{estimatedMin} นาที</span>
+    <div className="space-y-2">
+      {subtitle && <p className="text-[15px] leading-[1.65] text-ink-2">{subtitle}</p>}
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-strong">
+        <span className="inline-flex items-center gap-1">
+          <FormatIcon className="h-4 w-4 text-brand" aria-hidden="true" />
+          {formatMeta.thaiLabel}
         </span>
-      </div>
-
-      <div>
-        <h1 className="text-sm font-bold text-ink leading-snug">{topicTitle}</h1>
-        {topicSubtitle && (
-          <p className="text-xs text-muted mt-1 leading-relaxed">{topicSubtitle}</p>
-        )}
-      </div>
+        <span>{modeLabel}</span>
+        <span className="inline-flex items-center gap-1">
+          <Clock className="h-4 w-4 text-brand" aria-hidden="true" />
+          {minutes} นาที
+        </span>
+      </p>
     </div>
   );
 }

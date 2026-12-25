@@ -3,20 +3,23 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { routeCurriculum, stripCustomPrefix } from './agents/curriculumRouter.js';
 import { auditProofSubmissionAsync } from './agents/proofAuditor.js';
-import { buildLearningRoadmap } from './agents/roadmapBuilder.js';
+import { buildLearningRoadmap, findRoadmapStep } from './agents/roadmapBuilder.js';
 import { fillMissionTags } from './agents/tagFiller.js';
 import { resolveAuthenticatedUserHash } from './auth.js';
-import { createStorageAdapter, type StorageAdapter } from './db.js';
+import { allowsAi, createStorageAdapter, type StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
 import { getEnvValue, hasLineMessagingCreds } from './env.js';
+import { maskFlexRedactionTags } from './flexMessages.js';
 import {
   synthesizeDialogueAudioWithReason,
   synthesizeSpeechAudioWithReason,
   type DialogueTurn,
   type EdgeTtsSynthesizer
 } from './tts.js';
+import { StorageError } from './storageError.js';
 import {
   handleLineWebhook,
+  handleStorageOutage,
   verifyLineSignature,
   type LineWebhookBody
 } from './webhook.js';
@@ -92,6 +95,17 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     })
   );
 
+  app.onError((err, c) => {
+    console.error('[sparkstep-api]', err);
+    if (err instanceof StorageError) {
+      return c.json(
+        { ok: false, error: 'ระบบเก็บข้อมูลใช้งานไม่ได้ชั่วคราว กรุณาลองใหม่อีกครั้ง' },
+        503
+      );
+    }
+    return c.json({ ok: false, error: 'ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง' }, 500);
+  });
+
   const rateBuckets = new Map<string, number[]>();
   const rateLimitMax = options.rateLimitMax ?? 30;
   const checkRateLimit = (clientKey: string, maxReq = rateLimitMax, windowMs = 60_000): boolean => {
@@ -120,15 +134,20 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     return createStorageAdapter(resolveEnv(cEnv));
   };
 
-  app.get('/api/health', (c) => {
+  app.get('/api/health', async (c) => {
     const env = resolveEnv(c.env);
     const storage = resolveStorage(c.env);
     const lineCredsReady = hasLineMessagingCreds(env);
+    const databaseOk = await Promise.resolve(storage.checkConnection?.()).then(
+      () => true,
+      () => false
+    );
     return c.json({
       ok: true,
       service: 'sparkstep-worker',
       mode: storage.mode,
       d1Mode: storage.mode,
+      databaseOk,
       geminiConfigured: Boolean(getEnvValue(env, 'GEMINI_API_KEY')),
       geminiEnabled: Boolean(getEnvValue(env, 'GEMINI_API_KEY')),
       lineConfigured: lineCredsReady,
@@ -283,6 +302,19 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
           }))
       : undefined;
 
+    const roadmapStep =
+      typeof body.roadmapStep === 'number' && Number.isFinite(body.roadmapStep)
+        ? Math.round(body.roadmapStep)
+        : undefined;
+    const planTopicId =
+      (typeof body.roadmapTopicId === 'string' && body.roadmapTopicId.trim()) ||
+      (typeof body.topicId === 'string' && body.topicId.trim());
+    // Links carry only the level number, so take its title from the learner's saved plan.
+    const savedStep =
+      userHash && planTopicId && roadmapStep !== undefined && !body.roadmapStepTitle
+        ? await findRoadmapStep(storage, userHash, planTopicId, roadmapStep)
+        : undefined;
+
     const route = routeCurriculum({
       topicId: typeof body.topicId === 'string' ? body.topicId : undefined,
       customTopic: typeof body.customTopic === 'string' ? body.customTopic : undefined,
@@ -291,12 +323,11 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       preferredFormat,
       roadmapTopicId: typeof body.roadmapTopicId === 'string' ? body.roadmapTopicId : undefined,
       roadmapTopicTitle: typeof body.roadmapTopicTitle === 'string' ? body.roadmapTopicTitle : undefined,
-      roadmapStep:
-        typeof body.roadmapStep === 'number' && Number.isFinite(body.roadmapStep)
-          ? Math.round(body.roadmapStep)
-          : undefined,
-      roadmapStepTitle: typeof body.roadmapStepTitle === 'string' ? body.roadmapStepTitle : undefined,
-      roadmapStepGoal: typeof body.roadmapStepGoal === 'string' ? body.roadmapStepGoal : undefined,
+      roadmapStep,
+      roadmapStepTitle:
+        typeof body.roadmapStepTitle === 'string' ? body.roadmapStepTitle : savedStep?.title,
+      roadmapStepGoal:
+        typeof body.roadmapStepGoal === 'string' ? body.roadmapStepGoal : savedStep?.goal,
       previousSteps,
       searchQuery: typeof body.searchQuery === 'string' ? body.searchQuery : undefined
     });
@@ -316,8 +347,19 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       env,
       storage,
       fetchImpl: options.fetchImpl,
-      forceFallback: options.forceFallback
+      forceFallback: options.forceFallback || !allowsAi(existingUser)
     });
+
+    if (userHash) {
+      // The proof reviewer and "next level" in LINE both read this lesson.
+      const session = await storage.getChatSession(userHash);
+      await storage.upsertChatSession({
+        userHash,
+        state: session?.state ?? 'idle',
+        quizAnswers: session?.quizAnswers,
+        activeMission: mission
+      });
+    }
 
     return c.json(mission);
   });
@@ -451,20 +493,23 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
         : `m_${Date.now().toString(36)}`;
 
     const storage = resolveStorage(c.env);
-    const session = await storage.getChatSession(auth.userHash);
-    const active = session?.activeMission;
+    const [session, learner] = await Promise.all([
+      storage.getChatSession(auth.userHash),
+      storage.getUser(auth.userHash)
+    ]);
+    const active = session?.activeMission?.missionId === missionId ? session.activeMission : undefined;
 
     const rawResolvedTopicId =
       (typeof body.roadmapTopicId === 'string' && body.roadmapTopicId.trim()) ||
       (typeof body.topicId === 'string' && body.topicId.trim()) ||
       active?.roadmapTopicId ||
-      (active?.missionId === missionId ? active?.topicId : undefined);
+      active?.topicId;
     const resolvedTopicId = rawResolvedTopicId
       ? stripCustomPrefix(rawResolvedTopicId)
       : undefined;
     const rawResolvedTopicTitle =
       (typeof body.roadmapTopicTitle === 'string' && body.roadmapTopicTitle.trim()) ||
-      (active?.missionId === missionId ? active?.roadmapTopicTitle : undefined) ||
+      active?.roadmapTopicTitle ||
       extractBaseRoadmapTitle(topicTitle);
     const resolvedRoadmapTopicTitle = rawResolvedTopicTitle
       ? stripCustomPrefix(extractBaseRoadmapTitle(rawResolvedTopicTitle))
@@ -474,9 +519,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       Number.isFinite(body.roadmapStep) &&
       body.roadmapStep >= 1
         ? Math.round(body.roadmapStep)
-        : active?.missionId === missionId
-          ? active?.roadmapStep
-          : undefined;
+        : active?.roadmapStep;
 
     const artifact = await auditProofSubmissionAsync(
       {
@@ -490,7 +533,8 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       {
         env,
         fetchImpl: options.fetchImpl,
-        activeMission: session?.activeMission
+        activeMission: active,
+        forceFallback: !allowsAi(learner)
       }
     );
 
@@ -505,8 +549,19 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       artifact.roadmapStep = resolvedRoadmapStep;
     }
 
+    if (!artifact.passed) {
+      return c.json(artifact);
+    }
+
     await storage.saveProof(artifact);
     await storage.incrementUserStreak(auth.userHash);
+    if (active && session?.state === 'awaiting_proof') {
+      await storage.upsertChatSession({
+        userHash: auth.userHash,
+        state: 'idle',
+        activeMission: active
+      });
+    }
     await storage.purgeExpiredRecords().catch(() => {});
 
     return c.json(artifact);
@@ -543,7 +598,8 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
     return c.json({
       ok: true,
       user,
-      artifacts,
+      // The web page forwards this saved card to LINE as is.
+      artifacts: artifacts.map((a) => ({ ...a, flexMessage: maskFlexRedactionTags(a.flexMessage) })),
       stats: {
         totalProofs: artifacts.length,
         totalArtifacts: artifacts.length,
@@ -713,7 +769,6 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
 
   app.post('/api/webhook', async (c) => {
     const env = resolveEnv(c.env);
-    const storage = resolveStorage(c.env);
     const rawBody = await c.req.text();
     const simHeader = c.req.header('x-simulator');
     const channelSecret = getEnvValue(env, 'LINE_CHANNEL_SECRET');
@@ -748,17 +803,21 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Bindings: Work
       return c.json({ ok: false, error: 'Invalid webhook JSON' }, 400);
     }
 
-    const result = await handleLineWebhook({
+    const context = {
       body: parsed,
-      storage,
       env,
       isSimulator,
       requestUrl: c.req.url,
       fetchImpl: options.fetchImpl,
       forceFallback: options.forceFallback
-    });
-
-    return c.json(result);
+    };
+    try {
+      return c.json(await handleLineWebhook({ ...context, storage: resolveStorage(c.env) }));
+    } catch (err) {
+      if (!(err instanceof StorageError)) throw err;
+      console.error('[sparkstep-webhook]', err);
+      return c.json(await handleStorageOutage(context));
+    }
   });
 
   return app;

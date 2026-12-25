@@ -57,7 +57,7 @@ function sanitizeSearchTopic(raw: string): string {
 
   // Unwrap subtitle-style boilerplate if it ever leaked into topic text
   const sparkMatch = cleaned.match(
-    /^จุดประกายความอยากรู้เรื่อง\s*["']?([^"'\n]+?)["']?(?:\s+ใน\s*\d+\s*นาที(?:\s*\([VARK]\))?)?$/i
+    /^(?:จุดประกายความอยากรู้|ทำความรู้จัก)เรื่อง\s*["']?([^"'\n]+?)["']?(?:\s+ใน\s*\d+\s*นาที(?:\s*\([VARK]\))?)?$/i
   );
   if (sparkMatch?.[1]) {
     cleaned = sparkMatch[1].trim();

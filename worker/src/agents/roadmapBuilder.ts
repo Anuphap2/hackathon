@@ -5,10 +5,11 @@ import {
   type RoadmapStep,
   type RoadmapStepStatus
 } from '@sparkstep/shared';
-import type { StorageAdapter } from '../db.js';
+import { allowsAi, type StorageAdapter } from '../db.js';
 import type { WorkerEnv } from '../env.js';
 import { getEnvValue } from '../env.js';
 import { deSlugifyTopic, slugifyTopic, stripCustomPrefix } from './curriculumRouter.js';
+import { redactTopic } from './proofAuditor.js';
 
 export interface BuildRoadmapOptions {
   topicId?: string;
@@ -195,11 +196,25 @@ function resolvePresetForRoadmap(cleanTopicId?: string, cleanTitle?: string) {
   return undefined;
 }
 
+/** One level of a known plan. Never generates a plan. */
+export async function findRoadmapStep(
+  storage: StorageAdapter,
+  userHash: string,
+  topicId: string,
+  step: number
+): Promise<RawStepDraft | undefined> {
+  const id = stripCustomPrefix(topicId);
+  const steps = CURATED_ROADMAPS[id] ?? (await storage.getRoadmap(userHash, id))?.steps;
+  return steps?.[step - 1];
+}
+
 export async function buildLearningRoadmap(
   options: BuildRoadmapOptions
 ): Promise<RoadmapResponse> {
   const cleanTopicId = options.topicId ? stripCustomPrefix(options.topicId) : undefined;
-  const rawCleanTitle = options.topicTitle ? stripCustomPrefix(options.topicTitle) : undefined;
+  const rawCleanTitle = options.topicTitle
+    ? redactTopic(stripCustomPrefix(options.topicTitle))
+    : undefined;
   const cleanTitle = rawCleanTitle ? extractBaseRoadmapTitle(rawCleanTitle) : undefined;
   const preset = resolvePresetForRoadmap(cleanTopicId, cleanTitle);
 
@@ -209,6 +224,9 @@ export async function buildLearningRoadmap(
     (cleanTitle ? slugifyTopic(cleanTitle) : undefined) ||
     'topic';
   const roadmapOwnerHash = options.userHash || '__shared__';
+
+  const user =
+    options.storage && options.userHash ? await options.storage.getUser(options.userHash) : null;
 
   let drafts: RawStepDraft[] | null = null;
   let persistedTitle: string | undefined;
@@ -225,7 +243,7 @@ export async function buildLearningRoadmap(
   }
 
   const fallbackFromTopicId =
-    cleanTopicId && cleanTopicId !== 'topic' ? deSlugifyTopic(cleanTopicId) : undefined;
+    cleanTopicId && cleanTopicId !== 'topic' ? redactTopic(deSlugifyTopic(cleanTopicId)) : undefined;
   const topicTitle = (
     cleanTitle ||
     preset?.title ||
@@ -235,7 +253,7 @@ export async function buildLearningRoadmap(
   ).slice(0, 120);
 
   if (!drafts) {
-    const geminiKey = getEnvValue(options.env, 'GEMINI_API_KEY');
+    const geminiKey = allowsAi(user) ? getEnvValue(options.env, 'GEMINI_API_KEY') : undefined;
     if (geminiKey) {
       const model = getEnvValue(options.env, 'GEMINI_MODEL') || 'gemini-3.5-flash-lite';
       drafts = await generateRoadmapViaGemini(
@@ -263,8 +281,7 @@ export async function buildLearningRoadmap(
   const completedSteps = new Map<number, string>();
 
   if (options.storage && options.userHash) {
-    const [user, proofs, session] = await Promise.all([
-      options.storage.getUser(options.userHash),
+    const [proofs, session] = await Promise.all([
       options.storage.listProofsByUser(options.userHash),
       options.storage.getChatSession(options.userHash)
     ]);

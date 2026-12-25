@@ -28,6 +28,7 @@ import {
   chatHeaders,
   chatMaxTokens,
   chatReasoningConfig,
+  chatRoutingConfig,
   chatTimeoutMs,
   resolveChatProvider,
   type ChatProvider
@@ -538,6 +539,7 @@ ${
   return `You are 1st-ep Agent 2 (Experience Director & Curiosity Synthesizer).
 1st-ep is a 3-Minute Curiosity Starter — NOT a dry textbook or grindy quiz app. Your goal is to spark an "Aha!" moment in 180 seconds and leave the user eager to keep exploring on their own.
 Write in warm, sharp, beginner-friendly spoken Thai — NEVER dry textbook sentences or stiff translated English!
+Never use em dashes (U+2014) or emoji in any Thai output text; use a comma, colon, or new sentence instead.
 
 Pedagogical & Experience Director Rules:
 1. Episode Format is "${route.episodeFormat}" (${formatMeta.label} — ${formatMeta.tagline}).
@@ -659,6 +661,7 @@ async function tryGroqSynthesize(
             }
           ],
           ...(reasoningOverride ?? chatReasoningConfig(provider, 'synthesis')),
+          ...chatRoutingConfig(provider),
           response_format: { type: 'json_object' },
           max_tokens: chatMaxTokens(provider, 2400),
           temperature: 0.45
@@ -860,7 +863,8 @@ ${JSON.stringify(params.draft)}`;
           ],
           response_format: { type: 'json_object' },
           max_tokens: params.chat ? chatMaxTokens(params.chat, 2400) : 2400,
-          ...(params.chat ? chatReasoningConfig(params.chat, 'synthesis') : {}),
+          ...chatReasoningConfig(params.chat, 'synthesis'),
+          ...chatRoutingConfig(params.chat),
           temperature: 0.35
         })
       });

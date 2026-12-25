@@ -1,18 +1,9 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ChevronDown,
-  ChevronUp,
-  Headphones,
-  Loader2,
-  Pause,
-  Play,
-  Sparkles,
-  Square,
-  Volume2,
-} from 'lucide-react';
+import { ChevronDown, Headphones, Loader2, Pause, Play, Square } from 'lucide-react';
 import type { AudioScript } from '@/lib/api';
+import { LESSON_CARD, TEXT_BUTTON } from '@/components/LessonStages';
 import {
   buildDialogueTurns,
   buildGetTtsUrl,
@@ -57,11 +48,11 @@ export function AudioStoryPlayer({
   );
 
   const stopPlayback = () => {
+    setStatus('idle');
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
-    setStatus('idle');
   };
 
   useEffect(() => {
@@ -80,7 +71,6 @@ export function AudioStoryPlayer({
 
   const handlePlayPause = async () => {
     setErrorMsg(null);
-    if (!expanded) setExpanded(true);
 
     const audio = audioRef.current;
     if (!audio) return;
@@ -169,193 +159,126 @@ export function AudioStoryPlayer({
     setSpeed(next);
   };
 
+  const statusText =
+    status === 'loading'
+      ? 'กำลังเตรียมเสียง'
+      : status === 'playing'
+        ? 'กำลังเล่าให้ฟัง'
+        : status === 'paused'
+          ? 'พักไว้ กดฟังต่อได้'
+          : 'เพื่อนคู่เรียนเล่าให้ฟัง';
+
   return (
-    <section className="rounded-2xl border border-line bg-white shadow-xs overflow-hidden">
-      <audio ref={audioRef} playsInline preload="none" className="hidden" />
-      {/* Header / Controls Bar */}
-      <div className="bg-surface px-4 py-3 flex items-center justify-between gap-2 border-b border-line/70">
-        <button
-          type="button"
-          onClick={() => setExpanded((prev) => !prev)}
-          className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
-        >
-          <div className="w-8 h-8 rounded-xl bg-accent/15 text-accent-icon flex items-center justify-center shrink-0">
-            <Headphones className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-ink truncate">{label}</p>
-            <p className="text-[10px] text-muted truncate">
-              {status === 'loading'
-                ? 'กำลังเตรียมเสียง...'
-                : status === 'playing'
-                  ? 'กำลังเล่าให้ฟัง...'
-                  : 'กดฟังสรุปสไตล์เพื่อนเล่าให้ฟัง'}
-            </p>
-          </div>
-        </button>
+    <section aria-label={label} className={LESSON_CARD}>
+      {/* The page can pause this audio when the learner moves on to the game. */}
+      <audio
+        ref={audioRef}
+        playsInline
+        preload="none"
+        className="hidden"
+        onPause={() => setStatus((prev) => (prev === 'playing' ? 'paused' : prev))}
+      />
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={toggleSpeed}
-            aria-label="เปลี่ยนความเร็วเสียง"
-            className="rounded-lg border border-line bg-white px-2 py-1 text-[11px] font-bold text-ink hover:border-accent transition-colors cursor-pointer"
-          >
-            {speed}x
-          </button>
-
-          <button
-            type="button"
-            disabled={status === 'loading'}
-            onClick={handlePlayPause}
-            aria-label={status === 'playing' ? 'หยุดชั่วคราว' : 'เล่นเสียง'}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-strong disabled:opacity-60 text-white px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer"
-          >
-            {status === 'loading' ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>เตรียมเสียง</span>
-              </>
-            ) : status === 'playing' ? (
-              <>
-                <Pause className="w-3.5 h-3.5 fill-current" />
-                <span>พัก</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>ฟัง</span>
-              </>
-            )}
-          </button>
-
-          {(status === 'playing' || status === 'paused') && (
-            <button
-              type="button"
-              onClick={stopPlayback}
-              aria-label="หยุดเล่น"
-              className="w-7 h-7 rounded-lg border border-line bg-white flex items-center justify-center text-muted-strong hover:text-red-600 cursor-pointer"
-            >
-              <Square className="w-3 h-3 fill-current" />
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setExpanded((prev) => !prev)}
-            aria-label={expanded ? 'ย่อบทฟัง' : 'ขยายบทฟัง'}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-strong hover:bg-line/50 cursor-pointer"
-          >
-            {expanded ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
-          </button>
+      <div className="flex items-center gap-3">
+        <Headphones className="h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-semibold leading-normal text-ink">{label}</h3>
+          <p role="status" className="text-[13px] text-muted-strong">{statusText}</p>
         </div>
-      </div>
-
-      {/* Soundwave Visualizer Bar */}
-      {(status === 'playing' || status === 'loading') && (
-        <div className="bg-brand/8 px-4 py-2 flex items-center justify-between border-b border-brand/15">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-strong">
-            <Volume2 className="w-3.5 h-3.5" />
-            <span>
-              {status === 'loading' ? 'กำลังเตรียมเสียง...' : 'กำลังเล่าให้ฟัง'}
-            </span>
-          </div>
-          <div className="flex items-end gap-1 h-4" aria-hidden="true">
-            {WAVE_HEIGHTS.map((h, idx) => (
+        {status === 'playing' && (
+          <div className="flex h-5 items-end gap-1" aria-hidden="true">
+            {WAVE_HEIGHTS.map((height, idx) => (
               <span
                 key={idx}
-                style={{
-                  height: `${h}%`,
-                  animationDelay: `${idx * 90}ms`,
-                }}
-                className={`w-1 rounded-full bg-brand ${
-                  status === 'playing' ? 'animate-soundwave' : 'opacity-40'
-                }`}
+                style={{ height: `${height}%`, animationDelay: `${idx * 90}ms` }}
+                className="w-1 rounded-full bg-brand animate-soundwave"
               />
             ))}
           </div>
-        </div>
+        )}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={status === 'loading'}
+          onClick={handlePlayPause}
+          className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-[14px] border-[1.5px] border-brand-soft-line bg-white px-5 text-[15px] font-bold text-brand cursor-pointer disabled:cursor-wait"
+        >
+          {status === 'loading' ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : status === 'playing' ? (
+            <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
+          ) : (
+            <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+          )}
+          <span>
+            {status === 'loading'
+              ? 'รอสักครู่'
+              : status === 'playing'
+                ? 'พักเสียง'
+                : status === 'paused'
+                  ? 'ฟังต่อ'
+                  : 'ฟังเสียง'}
+          </span>
+        </button>
+        {(status === 'playing' || status === 'paused') && (
+          <button
+            type="button"
+            onClick={stopPlayback}
+            aria-label="หยุดเสียง"
+            className="pressable flex h-11 w-11 items-center justify-center rounded-[14px] text-brand cursor-pointer"
+          >
+            <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={toggleSpeed}
+          aria-label={`ความเร็วเสียง ${speed} เท่า แตะเพื่อเปลี่ยน`}
+          className={TEXT_BUTTON}
+        >
+          {speed}x
+        </button>
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          className={`${TEXT_BUTTON} ml-auto`}
+        >
+          <span>{expanded ? 'ซ่อนบท' : 'อ่านบท'}</span>
+          <ChevronDown className={`lesson-chevron h-4 w-4 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+      </div>
+
+      {errorMsg && (
+        <p role="alert" className="mt-3 text-[13px] leading-relaxed text-rose-700">{errorMsg}</p>
       )}
 
-      {/* Dialogue Script Body */}
       {expanded && (
-        <div className="p-4 space-y-3">
+        <div className="lesson-fade mt-3 space-y-3 border-t border-line pt-3 text-[15px] leading-[1.65] text-ink">
           {analogy && (
-            <div className="rounded-xl bg-accent-tint/60 border border-accent-line p-3 flex items-start gap-2 text-xs text-accent-ink-strong leading-relaxed">
-              <Sparkles className="w-4 h-4 text-brand shrink-0 mt-0.5" />
-              <div>
-                <span className="font-bold block text-accent-ink">
-                  เปรียบเทียบให้เห็นภาพใน 10 วิ
-                </span>
-                <span>{analogy}</span>
-              </div>
-            </div>
+            <p>
+              <span className="block text-[13px] font-semibold text-brand-strong">เปรียบเทียบให้เห็นภาพ</span>
+              {analogy}
+            </p>
           )}
-
           {audioScript ? (
-            <div className="space-y-2.5">
-              {audioScript.intro && (
-                <p className="text-xs text-muted-strong leading-relaxed italic">
-                  “{audioScript.intro}”
+            <>
+              {audioScript.intro && <p>{audioScript.intro}</p>}
+              {audioScript.segments.map((seg, idx) => (
+                <p key={`${idx}-${seg.keyWord}`}>
+                  <span className="block text-[13px] font-semibold text-brand-strong">
+                    {seg.speaker}
+                    {seg.keyWord && <span className="font-normal text-muted-strong"> · {seg.keyWord}</span>}
+                  </span>
+                  {seg.text}
                 </p>
-              )}
-
-              <div className="space-y-2">
-                {audioScript.segments.map((seg, idx) => {
-                  const isBuddy = seg.speaker === 'เพื่อนคู่เรียน';
-                  return (
-                    <div
-                      key={`${idx}-${seg.keyWord}`}
-                      className={`rounded-xl border p-3 space-y-1.5 ${
-                        isBuddy
-                          ? 'bg-surface border-line'
-                          : 'bg-brand-tint/50 border-brand-line'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            isBuddy
-                              ? 'bg-brand text-white'
-                              : 'bg-brand text-white'
-                          }`}
-                        >
-                          {seg.speaker}
-                        </span>
-                        {seg.keyWord && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent/15 text-accent-ink border border-accent-line">
-                            {seg.keyWord}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-ink leading-relaxed">
-                        {seg.text}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {audioScript.outro && (
-                <p className="text-xs font-medium text-brand-strong bg-brand/8 rounded-xl px-3 py-2">
-                  {audioScript.outro}
-                </p>
-              )}
-            </div>
+              ))}
+              {audioScript.outro && <p>{audioScript.outro}</p>}
+            </>
           ) : (
-            <p className="text-xs text-muted-strong leading-relaxed">
-              {fallbackText}
-            </p>
-          )}
-
-          {errorMsg && (
-            <p className="text-[11px] text-ink bg-accent-tint border border-accent-line rounded-xl px-3 py-2">
-              {errorMsg}
-            </p>
+            fallbackText !== analogy && <p>{fallbackText}</p>
           )}
         </div>
       )}

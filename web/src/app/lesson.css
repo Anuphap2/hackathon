@@ -1,0 +1,40 @@
+/* Lesson motion. Colour, icon and text carry every state on their own;
+ * nothing here moves when the reader asks for reduced motion. */
+@keyframes lesson-stage-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes lesson-fade-in {
+  from { opacity: 0; }
+}
+@keyframes lesson-right {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+@keyframes lesson-wrong {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(-4px); }
+  65% { transform: translateX(3px); }
+}
+@keyframes lesson-pass {
+  from { opacity: 0; transform: scale(1.06); }
+}
+@keyframes lesson-flip {
+  from { opacity: 0.4; transform: scaleX(0.92); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-stage { animation: lesson-stage-in var(--dur-state) var(--ease-out-soft); }
+  .lesson-fade { animation: lesson-fade-in var(--dur-hover) var(--ease-out-soft); }
+  .lesson-right { animation: lesson-right 240ms var(--ease-out-soft); }
+  .lesson-wrong { animation: lesson-wrong 220ms ease-in-out; }
+  .lesson-pass { animation: lesson-pass 300ms var(--ease-out-soft); }
+  .lesson-flip { animation: lesson-flip var(--dur-hover) var(--ease-out-soft); }
+  .lesson-bar { transition: transform var(--dur-state) var(--ease-out-soft); }
+  .lesson-timer { transition: transform 1s linear; }
+  .lesson-chevron { transition: transform var(--dur-hover) var(--ease-out-soft); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-soundwave { animation: none; }
+}

@@ -7,6 +7,8 @@ import type {
 } from '@sparkstep/shared';
 import type { WorkerEnv } from './env.js';
 import { getEnvValue } from './env.js';
+import { StorageError } from './storageError.js';
+import { SupabaseStorageAdapter } from './supabaseStorage.js';
 
 export const RETENTION_DAYS = 90;
 
@@ -20,7 +22,7 @@ function bangkokDateKey(input: Date | string): string {
   return new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-function computeNextDailyStreak(
+export function computeNextDailyStreak(
   existingStreak: number,
   proofs: ProofArtifact[],
   nowDate: Date
@@ -97,7 +99,9 @@ export interface SaveRoadmapInput {
 }
 
 export interface StorageAdapter {
-  readonly mode: 'd1' | 'local';
+  readonly mode: 'd1' | 'supabase' | 'local';
+  /** Resolves when the database answers; throws StorageError otherwise. */
+  checkConnection?(): Promise<void>;
   getUser(userHash: string): Promise<UserProfile | null>;
   upsertUser(input: UpsertUserInput): Promise<UserProfile>;
   updateUserVark(userHash: string, varkMode: VarkMode): Promise<UserProfile>;
@@ -215,7 +219,12 @@ function mapProofRow(row: ProofRow): ProofArtifact {
   };
 }
 
-function buildRoadmapKey(userHash: string, topicId: string): string {
+/** Learner text may go to an AI provider only with a recorded opt-in. No profile means no consent. */
+export function allowsAi(user: UserProfile | null | undefined): boolean {
+  return user?.consentAi === true;
+}
+
+export function buildRoadmapKey(userHash: string, topicId: string): string {
   return `${userHash || '__shared__'}:${topicId}`;
 }
 
@@ -999,6 +1008,26 @@ export class LocalJsonStorageAdapter implements StorageAdapter {
   }
 }
 
+const SUPABASE_ADAPTERS = new Map<string, SupabaseStorageAdapter>();
+
+function getSupabaseAdapter(env?: WorkerEnv): SupabaseStorageAdapter | null {
+  const url = getEnvValue(env, 'SUPABASE_URL');
+  const secretKey = getEnvValue(env, 'SUPABASE_SECRET_KEY');
+  if (!url && !secretKey) return null;
+  if (!url || !secretKey) {
+    throw new StorageError(
+      `Supabase is half configured: ${url ? 'SUPABASE_SECRET_KEY' : 'SUPABASE_URL'} is missing`
+    );
+  }
+  const cacheKey = `${url}\n${secretKey}`;
+  let adapter = SUPABASE_ADAPTERS.get(cacheKey);
+  if (!adapter) {
+    adapter = new SupabaseStorageAdapter({ url, secretKey });
+    SUPABASE_ADAPTERS.set(cacheKey, adapter);
+  }
+  return adapter;
+}
+
 export function createStorageAdapter(
   env?: WorkerEnv,
   overrideLocalPath?: string
@@ -1006,6 +1035,8 @@ export function createStorageAdapter(
   if (env?.DB) {
     return new D1StorageAdapter(env.DB);
   }
+  const supabase = getSupabaseAdapter(env);
+  if (supabase) return supabase;
   const dbPath =
     overrideLocalPath ?? getEnvValue(env, 'LOCAL_DB_PATH') ?? '.local-d1.json';
   return new LocalJsonStorageAdapter(dbPath);

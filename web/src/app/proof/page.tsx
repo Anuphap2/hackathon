@@ -1,23 +1,20 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Award,
-  ShieldCheck,
-  AlertTriangle,
-  Send,
-  Sparkles,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
-  HelpCircle,
-  FileCheck2,
-  Loader2,
-} from 'lucide-react';
+import { ArrowRight, CheckCircle2, Loader2, Send, ShieldCheck } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { playSfx } from '@/lib/sfx-client';
+import {
+  DISABLED_BUTTON,
+  LESSON_CARD,
+  LessonStepper,
+  PRIMARY_BUTTON,
+  RoadmapStepLine,
+  SECONDARY_BUTTON,
+  TEXT_BUTTON,
+} from '@/components/LessonStages';
 import { NextCuriosityCard } from '@/components/NextCuriosityCard';
 import { StarCharacter } from '@/components/StarCharacter';
 import {
@@ -32,6 +29,7 @@ import {
   attachRoadmapContextToMission,
   buildPlayFallbackGeneratePayload,
   buildRoadmapUrl,
+  displaySummary,
   extractBaseRoadmapTitle,
   extractMissionRoadmapContext,
   generateMission,
@@ -48,13 +46,17 @@ import {
   type TemplateType,
   type VarkMode,
 } from '@/lib/api';
+import { loadActiveLevelContext } from '@/lib/level-progress';
+import '@/app/lesson.css';
 
 const VARK_LABELS: Record<VarkMode, string> = {
-  V: 'V · สายดูภาพ',
-  A: 'A · สายฟังเล่า',
-  R: 'R · สายอ่านสรุป',
-  K: 'K · สายลองทำจริง',
+  V: 'สายดูภาพ',
+  A: 'สายฟังเล่า',
+  R: 'สายอ่านสรุป',
+  K: 'สายลองทำจริง',
 };
+
+const MAX_SUMMARY_LENGTH = 200;
 
 const TEMPLATE_LABELS: Record<TemplateType, string> = {
   matching: 'เกมจับคู่',
@@ -71,6 +73,11 @@ export default function ProofPage() {
   const [summaryText, setSummaryText] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [artifact, setArtifact] = useState<ProofArtifact | null>(null);
+  /** Hint from the last summary that did not pass yet. */
+  const [retryHint, setRetryHint] = useState<string | null>(null);
+  const [totalSteps, setTotalSteps] = useState(4);
+  const retryHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const passHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sendingLine, setSendingLine] = useState<boolean>(false);
   const [sentSuccessToast, setSentSuccessToast] = useState<string | null>(null);
@@ -173,6 +180,21 @@ export default function ProofPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const total = loadActiveLevelContext()?.totalSteps;
+    if (total) setTotalSteps(total);
+  }, []);
+
+  useEffect(() => {
+    if (!artifact) return;
+    passHeadingRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [artifact]);
+
+  useEffect(() => {
+    if (retryHint && !isSubmitting) retryHeadingRef.current?.focus();
+  }, [retryHint, isSubmitting]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!summaryText.trim()) return;
@@ -183,7 +205,7 @@ export default function ProofPage() {
     const activeUserHash = userHash || getStoredUserHash() || 'u_demo_guest';
     const missionId = mission?.missionId || `m_${Date.now()}`;
     const topicTitle =
-      mission?.tags?.['[[TOPIC_TITLE]]'] || 'Micro-Learning Skill Proof';
+      mission?.tags?.['[[TOPIC_TITLE]]'] || 'บทเรียน 3 นาที';
     const templateType = mission?.templateType || 'matching';
     const varkMode = mission?.varkMode || 'V';
     const activeCtx = extractMissionRoadmapContext(
@@ -206,11 +228,17 @@ export default function ProofPage() {
           activeCtx?.topicTitle || mission?.roadmapTopicTitle,
         roadmapStep: activeCtx?.step ?? mission?.roadmapStep,
       });
+      // Older servers send no verdict: treat that as passed.
+      if (res.passed === false) {
+        setRetryHint((res.auditorFeedback && displaySummary(res.auditorFeedback)) || 'ลองเล่าเพิ่มอีกนิดว่าเรื่องนี้คืออะไร และจะเอาไปใช้อย่างไร');
+        return;
+      }
+      setRetryHint(null);
       setArtifact(res);
       playSfx('celebrate');
     } catch (err: unknown) {
       console.error('Failed to submit proof', err);
-      const msg = err instanceof Error ? err.message : 'ไม่สามารถส่งสรุปผลได้';
+      const msg = err instanceof Error ? err.message : 'ยังส่งสรุปไม่ได้ ลองอีกครั้ง';
       setErrorMsg(msg);
     } finally {
       setIsSubmitting(false);
@@ -229,8 +257,8 @@ export default function ProofPage() {
       }
       setSentSuccessToast(
         res.mode === 'liff'
-          ? 'ส่งการ์ดเก็บไว้ในแชท LINE เรียบร้อยแล้ว!'
-          : 'ส่งการ์ดเก็บไว้ในแชท LINE จำลองเรียบร้อยแล้ว!'
+          ? 'ส่งการ์ดเก็บไว้ในแชท LINE แล้ว'
+          : 'ส่งการ์ดเก็บไว้ในแชท LINE จำลองแล้ว'
       );
       setTimeout(() => {
         closeLiffWindow();
@@ -257,7 +285,7 @@ export default function ProofPage() {
         searchQuery: cleanTopic,
       });
       if (!nextMission.safetyPassed) {
-        setErrorMsg(nextMission.safetyReason || 'ไม่สามารถเปิด Episode ใหม่ได้');
+        setErrorMsg(nextMission.safetyReason || 'ยังเปิดบทเรียนนี้ไม่ได้');
         return;
       }
       saveActiveRoadmapContext(null);
@@ -265,7 +293,7 @@ export default function ProofPage() {
       router.push(nextMission.route);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'ไม่สามารถเปิด Episode ถัดไปได้'
+        err instanceof Error ? err.message : 'ยังเปิดบทเรียนนี้ไม่ได้'
       );
     } finally {
       setExploringTitle(null);
@@ -274,261 +302,176 @@ export default function ProofPage() {
 
   const activeRoadmapStep = roadmapCtx?.step ?? mission?.roadmapStep;
   const activeRoadmapCtx = extractMissionRoadmapContext(mission, roadmapCtx);
-  const topicTitle = mission?.tags?.['[[TOPIC_TITLE]]'] || '04 Spark · สรุปสิ่งที่เพิ่งค้นพบ';
-  const topicSubtitle = mission?.tags?.['[[TOPIC_SUBTITLE]]'] || '';
+  const topicTitle = mission?.tags?.['[[TOPIC_TITLE]]'] || 'เขียนสรุป';
   const quizPrompt =
-    mission?.tags?.['[[QUIZ_PROMPT]]'] ||
-    'เขียนสรุปสิ่งที่เพิ่ง "อ๋อ!" หรือคำถามที่คุณอยากไปค้นต่อ 1 บรรทัด';
+    mission?.tags?.['[[QUIZ_PROMPT]]'] || 'วันนี้ได้เรียนรู้อะไร และจะเอาไปใช้อย่างไร';
+  const lessonHrefs = mission?.route
+    ? { learn: mission.route, play: `${mission.route}#play` }
+    : undefined;
+  const canSubmit = !isSubmitting && Boolean(summaryText.trim());
+
+  if (artifact) {
+    const step = artifact.roadmapStep ?? activeRoadmapCtx?.step;
+    const hasNextLevel = step !== undefined && step < totalSteps;
+    const redacted = artifact.redactedPiiTypes ?? [];
+    return (
+      <AppShell title={mission?.roadmapStepTitle || topicTitle} backHref="/mission">
+        <div className="space-y-4">
+          <LessonStepper current="recap" complete />
+
+          <div className="lesson-pass space-y-4">
+            <StarCharacter
+              mood={errorMsg ? 'encourage' : 'celebrate'}
+              size="md"
+              speech={errorMsg ? 'ยังไม่สำเร็จ ลองอีกครั้งได้เลย' : 'สรุปได้ดีเลย เก็บไว้ให้แล้วนะ'}
+            />
+            <h2
+              ref={passHeadingRef}
+              tabIndex={-1}
+              className="flex items-center gap-2 text-xl font-bold leading-[1.35] text-ink outline-none"
+            >
+              <CheckCircle2 className="h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
+              {step !== undefined ? `ผ่านด่าน ${step} แล้ว` : 'ผ่านบทเรียนนี้แล้ว'}
+            </h2>
+
+            <section aria-label="สรุปของคุณ" className={LESSON_CARD}>
+              <h3 className="text-[13px] font-semibold text-muted-strong">สรุปของคุณ</h3>
+              <p className="mt-1 break-words text-base font-semibold leading-[1.65] text-ink">
+                {displaySummary(artifact.sanitizedSummary)}
+              </p>
+              {artifact.auditorFeedback && (
+                <div className="mt-3 border-t border-line pt-3">
+                  <h3 className="text-[13px] font-semibold text-brand-strong">คำแนะนำ</h3>
+                  <p className="mt-1 text-[15px] leading-[1.65] text-ink-2">{displaySummary(artifact.auditorFeedback)}</p>
+                </div>
+              )}
+              {redacted.length > 0 && (
+                <p className="mt-3 flex items-start gap-2 text-[13px] leading-relaxed text-muted-strong">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                  ซ่อนข้อมูลส่วนตัวให้แล้ว
+                </p>
+              )}
+              <p className="mt-3 text-xs text-muted-strong">
+                {VARK_LABELS[artifact.varkMode] || artifact.varkMode} ·{' '}
+                {TEMPLATE_LABELS[artifact.templateType] || artifact.templateType}
+              </p>
+            </section>
+          </div>
+
+          <Link
+            href={buildRoadmapUrl(
+              {
+                topicId: artifact.roadmapTopicId || artifact.topicId || activeRoadmapCtx?.topicId,
+                topicTitle:
+                  artifact.roadmapTopicTitle ||
+                  activeRoadmapCtx?.topicTitle ||
+                  extractBaseRoadmapTitle(artifact.topicTitle),
+                step,
+              },
+              extractBaseRoadmapTitle(artifact.topicTitle)
+            )}
+            className={PRIMARY_BUTTON}
+          >
+            <span>{hasNextLevel ? `ไปด่าน ${step + 1}` : 'ดูเส้นทางเรียน'}</span>
+            <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+          </Link>
+
+          <button type="button" onClick={handleSendToLine} disabled={sendingLine} className={SECONDARY_BUTTON}>
+            {sendingLine ? (
+              <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden="true" />
+            ) : (
+              <Send className="h-5 w-5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{sendingLine ? 'กำลังส่ง' : 'เก็บสรุปไว้ในแชท LINE'}</span>
+          </button>
+          <p role="status" className="text-center text-[13px] font-semibold text-brand-strong empty:hidden">
+            {sentSuccessToast}
+          </p>
+          {errorMsg && (
+            <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-[13px] leading-relaxed text-rose-700">
+              {errorMsg}
+            </p>
+          )}
+
+          <NextCuriosityCard
+            mission={mission}
+            onExploreTopic={handleExploreNextPath}
+            exploringTitle={exploringTitle}
+          />
+
+          <div className="text-center">
+            <Link href="/portfolio" className={TEXT_BUTTON}>
+              ดูสรุปทั้งหมดของฉัน
+            </Link>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
-    <AppShell title="04 Spark · สิ่งที่ค้นพบ & ไปต่อ" backHref="/mission">
+    <AppShell title={mission?.roadmapStepTitle || topicTitle} backHref="/mission">
       <div className="space-y-4">
-        {/* Mission Context Bar */}
-        <div className="bg-white rounded-2xl p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-muted mb-1.5">
-            <span className="font-semibold text-ink flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-brand" />
-              04 Spark (2:30–3:00)
-              {activeRoadmapStep !== undefined && (
-                <span className="inline-flex items-center rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-bold text-brand-strong">
-                  Level {activeRoadmapStep}
-                </span>
-              )}
-            </span>
-            <span className="inline-flex items-center gap-1 font-medium bg-surface-2 px-2.5 py-0.5 rounded-full">
-              <Clock className="w-3 h-3 text-brand" />
-              30 วินาทีสุดท้าย
-            </span>
-          </div>
-          <h1 className="text-sm font-bold text-ink leading-snug">{topicTitle}</h1>
-          {topicSubtitle && (
-            <p className="text-xs text-muted mt-1 leading-relaxed">{topicSubtitle}</p>
-          )}
-        </div>
+        <LessonStepper current="recap" hrefs={lessonHrefs} />
 
-        {/* Success Toast */}
-        {sentSuccessToast && (
-          <div className="rounded-2xl bg-brand text-white p-3.5 text-xs font-bold flex items-center justify-between shadow-md">
-            <span className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-accent" />
-              {sentSuccessToast}
-            </span>
-          </div>
-        )}
+        <div className="lesson-stage space-y-4">
+          <h2 className="text-xl font-bold leading-[1.35] text-ink">สรุปด้วยคำของคุณ</h2>
+          <RoadmapStepLine
+            step={activeRoadmapStep}
+            topicTitle={activeRoadmapCtx?.topicTitle}
+          />
 
-        {/* Input Form (if not yet submitted) */}
-        {!artifact ? (
-          <div className="bg-white rounded-2xl p-4.5 shadow-2xs space-y-4">
-            {/* Guiding Question / Prompt */}
-            <div className="bg-brand-tint/60 rounded-xl p-3.5 space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-brand-strong">
-                <HelpCircle className="w-4 h-4 text-brand" />
-                <span>คำถามชวนคิดเพื่อการสรุปผล</span>
-              </div>
-              <p className="text-xs text-ink leading-relaxed font-medium">
-                {quizPrompt}
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              <div>
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <label htmlFor="summary" className="font-bold text-ink">
-                    สิ่งที่คุณเพิ่งค้นพบ หรือคำถามที่อยากรู้ต่อ (1 บรรทัด)
-                  </label>
-                  <span
-                    className={`text-[11px] font-medium tabular-nums ${
-                      summaryText.length > 140 ? 'text-rose-500' : 'text-muted'
-                    }`}
-                  >
-                    {summaryText.length} / 140 ตัวอักษร
-                  </span>
-                </div>
-                <textarea
-                  id="summary"
-                  rows={3}
-                  maxLength={200}
-                  value={summaryText}
-                  onChange={(e) => setSummaryText(e.target.value)}
-                  placeholder="เช่น ต้องกำหนดบทบาทและเป้าหมายให้ชัดก่อน จะได้ไม่ต้องแก้คำตอบหลายรอบ"
-                  className="w-full rounded-xl bg-surface p-3 text-xs text-ink placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-brand/25 leading-relaxed resize-none"
-                  required
-                />
-              </div>
-
-              {/* PDPA & PII Demonstration Hint */}
-              <div className="rounded-xl bg-accent-tint/75 p-3 flex items-start gap-2.5 text-[11px] text-accent-ink">
-                <AlertTriangle className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
-                  <span className="font-bold block">ซ่อนเบอร์โทร/อีเมลให้อัตโนมัติเพื่อความปลอดภัย</span>
-                  <span className="text-accent-ink-soft leading-relaxed block">
-                    หากเผลอพิมพ์เบอร์โทร (เช่น 0812345678), อีเมล หรือเลขบัตรประชาชน ระบบจะซ่อนให้อัตโนมัติก่อนบันทึก
-                  </span>
-                </div>
-              </div>
-
-              {errorMsg && (
-                <div className="space-y-2">
-                  <div className="px-1">
-                    <StarCharacter
-                      mood="encourage"
-                      size="sm"
-                      speech="ไม่เป็นไร ปรับข้อความนิดเดียวแล้วส่งใหม่ได้เลย"
-                    />
-                  </div>
-                  <div className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700 font-medium">
-                    {errorMsg}
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={isSubmitting || !summaryText.trim()}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
+          {retryHint && (
+            <section aria-labelledby="retry-title" className="lesson-fade space-y-3 rounded-[20px] bg-accent-tint p-4">
+              <h3
+                id="retry-title"
+                ref={retryHeadingRef}
+                tabIndex={-1}
+                className="scroll-mt-28 text-base font-semibold leading-normal text-ink outline-none"
               >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>กำลังบันทึก Spark & เตรียม Next Curiosity...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4 text-accent" />
-                    <span>ปิดตอน & ดู Next Curiosity ของคุณ</span>
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-        ) : (
-          /* Learning record card view */
-          <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200">
-            {/* Unified Result + AI Review Card (One Card, No Duplication, Borderless) */}
-            <div className="bg-white rounded-3xl p-5 shadow-2xs space-y-4">
-              <div className="flex flex-col items-center text-center space-y-2">
-                <StarCharacter
-                  mood={errorMsg ? 'encourage' : 'celebrate'}
-                  size="md"
-                  speech={
-                    errorMsg
-                      ? 'ส่งเข้าแชท LINE ยังไม่สำเร็จ ลองกดส่งใหม่อีกครั้งได้เลยนะ'
-                      : artifact.redactedPiiTypes && artifact.redactedPiiTypes.length > 0
-                        ? 'ซ่อนข้อมูลส่วนตัวให้เรียบร้อยแล้ว! ดูสรุปและคำแนะนำด้านล่างได้เลย'
-                        : 'เรียนจบแล้ว! ดูสรุปและคำแนะนำด้านล่างได้เลย'
-                  }
-                />
-                <div className="space-y-0.5 pt-1">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-brand-tint px-2.5 py-0.5 text-[10px] font-bold text-brand-strong">
-                    <Award className="w-3 h-3" />
-                    บันทึกสำเร็จ · #{artifact.id.slice(-6)}
-                  </span>
-                  <h3 className="text-base font-extrabold text-ink leading-snug pt-1">
-                    {artifact.topicTitle}
-                  </h3>
-                  <p className="text-[11px] text-muted">
-                    {VARK_LABELS[artifact.varkMode] || artifact.varkMode} ·{' '}
-                    {TEMPLATE_LABELS[artifact.templateType] || artifact.templateType}
-                  </p>
-                </div>
-              </div>
+                อีกนิดเดียว ลองเติมแล้วส่งใหม่
+              </h3>
+              <p className="text-[15px] leading-[1.65] text-ink">{retryHint}</p>
+              <p className="text-[13px] leading-relaxed text-muted-strong">ข้อความเดิมยังอยู่ แก้ต่อได้เลย</p>
+            </section>
+          )}
 
-              {/* PII Redacted Notice (only if triggered) */}
-              {artifact.redactedPiiTypes && artifact.redactedPiiTypes.length > 0 && (
-                <div className="rounded-xl bg-accent-tint/85 p-3 flex items-start gap-2 text-xs text-accent-ink">
-                  <ShieldCheck className="w-4 h-4 text-accent-icon shrink-0 mt-0.5" />
-                  <p className="text-[11px] leading-relaxed">
-                    <strong>ซ่อนข้อมูลส่วนตัวอัตโนมัติ (PDPA):</strong>{' '}
-                    {artifact.redactedPiiTypes.join(', ')}
-                  </p>
-                </div>
-              )}
-
-              {/* Your Saved Spark */}
-              <div>
-                <span className="text-[11px] font-bold text-muted block mb-1.5">
-                  Spark ที่คุณบันทึกไว้
-                </span>
-                <p className="text-xs font-semibold text-ink bg-surface p-3 rounded-xl leading-relaxed">
-                  &ldquo;{artifact.sanitizedSummary}&rdquo;
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="summary" className="block text-base font-semibold leading-[1.65] text-ink">
+                {quizPrompt}
+              </label>
+              <textarea
+                id="summary"
+                rows={4}
+                maxLength={MAX_SUMMARY_LENGTH}
+                value={summaryText}
+                onChange={(e) => setSummaryText(e.target.value)}
+                aria-describedby="summary-help summary-count"
+                placeholder="เขียนสั้น ๆ 1-2 ประโยค ว่าจำอะไรได้ หรือจะลองทำอะไร"
+                className="mt-2 w-full resize-none rounded-[14px] border-2 border-line bg-white p-4 text-base leading-[1.65] text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-[3px] focus:ring-brand-tint"
+                required
+              />
+              <div className="mt-1 flex items-start justify-between gap-3 text-xs leading-relaxed text-muted-strong">
+                <p id="summary-help">เบอร์โทร อีเมล และเลขบัตรจะถูกซ่อนให้ก่อนบันทึก</p>
+                <p id="summary-count" className="shrink-0 tabular-nums">
+                  {summaryText.length}/{MAX_SUMMARY_LENGTH}
                 </p>
               </div>
-
-              {/* AI Review & Advice (Shown Once) */}
-              {artifact.auditorFeedback && (
-                <div>
-                  <span className="text-[11px] font-bold text-brand mb-1.5 flex items-center gap-1">
-                    <FileCheck2 className="w-3.5 h-3.5" />
-                    รีวิวและคำแนะนำจาก AI เพื่อนคู่เรียน
-                  </span>
-                  <p className="text-xs text-ink-hover leading-relaxed bg-brand-tint/45 p-3.5 rounded-xl">
-                    {artifact.auditorFeedback}
-                  </p>
-                </div>
-              )}
             </div>
 
-            {/* Your Next Curiosity — Continue learning beyond the app */}
-            <NextCuriosityCard
-              mission={mission}
-              onExploreTopic={handleExploreNextPath}
-              exploringTitle={exploringTitle}
-            />
-
-            {/* One Primary Action + Secondary White Button + Text Link */}
             {errorMsg && (
-              <div className="rounded-2xl bg-rose-50 p-3 text-xs text-rose-700 font-medium">
+              <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-[13px] leading-relaxed text-rose-700">
                 {errorMsg}
-              </div>
+              </p>
             )}
-            <div className="space-y-2.5 pt-1">
-              <button
-                type="button"
-                onClick={handleSendToLine}
-                disabled={sendingLine}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-brand text-white py-3.5 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-sm disabled:opacity-50 min-h-[44px]"
-              >
-                {sendingLine ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Send className="w-4 h-4 text-accent" />
-                )}
-                <span>เก็บเป็น Skill Proof ในแชท LINE</span>
-              </button>
 
-              <Link
-                href={buildRoadmapUrl(
-                  {
-                    topicId:
-                      artifact.roadmapTopicId ||
-                      artifact.topicId ||
-                      activeRoadmapCtx?.topicId,
-                    topicTitle:
-                      artifact.roadmapTopicTitle ||
-                      activeRoadmapCtx?.topicTitle ||
-                      extractBaseRoadmapTitle(artifact.topicTitle),
-                    step: artifact.roadmapStep ?? activeRoadmapCtx?.step,
-                  },
-                  extractBaseRoadmapTitle(artifact.topicTitle)
-                )}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-white shadow-2xs text-ink py-3 px-4 text-xs font-bold hover:bg-surface-2 hover:text-brand transition-colors min-h-[44px]"
-              >
-                <span>เรียน Episode ถัดไป</span>
-                <ArrowRight className="w-4 h-4 text-brand" />
-              </Link>
-
-              <div className="text-center pt-1">
-                <Link
-                  href="/portfolio"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-brand transition-colors"
-                >
-                  <span>ดูคลังความอยากรู้ทั้งหมด</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </div>
-          </div>
-        )}
+            <button type="submit" disabled={!canSubmit} className={canSubmit ? PRIMARY_BUTTON : DISABLED_BUTTON}>
+              {isSubmitting && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
+              <span>{isSubmitting ? 'กำลังอ่านสรุปของคุณ' : retryHint ? 'ส่งอีกครั้ง' : 'ส่งสรุป'}</span>
+            </button>
+          </form>
+        </div>
       </div>
     </AppShell>
   );

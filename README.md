@@ -82,6 +82,13 @@ npx wrangler d1 execute sparkstep-db --file=./schema.sql --remote
 npx wrangler deploy
 ```
 
+### 4. Supabase (ที่เก็บข้อมูลเมื่อรันบน Vercel)
+1. สร้างโปรเจกต์ใน Supabase แล้วรัน [`worker/supabase-schema.sql`](./worker/supabase-schema.sql) ใน SQL Editor (รันซ้ำได้)
+2. ตั้ง `SUPABASE_URL` และ `SUPABASE_SECRET_KEY` ใน `.env` และใน Vercel ห้ามใช้ชื่อที่ขึ้นต้นด้วย `NEXT_PUBLIC_`
+3. เปิด `/api/health` แล้วตรวจว่า `mode` เป็น `supabase`
+
+ถ้าตั้งค่าแล้วเชื่อมต่อไม่ได้ ระบบจะแจ้งข้อผิดพลาด ไม่สลับไปใช้ที่เก็บชั่วคราว
+
 ---
 
 ## API Endpoints

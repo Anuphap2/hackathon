@@ -1,20 +1,24 @@
 import {
   PRESET_TOPICS,
+  extractBaseRoadmapTitle,
   type MissionTagPayload,
   type ProofArtifact,
+  type RoadmapResponse,
   type SimulatorChatMessage,
   type SimulatorQuickReply,
   type VarkMode
 } from '@sparkstep/shared';
 import { routeCurriculum } from './agents/curriculumRouter.js';
 import { auditProofSubmissionAsync } from './agents/proofAuditor.js';
+import { buildLearningRoadmap } from './agents/roadmapBuilder.js';
 import { fillMissionTags } from './agents/tagFiller.js';
-import type { StorageAdapter } from './db.js';
+import { allowsAi, type StorageAdapter } from './db.js';
 import type { WorkerEnv } from './env.js';
 import { getEnvValue, hasLineMessagingCreds } from './env.js';
 
 import {
   attachQuickReply,
+  buildAiConsentFlexMessage,
   buildHowToLearnGuideFlexMessage,
   buildMissionFlexMessage,
   buildPdpaFlexMessage,
@@ -26,7 +30,9 @@ import {
   buildVarkQuizFlexMessage,
   buildWelcomeIntroFlexMessage,
   makeBotFlexMessage,
-  quizQuestionText
+  maskRedactionTags,
+  quizQuestionText,
+  VARK_LABELS
 } from './flexMessages.js';
 interface CachedLineToken {
   token: string;
@@ -156,13 +162,6 @@ export interface WebhookResult {
   deletedUser?: boolean;
 }
 
-const VARK_LABELS: Record<VarkMode, string> = {
-  V: 'สายดูภาพ (V)',
-  A: 'สายฟังเล่า (A)',
-  R: 'สายอ่านสรุป (R)',
-  K: 'สายลองทำจริง (K)'
-};
-
 const PRESET_TOPIC_SHORT_LABELS: Record<string, string> = {
   'personal-finance-503020': 'การเงิน 50/30/20',
   'sleep-quality-101': 'นอนหลับคุณภาพ',
@@ -183,10 +182,10 @@ function skipQuizQuickReplies(): SimulatorQuickReply[] {
 
 function varkQuizQuickReplies(questionNumber: 1 | 2 | 3): SimulatorQuickReply[] {
   return [
-    { label: 'V · ภาพ/แผนภาพ', actionData: `action=quiz&q=${questionNumber}&ans=V` },
-    { label: 'A · ฟังเล่า/ตัวอย่าง', actionData: `action=quiz&q=${questionNumber}&ans=A` },
-    { label: 'R · อ่านสรุป 3 บรรทัด', actionData: `action=quiz&q=${questionNumber}&ans=R` },
-    { label: 'K · ลองทำ/จับคู่', actionData: `action=quiz&q=${questionNumber}&ans=K` },
+    { label: 'ภาพ / แผนภาพ', actionData: `action=quiz&q=${questionNumber}&ans=V` },
+    { label: 'ฟังเล่า / ตัวอย่าง', actionData: `action=quiz&q=${questionNumber}&ans=A` },
+    { label: 'อ่านสรุป 3 บรรทัด', actionData: `action=quiz&q=${questionNumber}&ans=R` },
+    { label: 'ลองทำ / จับคู่', actionData: `action=quiz&q=${questionNumber}&ans=K` },
     { label: 'ข้ามแบบทดสอบ', actionData: 'action=skip_vark_quiz' }
   ];
 }
@@ -302,6 +301,10 @@ function isCommandOrGreeting(text: string): boolean {
   );
 }
 
+function missionPlanTitle(mission: MissionTagPayload): string {
+  return mission.roadmapTopicTitle || extractBaseRoadmapTitle(mission.tags['[[TOPIC_TITLE]]']);
+}
+
 /**
  * Triggers LINE's free Typing/Loading Indicator (•••) via /v2/bot/chat/loading/start.
  * 0 quota (NOT Push); best-effort with 1.2s timeout so it never blocks replies.
@@ -332,6 +335,88 @@ export async function startLineLoadingAnimation(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** STRICT REPLY-ONLY ARCHITECTURE: ONLY /v2/bot/message/reply is allowed. */
+async function deliverLineReplies(params: {
+  lineReplies: LineReplyPayload[];
+  env?: WorkerEnv;
+  fetchImpl: typeof fetch;
+  tokenResult?: ResolveLineTokenResult;
+}): Promise<{ lineApiStatus?: number; lineApiError?: string }> {
+  const deliverable = params.lineReplies.filter(
+    (payload) => payload.replyToken && payload.replyToken !== 'sim_reply_token'
+  );
+  if (deliverable.length === 0) return {};
+
+  const resolved = params.tokenResult?.token
+    ? params.tokenResult
+    : await resolveLineAccessToken(params.env, params.fetchImpl);
+  if (!resolved.token) {
+    return {
+      lineApiStatus: resolved.status,
+      lineApiError: resolved.error ?? 'Failed to resolve LINE access token'
+    };
+  }
+
+  let lineApiStatus: number | undefined;
+  let lineApiError: string | undefined;
+  for (const payload of deliverable) {
+    try {
+      const res = await params.fetchImpl('https://api.line.me/v2/bot/message/reply', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${resolved.token}`
+        },
+        body: JSON.stringify(payload)
+      });
+      lineApiStatus = res.status;
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => res.statusText);
+        lineApiError = errBody || `HTTP ${res.status}`;
+        console.error('[sparkstep-webhook] LINE Reply API error:', res.status, lineApiError);
+      }
+    } catch (err) {
+      lineApiError = err instanceof Error ? err.message : String(err);
+      console.error('[sparkstep-webhook] LINE Reply API request failed:', lineApiError);
+    }
+  }
+  return { lineApiStatus, lineApiError };
+}
+
+/** Tells the learner the database is unavailable. Touches no storage. */
+export async function handleStorageOutage(params: {
+  body: LineWebhookBody;
+  env?: WorkerEnv;
+  isSimulator: boolean;
+  fetchImpl?: typeof fetch;
+}): Promise<WebhookResult> {
+  const live = !params.isSimulator && hasLineMessagingCreds(params.env);
+  const events = (Array.isArray(params.body.events) ? params.body.events : []).filter((event) =>
+    ['follow', 'message', 'postback'].includes(event.type)
+  );
+  const bundles = events.map((event) => ({
+    replyToken: event.replyToken?.trim() || 'sim_reply_token',
+    message: makeBotTextMessage('ตอนนี้ระบบเก็บข้อมูลใช้งานไม่ได้ชั่วคราว รอสักครู่แล้วลองส่งใหม่อีกครั้งนะ')
+  }));
+  const lineReplies = bundles.map((b) => ({ replyToken: b.replyToken, messages: [b.message.line] }));
+  const delivery = live
+    ? await deliverLineReplies({
+        lineReplies,
+        env: params.env,
+        fetchImpl: params.fetchImpl ?? fetch
+      })
+    : {};
+  return {
+    ok: false,
+    mode: live ? 'line_live' : 'simulator',
+    pushCalls: 0,
+    replyCount: bundles.length,
+    replies: bundles.map((b) => b.message.sim),
+    lineReplies,
+    ...delivery
+  };
 }
 
 /**
@@ -440,32 +525,117 @@ export async function handleLineWebhook(params: {
     );
   };
 
+  const aiConsentMessage = () =>
+    makeBotFlexMessage('ให้ AI ช่วยทำบทเรียนไหม', buildAiConsentFlexMessage(), [
+      { label: 'ให้ AI ช่วย', actionData: 'action=set_ai&on=1' },
+      { label: 'ไม่ใช้ AI', actionData: 'action=set_ai&on=0' }
+    ]);
+
+  /** Asked once on its own: the PDPA card does not mention AI. Until answered, no text goes to AI. */
+  const askAiConsent = async (
+    userHash: string,
+    eventBundles: Array<{ sim: SimulatorChatMessage; line: Record<string, unknown> }>
+  ) => {
+    await params.storage.upsertChatSession({
+      userHash,
+      state: 'choosing_topic',
+      quizAnswers: [],
+      activeMission: null
+    });
+    eventBundles.push(aiConsentMessage());
+  };
+
+  const loadRoadmap = (userHash: string, topicId: string, topicTitle: string) =>
+    buildLearningRoadmap({
+      topicId,
+      topicTitle,
+      userHash,
+      storage: params.storage,
+      env: params.env,
+      fetchImpl: params.fetchImpl
+    }).then((res) => res.roadmap);
+
+  const pushPlanCompleted = (
+    topicTitle: string,
+    eventBundles: Array<{ sim: SimulatorChatMessage; line: Record<string, unknown> }>
+  ) => {
+    eventBundles.push(
+      makeBotTextMessage(`เก่งมาก! คุณเรียนเรื่อง "${topicTitle}" ครบทุกด่านแล้ว เลือกเรื่องใหม่ต่อได้เลย`, [
+        { label: 'เลือกหัวข้อใหม่', actionData: 'action=start_mission' },
+        { label: 'คลังสรุปการเรียน', actionData: 'action=open_portfolio' }
+      ])
+    );
+  };
+
+  const refuseTopic = async (
+    userHash: string,
+    reason: string | undefined,
+    eventBundles: Array<{ sim: SimulatorChatMessage; line: Record<string, unknown> }>
+  ) => {
+    await params.storage.upsertChatSession({
+      userHash,
+      state: 'choosing_topic',
+      quizAnswers: [],
+      activeMission: null
+    });
+    eventBundles.push(
+      makeBotTextMessage(
+        reason || 'หัวข้อนี้ไม่เหมาะสม กรุณาเลือกหัวข้อใหม่ครับ',
+        topicQuickReplies()
+      )
+    );
+  };
+
   const dispatchTopicMission = async (paramsMission: {
     userHash: string;
     varkMode: VarkMode;
+    aiAllowed: boolean;
     topicId?: string;
     customTopic?: string;
     eventBundles: Array<{ sim: SimulatorChatMessage; line: Record<string, unknown> }>;
   }) => {
-    const route = routeCurriculum({
+    const topic = routeCurriculum({
       topicId: paramsMission.topicId,
       customTopic: paramsMission.customTopic,
       varkMode: paramsMission.varkMode
     });
 
+    if (!topic.safetyPassed) {
+      await refuseTopic(paramsMission.userHash, topic.safetyReason, paramsMission.eventBundles);
+      return;
+    }
+
+    const roadmap = await loadRoadmap(paramsMission.userHash, topic.topicId, topic.topicTitle);
+    await dispatchRoadmapLevel({ ...paramsMission, roadmap });
+  };
+
+  /** Starts the plan's current level, or level 1 as a review when the plan is finished. */
+  const dispatchRoadmapLevel = async (paramsMission: {
+    userHash: string;
+    varkMode: VarkMode;
+    aiAllowed: boolean;
+    roadmap: RoadmapResponse['roadmap'];
+    eventBundles: Array<{ sim: SimulatorChatMessage; line: Record<string, unknown> }>;
+  }) => {
+    const { roadmap } = paramsMission;
+    const level = roadmap.steps.find((s) => s.status === 'current') ?? roadmap.steps[0];
+    const route = routeCurriculum({
+      topicId: roadmap.topicId,
+      // The safety check measures plan title + topic together (180 max), so a long title is sent once.
+      customTopic: roadmap.topicTitle.length < 90 ? roadmap.topicTitle : undefined,
+      varkMode: paramsMission.varkMode,
+      roadmapTopicId: roadmap.topicId,
+      roadmapTopicTitle: roadmap.topicTitle,
+      roadmapStep: level.step,
+      roadmapStepTitle: level.title,
+      roadmapStepGoal: level.goal,
+      previousSteps: roadmap.steps
+        .filter((s) => s.step < level.step)
+        .map(({ step, title, goal }) => ({ step, title, goal })),
+      searchQuery: roadmap.topicTitle
+    });
     if (!route.safetyPassed) {
-      await params.storage.upsertChatSession({
-        userHash: paramsMission.userHash,
-        state: 'choosing_topic',
-        quizAnswers: [],
-        activeMission: null
-      });
-      paramsMission.eventBundles.push(
-        makeBotTextMessage(
-          route.safetyReason || 'หัวข้อนี้ไม่เหมาะสม กรุณาเลือกหัวข้อใหม่ครับ',
-          topicQuickReplies()
-        )
-      );
+      await refuseTopic(paramsMission.userHash, route.safetyReason, paramsMission.eventBundles);
       return;
     }
 
@@ -473,7 +643,7 @@ export async function handleLineWebhook(params: {
       env: params.env,
       storage: params.storage,
       fetchImpl: params.fetchImpl,
-      forceFallback: params.forceFallback
+      forceFallback: params.forceFallback || !paramsMission.aiAllowed
     });
 
     await params.storage.upsertChatSession({
@@ -507,6 +677,7 @@ export async function handleLineWebhook(params: {
       params.storage.getUser(userHash),
       params.storage.getChatSession(userHash)
     ]);
+    const aiAllowed = allowsAi(existingUser);
 
     if (event.type === 'follow') {
       if (!existingUser) {
@@ -526,7 +697,7 @@ export async function handleLineWebhook(params: {
       if (action === 'pdpa_policy') {
         eventBundles.push(
           makeBotTextMessage(
-            'ความคุ้มครองข้อมูลของคุณ: 1) เก็บข้อมูลเท่าที่จำเป็นเพียง 90 วัน 2) ซ่อนข้อมูลส่วนตัวให้อัตโนมัติ (เช่น เบอร์โทร/อีเมล) ก่อนบันทึก 3) ไม่นำข้อมูลของคุณไปใช้ฝึกสอนระบบ 4) ลบข้อมูลทั้งหมดของคุณได้ทันทีทุกเมื่อ',
+            'เราดูแลข้อมูลของคุณแบบนี้\n1) เก็บเท่าที่จำเป็น ไม่เกิน 90 วัน\n2) ซ่อนเบอร์โทรและอีเมลให้ก่อนบันทึก\n3) ถ้าคุณยินยอมเท่านั้น จะส่งหัวข้อและสรุปที่ซ่อนข้อมูลส่วนตัวแล้วไปให้ AI ผ่านผู้ให้บริการภายนอก (OpenRouter และ Google Gemini)\n4) เสียงอ่านบทเรียนใช้บริการของ Microsoft และ Google\n5) ลบข้อมูลทั้งหมดได้ทุกเมื่อ',
             [
               { label: 'ยินยอมและไปต่อ', actionData: 'action=pdpa_accept' },
               { label: 'ลบข้อมูลทั้งหมด', actionData: 'action=pdpa_delete' }
@@ -544,7 +715,7 @@ export async function handleLineWebhook(params: {
         });
         eventBundles.push(
           makeBotFlexMessage(
-            `แบบทดสอบ VARK (1/3): ${quizQuestionText(1)}`,
+            `ค้นหาสไตล์การเรียน (1/3):${quizQuestionText(1)}`,
             buildVarkQuizFlexMessage(1, params.env, params.requestUrl),
             varkQuizQuickReplies(1)
           )
@@ -556,12 +727,14 @@ export async function handleLineWebhook(params: {
             userHash,
             varkMode: defaultMode,
             consentCore: true,
-            consentAi: true,
+            consentAi: false,
             consentAnalytics: false
           });
           updatedVarkMode = defaultMode;
+          await askAiConsent(userHash, eventBundles);
+        } else {
+          await sendTopicPicker(userHash, defaultMode, '', eventBundles);
         }
-        await sendTopicPicker(userHash, defaultMode, '', eventBundles);
       } else if (action === 'quiz') {
         const q = search.get('q') || '';
         const ansRaw = (search.get('ans') || '').toUpperCase();
@@ -577,7 +750,7 @@ export async function handleLineWebhook(params: {
           });
           eventBundles.push(
             makeBotFlexMessage(
-              `แบบทดสอบ VARK (2/3): ${quizQuestionText(2)}`,
+              `ค้นหาสไตล์การเรียน (2/3):${quizQuestionText(2)}`,
               buildVarkQuizFlexMessage(2, params.env, params.requestUrl),
               varkQuizQuickReplies(2)
             )
@@ -591,7 +764,7 @@ export async function handleLineWebhook(params: {
           });
           eventBundles.push(
             makeBotFlexMessage(
-              `แบบทดสอบ VARK (3/3): ${quizQuestionText(3)}`,
+              `ค้นหาสไตล์การเรียน (3/3):${quizQuestionText(3)}`,
               buildVarkQuizFlexMessage(3, params.env, params.requestUrl),
               varkQuizQuickReplies(3)
             )
@@ -603,11 +776,42 @@ export async function handleLineWebhook(params: {
             userHash,
             varkMode,
             consentCore: true,
-            consentAi: true,
-            consentAnalytics: false
+            // Retaking the quiz keeps earlier choices.
+            consentAi: existingUser?.consentAi ?? false,
+            consentAnalytics: existingUser?.consentAnalytics ?? false
           });
           updatedVarkMode = varkMode;
-          await sendTopicPicker(userHash, varkMode, '', eventBundles);
+          if (existingUser) {
+            await sendTopicPicker(userHash, varkMode, '', eventBundles);
+          } else {
+            await askAiConsent(userHash, eventBundles);
+          }
+        }
+      } else if (action === 'ai_menu') {
+        if (!existingUser) {
+          await startPdpaFlow(userHash, eventBundles);
+        } else {
+          eventBundles.push(aiConsentMessage());
+        }
+      } else if (action === 'set_ai') {
+        if (!existingUser) {
+          await startPdpaFlow(userHash, eventBundles);
+        } else {
+          const consentAi = search.get('on') === '1';
+          await params.storage.upsertUser({
+            userHash,
+            varkMode: existingUser.varkMode,
+            consentCore: existingUser.consentCore,
+            consentAi
+          });
+          await sendTopicPicker(
+            userHash,
+            existingUser.varkMode,
+            consentAi
+              ? 'ตั้งค่าแล้ว AI จะช่วยทำบทเรียนและอ่านสรุปให้ เปลี่ยนได้ทุกเมื่อที่เมนูจัดการข้อมูล'
+              : 'ตั้งค่าแล้ว เราจะใช้บทเรียนที่เตรียมไว้ และไม่ส่งข้อความของคุณให้ AI เปลี่ยนได้ทุกเมื่อที่เมนูจัดการข้อมูล',
+            eventBundles
+          );
         }
       } else if (action === 'start_mission') {
         if (!existingUser) {
@@ -621,9 +825,34 @@ export async function handleLineWebhook(params: {
         await dispatchTopicMission({
           userHash,
           varkMode,
+          aiAllowed,
           topicId,
           eventBundles
         });
+      } else if (action === 'next_level') {
+        const lastMission = session?.activeMission;
+        if (!existingUser) {
+          await startPdpaFlow(userHash, eventBundles);
+        } else if (!lastMission) {
+          await sendTopicPicker(userHash, existingUser.varkMode, '', eventBundles);
+        } else {
+          const roadmap = await loadRoadmap(
+            userHash,
+            lastMission.roadmapTopicId || lastMission.topicId,
+            missionPlanTitle(lastMission)
+          );
+          if (roadmap.steps.every((s) => s.status === 'done')) {
+            pushPlanCompleted(roadmap.topicTitle, eventBundles);
+          } else {
+            await dispatchRoadmapLevel({
+              userHash,
+              varkMode: existingUser.varkMode,
+              aiAllowed,
+              roadmap,
+              eventBundles
+            });
+          }
+        }
       } else if (action === 'open_portfolio') {
         const proofs = await params.storage.listProofsByUser(userHash);
         if (proofs.length === 0) {
@@ -657,7 +886,7 @@ export async function handleLineWebhook(params: {
           updatedVarkMode = rawMode;
           eventBundles.push(
             makeBotTextMessage(
-              `เปลี่ยนเป็น ${VARK_LABELS[rawMode]} เรียบร้อย! บทเรียนถัดไปจะปรับรูปแบบให้เข้ากับคุณทันที`,
+              `เปลี่ยนเป็น${VARK_LABELS[rawMode]}แล้ว บทเรียนถัดไปจะมาในแบบนี้`,
               [{ label: 'เริ่มภารกิจ 3 นาที', actionData: 'action=start_mission' }]
             )
           );
@@ -676,7 +905,7 @@ export async function handleLineWebhook(params: {
         deletedUser = true;
         eventBundles.push(
           makeBotTextMessage(
-            'ลบข้อมูลทั้งหมดของคุณได้ทันทีเรียบร้อยแล้ว (ทั้งโปรไฟล์ ประวัติแชท และคลังสรุปการเรียน) หากต้องการเริ่มต้นใหม่สามารถกดยินยอมอีกครั้งได้ทุกเมื่อ',
+            'ลบข้อมูลทั้งหมดของคุณแล้ว (ทั้งโปรไฟล์ ประวัติแชท และคลังสรุปการเรียน) ถ้าอยากเริ่มใหม่ กดยินยอมอีกครั้งได้ทุกเมื่อ',
             [{ label: 'เริ่มใหม่อีกครั้ง', actionData: 'action=start_mission' }]
           )
         );
@@ -767,41 +996,62 @@ export async function handleLineWebhook(params: {
           {
             env: params.env,
             fetchImpl: params.fetchImpl,
-            activeMission: mission
+            activeMission: mission,
+            forceFallback: !aiAllowed
           }
         );
-        await params.storage.saveProof(artifact);
-        await params.storage.incrementUserStreak(userHash);
-        await params.storage.upsertChatSession({
-          userHash,
-          state: 'idle',
-          quizAnswers: [],
-          activeMission: null
-        });
-
-        const piiNote =
-          artifact.redactedPiiTypes.length > 0
-            ? `ซ่อนข้อมูลส่วนตัวให้อัตโนมัติ (${artifact.redactedPiiTypes.join(', ')}) เรียบร้อยแล้ว\n`
-            : '';
-
-        eventBundles.push(makeBotTextMessage(`${piiNote}${artifact.auditorFeedback}`));
-        eventBundles.push(
-          makeBotFlexMessage(
-            `การ์ดสรุปการเรียน: ${artifact.topicTitle}`,
-            artifact.flexMessage,
-            [
-              { label: 'เรียนเรื่องถัดไป', actionData: 'action=start_mission' },
-              { label: 'คลังสรุปการเรียน', actionData: 'action=open_portfolio' },
+        if (!artifact.passed) {
+          eventBundles.push(
+            makeBotTextMessage(`${maskRedactionTags(artifact.auditorFeedback)}\n\nพิมพ์สรุปใหม่ส่งมาได้เลย`, [
+              { label: 'เปลี่ยนหัวข้อ', actionData: 'action=start_mission' },
               { label: 'เปลี่ยนสไตล์เรียน', actionData: 'action=vark_menu' }
-            ]
-          )
-        );
+            ])
+          );
+        } else {
+          const planTopicId = mission.roadmapTopicId || mission.topicId;
+          const planTitle = missionPlanTitle(mission);
+          artifact.topicId = planTopicId;
+          artifact.roadmapTopicId = planTopicId;
+          artifact.roadmapTopicTitle = planTitle;
+          artifact.roadmapStep = mission.roadmapStep;
+
+          await params.storage.saveProof(artifact);
+          await params.storage.incrementUserStreak(userHash);
+          // Keep the lesson so "next level" knows which plan to continue.
+          await params.storage.upsertChatSession({
+            userHash,
+            state: 'idle',
+            quizAnswers: [],
+            activeMission: mission
+          });
+
+          const roadmap = await loadRoadmap(userHash, planTopicId, planTitle);
+          const nextLevel = roadmap.steps.find((s) => s.status === 'current');
+
+          eventBundles.push(makeBotTextMessage(maskRedactionTags(artifact.auditorFeedback)));
+          eventBundles.push(
+            makeBotFlexMessage(
+              `การ์ดสรุปการเรียน: ${artifact.topicTitle}`,
+              artifact.flexMessage,
+              [
+                ...(nextLevel
+                  ? [{ label: `ไปด่าน ${nextLevel.step}`, actionData: 'action=next_level' }]
+                  : []),
+                { label: 'เปลี่ยนหัวข้อ', actionData: 'action=start_mission' },
+                { label: 'คลังสรุปการเรียน', actionData: 'action=open_portfolio' },
+                { label: 'เปลี่ยนสไตล์เรียน', actionData: 'action=vark_menu' }
+              ]
+            )
+          );
+          if (!nextLevel) pushPlanCompleted(roadmap.topicTitle, eventBundles);
+        }
       } else if (isCommandOrGreeting(text)) {
         await sendTopicPicker(userHash, existingUser.varkMode, '', eventBundles);
       } else {
         await dispatchTopicMission({
           userHash,
           varkMode: existingUser.varkMode,
+          aiAllowed,
           customTopic: text,
           eventBundles
         });
@@ -820,48 +1070,14 @@ export async function handleLineWebhook(params: {
     }
   }
 
-  let lineApiStatus: number | undefined;
-  let lineApiError: string | undefined;
-
-  const deliverableReplies = lineReplies.filter(
-    (payload) => payload.replyToken && payload.replyToken !== 'sim_reply_token'
-  );
-
-  if (shouldCallLineApi && deliverableReplies.length > 0) {
-    if (!resolvedToken) {
-      const tokenRes = await resolveLineAccessToken(params.env, fetchImpl);
-      resolvedToken = tokenRes.token;
-      tokenErrorStatus = tokenRes.status;
-      tokenErrorMsg = tokenRes.error;
-    }
-    if (!resolvedToken) {
-      lineApiStatus = tokenErrorStatus;
-      lineApiError = tokenErrorMsg ?? 'Failed to resolve LINE access token';
-    } else {
-      for (const payload of deliverableReplies) {
-        // STRICT REPLY-ONLY ARCHITECTURE: ONLY /v2/bot/message/reply is allowed.
-        try {
-          const res = await fetchImpl('https://api.line.me/v2/bot/message/reply', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${resolvedToken}`
-            },
-            body: JSON.stringify(payload)
-          });
-          lineApiStatus = res.status;
-          if (!res.ok) {
-            const errBody = await res.text().catch(() => res.statusText);
-            lineApiError = errBody || `HTTP ${res.status}`;
-            console.error('[sparkstep-webhook] LINE Reply API error:', res.status, lineApiError);
-          }
-        } catch (err) {
-          lineApiError = err instanceof Error ? err.message : String(err);
-          console.error('[sparkstep-webhook] LINE Reply API request failed:', lineApiError);
-        }
-      }
-    }
-  }
+  const { lineApiStatus, lineApiError } = shouldCallLineApi
+    ? await deliverLineReplies({
+        lineReplies,
+        env: params.env,
+        fetchImpl,
+        tokenResult: { token: resolvedToken, status: tokenErrorStatus, error: tokenErrorMsg }
+      })
+    : {};
 
   return {
     ok: true,

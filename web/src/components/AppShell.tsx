@@ -30,14 +30,12 @@ interface AppShellProps {
   onVarkChange?: (mode: VarkMode) => void;
   backHref?: string;
   showBottomNav?: boolean;
+  /** Shown under the title, on the brand colour. */
+  headerExtra?: React.ReactNode;
 }
 
-const VARK_BADGE_TEXT: Record<VarkMode, string> = {
-  V: 'V · สายดูภาพ',
-  A: 'A · สายฟังเล่า',
-  R: 'R · สายอ่านสรุป',
-  K: 'K · สายลองทำจริง',
-};
+const HEADER_BUTTON =
+  'pressable flex h-11 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-white/50 text-white hover:border-white cursor-pointer';
 
 export function AppShell({
   children,
@@ -47,6 +45,7 @@ export function AppShell({
   onVarkChange,
   backHref,
   showBottomNav = true,
+  headerExtra,
 }: AppShellProps) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -146,116 +145,79 @@ export function AppShell({
   }, [toast]);
 
   return (
-    <div className="max-w-md mx-auto min-h-dvh flex flex-col bg-surface text-ink border-x border-line/80 shadow-[0_0_40px_rgba(24,24,27,0.06)] relative">
-      {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-sm border-b border-line px-4 py-3">
+    <div className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-white text-ink md:border-x md:border-line">
+      <div className="on-brand sticky top-0 z-30 bg-brand px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {backHref ? (
-              <Link
-                href={backHref}
-                aria-label="หน้าหลัก"
-                className="w-8 h-8 rounded-xl border border-line bg-white flex items-center justify-center text-ink hover:border-brand transition-colors shrink-0"
-              >
-                <Home className="w-4 h-4" />
-              </Link>
-            ) : (
-              <Link
-                href="/mission"
-                aria-label="1st-ep หน้าหลัก"
-                className="w-9 h-9 rounded-full overflow-hidden shrink-0 shadow-xs ring-1 ring-brand/15 bg-white"
-              >
-                <img
-                  src="/images/logo.png"
-                  alt="1st-ep Logo"
-                  className="w-full h-full object-cover"
-                />
-              </Link>
-            )}
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold tracking-tight text-ink truncate">
-                  {title || '1st-ep'}
-                </span>
-              </div>
-              {subtitle ? (
-                <p className="text-[11px] text-muted truncate">{subtitle}</p>
-              ) : (
-                <p className="text-[11px] text-muted truncate">
-                  3 นาทีจุดประกายความอยากรู้ใน LINE
-                </p>
-              )}
-            </div>
-          </div>
+          {backHref ? (
+            <Link href={backHref} aria-label="หน้าหลัก" className={`${HEADER_BUTTON} w-11`}>
+              <Home className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          ) : (
+            <Link href="/mission" aria-label="1st-ep หน้าหลัก" className="pressable h-11 w-11 shrink-0 overflow-hidden rounded-full">
+              <img src="/images/logo-192.png" alt="" width={44} height={44} className="h-full w-full object-cover" />
+            </Link>
+          )}
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               data-sfx="none"
               onClick={toggleSfx}
-              aria-label={sfxOn ? 'ปิดเสียงเอฟเฟก' : 'เปิดเสียงเอฟเฟก'}
-              title={sfxOn ? 'เสียงเอฟเฟก: เปิด' : 'เสียงเอฟเฟก: ปิด'}
-              className="w-8 h-8 rounded-full border border-line bg-white flex items-center justify-center text-muted hover:text-brand hover:border-brand transition-colors cursor-pointer shrink-0"
+              aria-label="เสียงเอฟเฟกต์"
+              aria-pressed={sfxOn}
+              className={`${HEADER_BUTTON} w-11`}
             >
               {sfxOn ? (
-                <Volume2 className="w-3.5 h-3.5 text-brand" />
+                <Volume2 className="h-5 w-5" aria-hidden="true" />
               ) : (
-                <VolumeX className="w-3.5 h-3.5 text-muted" />
+                <VolumeX className="h-5 w-5" aria-hidden="true" />
               )}
             </button>
-            {isMock ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(true);
-                    setHasUnreadSim(false);
-                  }}
-                  title="สไตล์การเรียนปัจจุบัน"
-                  className="inline-flex items-center gap-1 rounded-full bg-accent/15 border border-accent-line px-2.5 py-1 text-[11px] font-bold text-accent-ink hover:bg-accent/25 transition-colors cursor-pointer"
-                >
-                  <span>{VARK_BADGE_TEXT[activeVark]}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(true);
-                    setHasUnreadSim(false);
-                  }}
-                  aria-label="เปิดแชท LINE จำลอง"
-                  className="relative inline-flex items-center gap-1.5 rounded-full bg-brand text-white px-2.5 py-1 text-[11px] font-semibold hover:bg-brand-strong transition-colors cursor-pointer"
-                >
-                  <MessageSquare className="w-3.5 h-3.5 text-accent" />
-                  <span>แชท LINE</span>
-                  {hasUnreadSim && (
-                    <span className="w-2 h-2 rounded-full bg-brand" />
-                  )}
-                </button>
-              </>
-            ) : (
-              <span
-                title="สไตล์การเรียนปัจจุบัน"
-                className="inline-flex items-center gap-1 rounded-full bg-accent/15 border border-accent-line px-2.5 py-1 text-[11px] font-bold text-accent-ink"
+            {isMock && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(true);
+                  setHasUnreadSim(false);
+                }}
+                className={`${HEADER_BUTTON} gap-1.5 px-3 text-[13px] font-semibold`}
               >
-                <span>{VARK_BADGE_TEXT[activeVark]}</span>
-              </span>
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                <span>แชทจำลอง</span>
+                {hasUnreadSim && (
+                  <span className="h-2 w-2 rounded-full bg-accent">
+                    <span className="sr-only">มีข้อความใหม่</span>
+                  </span>
+                )}
+              </button>
             )}
           </div>
         </div>
+      </div>
+
+      <header className="on-brand rounded-b-[28px] bg-brand px-4 pb-6 pt-2 text-white">
+        <h1 className="line-clamp-3 break-words text-2xl font-bold leading-[1.35] text-balance">
+          {title || '1st-ep'}
+        </h1>
+        {/* The pen stroke under the name in the logo. */}
+        <svg viewBox="0 0 120 12" width="96" height="10" className="mt-1.5 block" aria-hidden="true">
+          <path d="M4 9 C 32 3, 78 2, 116 5" fill="none" stroke="var(--color-accent)" strokeWidth="6" strokeLinecap="round" />
+        </svg>
+        {subtitle && <p className="mt-2 text-[15px] leading-[1.65]">{subtitle}</p>}
+        {headerExtra}
       </header>
 
       {/* LIFF Init Diagnostic Banner (shown on inner routes when real LIFF init fails) */}
       {liffError && pathname !== '/' && (
         <div className="mx-4 mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 space-y-1.5">
           <div className="flex items-center gap-1.5 font-bold text-rose-800">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>เชื่อมต่อ LINE ไม่สำเร็จ</span>
           </div>
-          <p className="text-[11px] text-rose-700 leading-relaxed">
+          <p className="text-xs text-rose-700 leading-relaxed">
             กรุณาลองเปิดผ่านแอป LINE อีกครั้ง หรือรีเฟรชหน้านี้
           </p>
-          <details className="text-[11px] text-rose-800 pt-0.5">
+          <details className="text-xs text-rose-800 pt-0.5">
             <summary className="cursor-pointer font-semibold select-none">
               รายละเอียดทางเทคนิคเพิ่มเติม
             </summary>
@@ -275,12 +237,12 @@ export function AppShell({
 
       {/* Simulator Toast */}
       {toast && (
-        <div className="mx-4 mt-3 rounded-xl bg-brand text-white px-3.5 py-2 text-xs font-medium flex items-center justify-between shadow-md">
+        <div role="status" className="mx-4 mt-3 rounded-[14px] bg-ink text-white px-4 py-2 text-[13px] font-medium flex items-center justify-between">
           <span>{toast}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="text-zinc-400 hover:text-white ml-2 cursor-pointer"
+            className="min-h-11 min-w-11 -my-2 -mr-2 text-white/85 hover:text-white ml-2 cursor-pointer"
           >
             ปิด
           </button>
@@ -288,11 +250,10 @@ export function AppShell({
       )}
 
       {/* Main Content */}
-      <main className={`flex-1 px-4 py-5 ${showBottomNav ? 'pb-28' : 'pb-8'}`}>
+      <main className={`flex-1 px-4 pt-5 ${showBottomNav ? 'pb-[calc(var(--nav-space)+1.5rem)]' : 'pb-[calc(2rem+env(safe-area-inset-bottom))]'}`}>
         {children}
       </main>
 
-      {/* Fixed Floating Bottom Navigation */}
       {showBottomNav && <BottomNavBar />}
 
       {isMock && (

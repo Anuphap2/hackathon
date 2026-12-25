@@ -6,7 +6,8 @@ import { type StarAct, type StarMood } from './starActs';
 
 export type { StarAct, StarMood } from './starActs';
 
-const LOOPS_PER_ACT: Record<StarMood, number> = { idle: 2, celebrate: 3, thinking: 2, encourage: 2, sleepy: 1 };
+/** Every act ends within 5 seconds, so nothing keeps moving beside the text. */
+const LOOPS_PER_ACT: Record<StarMood, number> = { idle: 1, celebrate: 3, thinking: 1, encourage: 1, sleepy: 1 };
 
 export interface StarCharacterProps {
   mood?: StarMood;
@@ -16,6 +17,8 @@ export interface StarCharacterProps {
   className?: string;
   /** Pin one act (e.g. for the dev gallery). Omit to rotate through all 3. */
   act?: StarAct;
+  /** once: one act, then rest until tapped. loop: only while something is running. still: base pose. */
+  motion?: 'once' | 'loop' | 'still';
 }
 
 function getGrowthBadge(streakCount?: number): string | null {
@@ -32,12 +35,15 @@ export function StarCharacter({
   size = 'md',
   className = '',
   act,
+  motion = 'once',
 }: StarCharacterProps) {
   const uid = useId().replace(/:/g, '');
   const [booping, setBooping] = useState(false);
   const [autoAct, setAutoAct] = useState<StarAct>(1);
   const [loops, setLoops] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [actDone, setActDone] = useState(false);
+  const resting = !act && (motion === 'still' || (motion === 'once' && actDone));
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -51,7 +57,16 @@ export function StarCharacter({
   useEffect(() => {
     setAutoAct(1);
     setLoops(0);
-  }, [mood]);
+    setActDone(false);
+  }, [mood, speech]);
+
+  // pick a different act at random so the order does not feel scripted
+  const pickNextAct = useCallback(() => {
+    setAutoAct((cur) => {
+      const options = ([1, 2, 3] as StarAct[]).filter((a) => a !== cur);
+      return options[Math.floor(Math.random() * options.length)];
+    });
+  }, []);
 
   const handleLoop = useCallback(
     (e: React.AnimationEvent<SVGSVGElement>) => {
@@ -63,13 +78,10 @@ export function StarCharacter({
         return;
       }
       setLoops(0);
-      // pick a different act at random so the order does not feel scripted
-      setAutoAct((cur) => {
-        const options = ([1, 2, 3] as StarAct[]).filter((a) => a !== cur);
-        return options[Math.floor(Math.random() * options.length)];
-      });
+      if (motion === 'loop') pickNextAct();
+      else setActDone(true);
     },
-    [act, reduceMotion, booping, loops, mood],
+    [act, reduceMotion, booping, loops, mood, motion, pickNextAct],
   );
 
   const currentAct: StarAct = act ?? autoAct;
@@ -83,7 +95,12 @@ export function StarCharacter({
 
   const handleBoop = () => {
     setBooping(true);
-    window.setTimeout(() => setBooping(false), 450);
+    setLoops(0);
+    setActDone(false);
+    window.setTimeout(() => {
+      setBooping(false);
+      pickNextAct();
+    }, 450);
   };
 
   return (
@@ -92,10 +109,10 @@ export function StarCharacter({
         type="button"
         onClick={handleBoop}
         aria-label="แตะน้องดาวเพื่อนคู่เรียน"
-        className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
+        className="shrink-0 cursor-pointer"
       >
         <svg
-          className={`star-svg ${sizeClass} ${animClass} act-${currentAct} ${booping ? 'boop-active' : ''}`}
+          className={`star-svg ${sizeClass} ${animClass} act-${currentAct} ${booping ? 'boop-active' : resting ? 'is-resting' : ''}`}
           onAnimationIteration={handleLoop}
           data-act={currentAct}
           viewBox="0 0 400 400"
@@ -174,7 +191,7 @@ export function StarCharacter({
             )}
           </g>
 
-          <ellipse id="ground-shadow" cx="200" cy="350" rx="68" ry="11" fill="#3A00F8" opacity="0.14" />
+          <ellipse id="ground-shadow" cx="200" cy="350" rx="68" ry="11" fill="#3A00F8" fillOpacity="0.14" />
 
           <g id="character-root">
             <g id="left-foot">
@@ -345,19 +362,19 @@ export function StarCharacter({
       {(speech || growthBadge) && (
         <div
           key={speech}
-          className="star-bubble relative min-w-0 flex-1 rounded-2xl border border-line bg-white px-3.5 py-2.5 shadow-sm space-y-1"
+          className="star-bubble relative min-w-0 flex-1 rounded-2xl border border-line bg-white px-3.5 py-2.5 space-y-1"
         >
           <span
             aria-hidden="true"
             className="absolute -left-[7px] top-1/2 -translate-y-1/2 h-3 w-3 rotate-45 border-b border-l border-line bg-white"
           />
           {growthBadge && (
-            <span className="relative inline-block rounded-full bg-brand/10 text-brand px-2.5 py-0.5 text-[10px] font-bold">
+            <span className="relative block text-[13px] font-bold text-brand-strong">
               {growthBadge}
             </span>
           )}
           {speech && (
-            <p className="relative text-xs text-ink leading-relaxed font-medium">
+            <p className="relative text-[15px] leading-[1.6] text-ink text-pretty">
               {speech}
             </p>
           )}

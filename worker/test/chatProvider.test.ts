@@ -208,3 +208,40 @@ test('OpenRouter mandatory-reasoning models (meta/muse-*) use minimal effort and
   const orBody = bodies.find((b) => b.includes('meta/muse-spark-1.3-contributor')) ?? '';
   assert.ok(orBody.includes('"effort":"minimal"'), 'meta/muse-* should default to minimal reasoning effort');
 });
+
+test('OPENROUTER_PROVIDER pins every OpenRouter call to those hosts, and is absent when unset', async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  const mockFetch: typeof fetch = async (input, init) => {
+    if (String(input).includes('openrouter.ai')) bodies.push(JSON.parse(String(init?.body)));
+    return new Response('{}', { status: 500 });
+  };
+  const run = async (hosts?: string) => {
+    bodies.length = 0;
+    const env = {
+      OPENROUTER_API_KEY: 'or-key',
+      OPENROUTER_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
+      ...(hosts ? { OPENROUTER_PROVIDER: hosts } : {})
+    };
+    const route = routeCurriculum({ topicId: 'sleep-quality-101', varkMode: 'R' });
+    await fillMissionTags(route, { env, fetchImpl: mockFetch });
+    await auditProofSubmissionAsync(
+      {
+        userHash: 'u_pin',
+        missionId: 'm_pin',
+        topicTitle: 'การนอน',
+        templateType: 'read',
+        varkMode: 'R',
+        summaryText: 'จะวางจอก่อนนอน 30 นาที เพราะแสงสีฟ้าทำให้หลับยาก'
+      },
+      { env, fetchImpl: mockFetch }
+    );
+    return bodies.map((body) => body.provider);
+  };
+
+  const pinned = await run(' deepinfra/fp8 , fireworks ');
+  assert.ok(pinned.length >= 2);
+  for (const provider of pinned) {
+    assert.deepEqual(provider, { order: ['deepinfra/fp8', 'fireworks'], allow_fallbacks: false });
+  }
+  assert.ok((await run()).every((provider) => provider === undefined));
+});

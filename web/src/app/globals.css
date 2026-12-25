@@ -31,6 +31,66 @@
   --color-accent-line: #E6DD00;
   --color-line-green: #06C755;
   --color-line-green-strong: #05A847;
+  --color-brand-soft-line: #CFC4FF;
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Motion durations by purpose: press < hover < state change < travel. */
+:root {
+  --dur-press: 120ms;
+  --dur-hover: 180ms;
+  --dur-state: 260ms;
+  --dur-travel: 700ms;
+  /* Height of the docked bottom menu, for anything that sits above it. */
+  --nav-space: calc(3.75rem + 1px + env(safe-area-inset-bottom));
+}
+
+@layer base {
+  a[href], button, summary, select, label:has(input[type='checkbox'], input[type='radio']),
+  input[type='checkbox'], input[type='radio'] {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: not-allowed;
+  }
+  a:focus-visible, button:focus-visible, summary:focus-visible, input[type='checkbox']:focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 14px;
+  }
+}
+
+/* The yellow pen from the logo. It marks one thing only: what the learner picked, or where they are. */
+.marker {
+  background: linear-gradient(var(--color-accent), var(--color-accent)) no-repeat 0 85% / 100% 48%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .marker { animation: marker-draw var(--dur-state) var(--ease-out-soft); }
+}
+@keyframes marker-draw {
+  from { background-size: 0 48%; }
+}
+
+/* Shared press feedback: add to every tappable control. */
+.pressable {
+  touch-action: manipulation;
+  transition:
+    transform var(--dur-press) var(--ease-out-soft),
+    box-shadow var(--dur-hover) var(--ease-out-soft),
+    background-color var(--dur-hover) linear,
+    border-color var(--dur-hover) linear;
+}
+.pressable:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+}
+.pressable:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+.on-brand :focus-visible {
+  outline-color: #FFFFFF;
 }
 
 :root {
@@ -49,7 +109,7 @@ html,
 body {
   background-color: var(--bg-paper);
   color: var(--ink-primary);
-  font-family: var(--font-noto-thai), var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-anuphan), 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
 }
 
 @keyframes gentle-shake {
@@ -209,6 +269,8 @@ body {
 .star-svg .fx-pop { transform-box: fill-box; transform-origin: center; animation: fxPopAnim 1.4s ease-in-out infinite; }
 .star-svg .fx-pop-delay { transform-box: fill-box; transform-origin: center; animation: fxPopAnim 1.4s ease-in-out 0.45s infinite; }
 .star-svg .fx-float { animation: fxFloatAnim 2.2s ease-in-out infinite; }
+/* The star performs one act, then holds the mood's base pose until it is tapped. */
+.star-svg.is-resting * { animation: none !important; }
 
 /* idle keyframes */
 @keyframes idleBreathe {
@@ -560,6 +622,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pressable, .pressable:active:not(:disabled) { transition: none; transform: none; }
   .star-bubble { animation: none; }
   .star-svg * {
     animation: none !important;

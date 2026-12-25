@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, ChevronRight, FileText } from 'lucide-react';
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/LessonStages';
 
 interface PdpaConsentFlexCardProps {
   onAccept: () => void;
@@ -13,29 +13,29 @@ export function PdpaConsentFlexCard({
   onViewPolicy,
 }: PdpaConsentFlexCardProps) {
   return (
-    <div className="w-full rounded-[22px] overflow-hidden shadow-md bg-white border border-[#E5E7F5]">
+    <div className="w-full overflow-hidden rounded-[20px] border border-line bg-white">
+      {/* The picture holds the whole notice, so the alt text repeats it for screen readers. */}
       <img
         src="/images/pdpa-consent.png"
-        alt="ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep"
-        className="w-full h-auto block select-none"
+        width={1024}
+        height={1024}
+        alt="ขอความยินยอมใช้ข้อมูลส่วนบุคคล ข้อมูลที่เก็บ: บัญชี LINE เช่น User ID, ผลแบบทดสอบสไตล์การเรียนรู้, ข้อมูลการเรียนและผลงาน ใช้เพื่อปรับบทเรียนให้เหมาะกับคุณ ติดตามความก้าวหน้าและสะสมผลงาน และพัฒนาบริการ เก็บไว้สูงสุด 90 วัน ดูรายละเอียดนโยบาย จัดการหรือลบข้อมูลได้ทุกเมื่อ"
+        className="block h-auto w-full select-none"
       />
-      <div className="px-3.5 pb-3.5 pt-2.5 bg-white space-y-2 border-t border-[#F0EFFB]">
+      <div className="space-y-2 border-t border-line p-3">
         <button
           type="button"
           onClick={onAccept}
-          className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#3A00F8] hover:bg-[#2900CC] active:opacity-90 text-white px-4 py-2.5 text-xs font-bold shadow-xs transition-colors cursor-pointer"
+          className={PRIMARY_BUTTON}
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>ยินยอมและดำเนินการต่อ</span>
-          <ChevronRight className="w-4 h-4 shrink-0" />
+          ยินยอมและไปต่อ
         </button>
         <button
           type="button"
           onClick={onViewPolicy}
-          className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F4F5FB] hover:bg-[#ECEAF8] border border-[#D3CFF4] text-[#3A00F8] px-4 py-2 text-[11px] font-semibold transition-colors cursor-pointer"
+          className={SECONDARY_BUTTON}
         >
-          <FileText className="w-3.5 h-3.5 shrink-0" />
-          <span>อ่านรายละเอียดนโยบายความเป็นส่วนตัว (PDPA)</span>
+          อ่านนโยบายความเป็นส่วนตัว
         </button>
       </div>
     </div>

@@ -1,33 +1,28 @@
 import type { Metadata } from 'next';
-import { Noto_Sans_Thai, Plus_Jakarta_Sans } from 'next/font/google';
+import { Anuphan } from 'next/font/google';
 import './globals.css';
 
-const notoSansThai = Noto_Sans_Thai({
+const anuphan = Anuphan({
   subsets: ['thai', 'latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-noto-thai',
+  variable: '--font-anuphan',
   display: 'swap',
 });
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-plus-jakarta',
-  display: 'swap',
-});
+const APP_TITLE = '1st-ep เรียนเรื่องใหม่ใน 3 นาที';
+const APP_DESCRIPTION = 'เลือกเรื่องที่สงสัย เรียนสั้น ๆ เล่นเกมทวน แล้วสรุปด้วยคำของตัวเอง เปิดได้จาก LINE';
 
 export const metadata: Metadata = {
-  title: '1st-ep — เพื่อนคู่เรียน 3 นาทีใน LINE OA',
-  description:
-    '3 Minutes to Spark Curiosity — LINE MINI App with Reply-Only OA, VARK adaptive experiences, and Next Curiosity discovery paths.',
+  title: { default: APP_TITLE, template: '%s | 1st-ep' },
+  description: APP_DESCRIPTION,
   icons: {
-    icon: '/images/logo.png',
-    apple: '/images/logo.png',
+    icon: '/images/logo-192.png',
+    apple: '/images/logo-192.png',
   },
   openGraph: {
-    title: '1st-ep — เพื่อนคู่เรียน 3 นาทีใน LINE OA',
-    description: 'ใช้เวลาเพียง 3 นาที จุดประกายความอยากรู้จนอยากไปเรียนรู้ต่อด้วยตัวเอง',
-    images: ['/images/banner.png'],
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    images: ['/images/banner.jpg'],
   },
 };
 
@@ -37,13 +32,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="th"
-      className={`${notoSansThai.variable} ${plusJakartaSans.variable}`}
-    >
-      <body className="min-h-dvh bg-page text-ink antialiased">
-        {children}
-      </body>
+    <html lang="th" className={anuphan.variable}>
+      <body className="min-h-dvh bg-page text-ink antialiased">{children}</body>
     </html>
   );
 }

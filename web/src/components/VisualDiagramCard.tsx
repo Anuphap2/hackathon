@@ -1,49 +1,41 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import {
-  ArrowDown,
-  GitBranch,
-  Network,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowDown, GitBranch, Network } from 'lucide-react';
 import type {
   AnimationStep,
   DiagramNode,
   MissionTagPayload,
   VisualDiagram,
 } from '@/lib/api';
+import { LESSON_CARD } from '@/components/LessonStages';
 
 interface VisualDiagramCardProps {
   mission: MissionTagPayload;
   animationSteps?: AnimationStep[];
 }
 
-const ROLE_META: Record<
-  DiagramNode['role'],
-  { label: string; chipClass: string; activeBorder: string }
-> = {
-  trigger: {
-    label: 'จุดเริ่ม',
-    chipClass: 'bg-brand/10 text-brand-strong border-brand-line',
-    activeBorder: 'border-brand ring-2 ring-brand/20',
-  },
-  core: {
-    label: 'แก่นหลัก',
-    chipClass: 'bg-accent-tint text-accent-ink border-accent-line',
-    activeBorder: 'border-brand ring-2 ring-brand/25',
-  },
-  process: {
-    label: 'กลไก',
-    chipClass: 'bg-surface-2 text-ink border-line',
-    activeBorder: 'border-brand ring-2 ring-brand/20',
-  },
-  outcome: {
-    label: 'ผลลัพธ์',
-    chipClass: 'bg-brand text-white border-brand',
-    activeBorder: 'border-brand ring-2 ring-brand/25',
-  },
+const ROLE_LABEL: Record<DiagramNode['role'], string> = {
+  trigger: 'จุดเริ่ม',
+  core: 'แก่นหลัก',
+  process: 'กลไก',
+  outcome: 'ผลลัพธ์',
 };
+
+const MAX_HUB_NODES = 5;
+
+/** Where each line from the centre ends, in percent of the map. */
+function hubLineEnds(count: number) {
+  const centerY = count > 4 ? 37 : 50;
+  const ends = [
+    { x: 25, y: 12 },
+    { x: 75, y: 12 },
+    { x: count === 3 ? 50 : 25, y: count > 4 ? 63 : 88 },
+    { x: 75, y: count > 4 ? 63 : 88 },
+    { x: 50, y: 90 },
+  ];
+  return { centerY, ends: ends.slice(0, count) };
+}
 
 function buildFallbackDiagram(
   mission: MissionTagPayload,
@@ -65,8 +57,8 @@ function buildFallbackDiagram(
     }));
     return {
       diagramType: 'flow',
-      title: `แผนภาพความเชื่อมโยง: ${title}`,
-      centerLabel: title.slice(0, 24),
+      title: 'แต่ละส่วนเชื่อมกันอย่างไร',
+      centerLabel: title,
       nodes,
       edges,
     };
@@ -74,8 +66,8 @@ function buildFallbackDiagram(
 
   return {
     diagramType: 'flow',
-    title: `แผนภาพความเชื่อมโยง: ${title}`,
-    centerLabel: title.slice(0, 24),
+    title: 'แต่ละส่วนเชื่อมกันอย่างไร',
+    centerLabel: title,
     nodes: [
       {
         id: 'n1',
@@ -125,265 +117,127 @@ export function VisualDiagramCard({
   const activeNode =
     diagram.nodes.find((n) => n.id === selectedNodeId) || diagram.nodes[0];
 
-  const hubPositions = [
-    { x: 75, y: 42 },
-    { x: 245, y: 42 },
-    { x: 75, y: 168 },
-    { x: 245, y: 168 },
-    { x: 160, y: 192 },
-  ];
+  const hubNodes = diagram.nodes.slice(0, MAX_HUB_NODES);
+  const hubLines = hubLineEnds(hubNodes.length);
+  const nodeButtonClass = (isSelected: boolean) =>
+    isSelected
+      ? 'border-brand bg-brand text-white'
+      : 'border-line bg-white text-ink hover:border-brand-soft-line';
+
+  const renderHubNode = (node: DiagramNode, idx: number) => {
+    const isSelected = node.id === activeNode?.id;
+    const isAloneInRow = idx >= 2 && idx % 2 === 0 && idx === hubNodes.length - 1;
+    return (
+      <button
+        key={node.id}
+        type="button"
+        aria-pressed={isSelected}
+        onClick={() => setSelectedNodeId(node.id)}
+        className={`pressable min-h-[60px] rounded-2xl border-[1.5px] px-3 py-2 text-center text-[13px] font-semibold leading-normal cursor-pointer ${
+          isAloneInRow ? 'col-span-2 mx-auto w-1/2' : ''
+        } ${nodeButtonClass(isSelected)}`}
+      >
+        {idx + 1}. {node.label}
+      </button>
+    );
+  };
 
   return (
-    <section className="bg-white rounded-2xl p-4 border border-line shadow-xs space-y-3.5">
-      {/* Header + Diagram Mode Switcher */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-xs font-bold text-ink flex items-center gap-1.5">
-            <Network className="w-4 h-4 text-brand shrink-0" />
-            <span className="truncate">{diagram.title}</span>
-          </div>
-          <p className="text-[11px] text-muted mt-0.5">
-            แตะที่แต่ละกล่องในแผนภาพเพื่อดูคำอธิบายเชื่อมโยง
-          </p>
-        </div>
-
-        <div
-          className="inline-flex rounded-xl bg-surface-2 p-0.5 border border-line shrink-0"
-          role="group"
-          aria-label="สลับมุมมองแผนภาพ"
-        >
-          <button
-            type="button"
-            onClick={() => setViewMode('flow')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
-              viewMode === 'flow'
-                ? 'bg-white text-brand-strong shadow-2xs'
-                : 'text-muted-strong hover:text-ink'
-            }`}
-          >
-            <GitBranch className="w-3 h-3" />
-            <span>Flow</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('hub')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
-              viewMode === 'hub'
-                ? 'bg-white text-brand-strong shadow-2xs'
-                : 'text-muted-strong hover:text-ink'
-            }`}
-          >
-            <Network className="w-3 h-3" />
-            <span>Mind Map</span>
-          </button>
-        </div>
+    <section className={`${LESSON_CARD} space-y-4`}>
+      <div>
+        <h3 className="text-base font-semibold leading-normal text-ink">{diagram.title}</h3>
+        <p className="text-[13px] text-muted-strong">แตะแต่ละส่วนเพื่ออ่านคำอธิบาย</p>
       </div>
 
-      {/* VIEW 1: Flowchart / Cause-Effect Connected Diagram */}
+      <div role="group" aria-label="เลือกแบบแผนภาพ" className="grid grid-cols-2 gap-2">
+        {(
+          [
+            { id: 'flow', label: 'ตามลำดับ', icon: GitBranch },
+            { id: 'hub', label: 'แผนที่ความคิด', icon: Network },
+          ] as const
+        ).map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={viewMode === id}
+            onClick={() => setViewMode(id)}
+            className={`pressable inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[14px] px-3 text-[13px] font-semibold cursor-pointer ${
+              viewMode === id ? 'bg-brand-tint text-brand-strong' : 'text-muted-strong hover:bg-surface-2'
+            }`}
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+
       {viewMode === 'flow' ? (
-        <div className="bg-surface rounded-xl border border-line p-3 space-y-1.5">
+        <ol className="lesson-fade">
           {diagram.nodes.map((node, idx) => {
             const isSelected = node.id === activeNode?.id;
-            const roleMeta = ROLE_META[node.role] || ROLE_META.process;
-            const edgeOut =
-              diagram.edges.find((e) => e.from === node.id) ||
-              (idx < diagram.nodes.length - 1
-                ? { from: node.id, to: diagram.nodes[idx + 1].id }
-                : undefined);
-
+            const edgeLabel = diagram.edges.find((edge) => edge.from === node.id)?.label;
             return (
-              <React.Fragment key={node.id}>
+              <li key={node.id}>
                 <button
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedNodeId(node.id)}
-                  className={`w-full text-left rounded-xl border bg-white p-3 transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
-                    isSelected
-                      ? roleMeta.activeBorder
-                      : 'border-line hover:border-brand/40'
-                  }`}
+                  className={`pressable flex min-h-[52px] w-full items-center gap-3 rounded-2xl border-[1.5px] px-4 py-2 text-left cursor-pointer ${nodeButtonClass(isSelected)}`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                        isSelected
-                          ? 'bg-brand text-white'
-                          : 'bg-surface-2 text-ink'
-                      }`}
-                    >
-                      {idx + 1}
-                    </span>
-                    <span className="text-xs font-bold text-ink leading-snug">
-                      {node.label}
-                    </span>
-                  </div>
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold shrink-0 ${roleMeta.chipClass}`}
-                  >
-                    {roleMeta.label}
+                  <span className="text-[15px] font-bold">{idx + 1}</span>
+                  <span className="min-w-0 flex-1 text-[15px] font-semibold leading-normal">{node.label}</span>
+                  <span className={`shrink-0 text-xs ${isSelected ? 'text-white' : 'text-muted-strong'}`}>
+                    {ROLE_LABEL[node.role] ?? ROLE_LABEL.process}
                   </span>
                 </button>
-
-                {edgeOut && idx < diagram.nodes.length - 1 && (
-                  <div className="flex items-center justify-center gap-1.5 py-0.5 text-[10px] font-semibold text-brand-strong">
-                    <ArrowDown className="w-3.5 h-3.5 text-brand" />
-                    {edgeOut.label && (
-                      <span className="rounded-full bg-brand/8 border border-brand-line px-2 py-0.5">
-                        {edgeOut.label}
-                      </span>
-                    )}
-                  </div>
+                {idx < diagram.nodes.length - 1 && (
+                  <p className="flex items-center justify-center gap-1.5 py-1.5 text-xs text-muted-strong">
+                    <ArrowDown className="h-4 w-4 text-brand" aria-hidden="true" />
+                    {edgeLabel}
+                  </p>
                 )}
-              </React.Fragment>
+              </li>
             );
           })}
-        </div>
+        </ol>
       ) : (
-        /* VIEW 2: Interactive SVG Mind-Map / Hub Diagram */
-        <div className="bg-surface rounded-xl border border-line p-3 space-y-2.5">
-          <div className="relative w-full">
-            <svg
-              viewBox="0 0 320 210"
-              className="w-full h-auto block"
-              role="img"
-              aria-label={diagram.title}
-            >
-              <defs>
-                <marker
-                  id="diagram-arrow"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="5"
-                  markerHeight="5"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--color-brand)" />
-                </marker>
-              </defs>
-
-              {/* Radial Connectors from Center (160, 105) to Nodes */}
-              {diagram.nodes.slice(0, 5).map((node, idx) => {
-                const pos = hubPositions[idx] || hubPositions[0];
-                const isSelected = node.id === activeNode?.id;
-                return (
-                  <line
-                    key={`line-${node.id}`}
-                    x1="160"
-                    y1="105"
-                    x2={pos.x}
-                    y2={pos.y}
-                    stroke={isSelected ? 'var(--color-brand)' : 'var(--color-brand-line)'}
-                    strokeWidth={isSelected ? 2.5 : 1.75}
-                    strokeDasharray={isSelected ? undefined : '4 3'}
-                    markerEnd="url(#diagram-arrow)"
-                  />
-                );
-              })}
-
-              {/* Center Hub Circle */}
-              <g>
-                <rect
-                  x="105"
-                  y="83"
-                  width="110"
-                  height="44"
-                  rx="14"
-                  fill="var(--color-brand)"
-                />
-                <text
-                  x="160"
-                  y="109"
-                  textAnchor="middle"
-                  fill="#FFFFFF"
-                  fontSize="10.5"
-                  fontWeight="700"
-                >
-                  {(diagram.centerLabel || diagram.title).slice(0, 18)}
-                </text>
-              </g>
-
-              {/* Surrounding Interactive Nodes */}
-              {diagram.nodes.slice(0, 5).map((node, idx) => {
-                const pos = hubPositions[idx] || hubPositions[0];
-                const isSelected = node.id === activeNode?.id;
-                const boxW = 124;
-                const boxH = 42;
-                return (
-                  <g
-                    key={node.id}
-                    onClick={() => setSelectedNodeId(node.id)}
-                    className="cursor-pointer"
-                  >
-                    <rect
-                      x={pos.x - boxW / 2}
-                      y={pos.y - boxH / 2}
-                      width={boxW}
-                      height={boxH}
-                      rx="11"
-                      fill={isSelected ? 'var(--color-accent-tint)' : '#FFFFFF'}
-                      stroke={isSelected ? 'var(--color-brand)' : 'var(--color-line-strong)'}
-                      strokeWidth={isSelected ? 2 : 1.2}
-                    />
-                    <text
-                      x={pos.x}
-                      y={pos.y - 3}
-                      textAnchor="middle"
-                      fill="var(--color-brand-strong)"
-                      fontSize="8.5"
-                      fontWeight="700"
-                    >
-                      {`${idx + 1}. ${(ROLE_META[node.role] || ROLE_META.process).label}`}
-                    </text>
-                    <text
-                      x={pos.x}
-                      y={pos.y + 11}
-                      textAnchor="middle"
-                      fill="var(--color-ink)"
-                      fontSize="9.5"
-                      fontWeight="700"
-                    >
-                      {node.label.length > 17
-                        ? `${node.label.slice(0, 16)}…`
-                        : node.label}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-
-          {/* Node quick-select pills for accessibility & small-screen precision */}
-          <div className="flex flex-wrap gap-1.5">
-            {diagram.nodes.map((node, idx) => {
-              const isSelected = node.id === activeNode?.id;
-              return (
-                <button
-                  key={node.id}
-                  type="button"
-                  onClick={() => setSelectedNodeId(node.id)}
-                  className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'bg-brand text-white'
-                      : 'bg-white border border-line text-ink hover:border-brand/50'
-                  }`}
-                >
-                  {idx + 1}. {node.label}
-                </button>
-              );
-            })}
+        <div className="lesson-fade relative">
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 h-full w-full"
+            aria-hidden="true"
+          >
+            {hubLines.ends.map((end, idx) => (
+              <line
+                key={hubNodes[idx].id}
+                x1="50"
+                y1={hubLines.centerY}
+                x2={end.x}
+                y2={end.y}
+                stroke={
+                  hubNodes[idx].id === activeNode?.id ? 'var(--color-brand)' : 'var(--color-brand-line)'
+                }
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+          </svg>
+          <div className="relative grid grid-cols-2 gap-x-3 gap-y-6">
+            {hubNodes.slice(0, 2).map((node, idx) => renderHubNode(node, idx))}
+            <p className="col-span-2 mx-auto flex min-h-[44px] max-w-[85%] items-center rounded-3xl bg-brand-tint px-4 py-2 text-center text-[13px] font-bold leading-normal text-brand-strong">
+              {diagram.centerLabel || diagram.title}
+            </p>
+            {hubNodes.slice(2).map((node, idx) => renderHubNode(node, idx + 2))}
           </div>
         </div>
       )}
 
-      {/* Selected Node Explanation Callout */}
       {activeNode && (
-        <div className="rounded-xl bg-brand/6 border border-brand-line p-3 flex items-start gap-2.5">
-          <Sparkles className="w-4 h-4 text-brand shrink-0 mt-0.5" />
-          <div className="min-w-0 space-y-0.5">
-            <span className="text-[11px] font-bold text-brand-strong block">
-              {activeNode.label} ({(ROLE_META[activeNode.role] || ROLE_META.process).label})
-            </span>
-            <p className="text-xs text-ink leading-relaxed">{activeNode.detail}</p>
+        <div aria-live="polite" className="border-t border-line pt-3">
+          <div key={activeNode.id} className="lesson-fade">
+            <h4 className="text-base font-semibold leading-normal text-ink">{activeNode.label}</h4>
+            <p className="mt-1 text-[15px] leading-[1.65] text-ink-2">{activeNode.detail}</p>
           </div>
         </div>
       )}

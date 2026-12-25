@@ -207,13 +207,15 @@ export async function initLiff(): Promise<LiffInitResult> {
           };
         }
 
+        console.warn(
+          'LINE Login rejects an http:// redirectUri (400 invalid url). Open the app through an HTTPS tunnel and set that address as the Endpoint URL and Callback URL in LINE Developers Console.'
+        );
         return {
           userHash: '',
           displayName: '',
           isMock: false,
           needsHttpsForRealLine: true,
-          error:
-            'LINE Login / LIFF ปฏิเสธ redirectUri แบบ http://localhost:3000 (400 Bad Request: invalid url) — ต้องเปิดผ่าน HTTPS และตั้ง Endpoint URL / Callback URL ใน LINE Developers Console',
+          error: 'เข้าสู่ระบบ LINE ได้เฉพาะลิงก์ที่ขึ้นต้นด้วย https',
         };
       }
 
@@ -246,16 +248,13 @@ export async function initLiff(): Promise<LiffInitResult> {
         isMock: false,
       };
     } catch (err) {
-      const errMsg =
-        err instanceof Error
-          ? err.message
-          : 'ไม่สามารถเริ่มต้น LINE LIFF SDK ได้';
+      console.error('LIFF init failed', err);
       return {
         userHash: '',
         displayName: '',
         isMock: false,
         needsHttpsForRealLine: window.location.protocol !== 'https:',
-        error: errMsg,
+        error: 'ลองปิดแล้วเปิดใหม่จากแอป LINE',
       };
     }
   }
@@ -349,17 +348,14 @@ export async function sendLiffMessages(
       return {
         ok: false,
         mode: 'liff_external',
-        error:
-          'liff.sendMessages() ใช้ได้เฉพาะเมื่อเปิดผ่านแอป LINE (liff.line.me)',
+        error: 'ส่งเข้าแชทได้เฉพาะตอนเปิดจากแอป LINE',
       };
     } catch (err) {
+      console.error('LIFF sendMessages failed', err);
       return {
         ok: false,
         mode: 'liff',
-        error:
-          err instanceof Error
-            ? err.message
-            : 'ส่งข้อความผ่าน LINE LIFF ไม่สำเร็จ',
+        error: 'ยังส่งเข้า LINE ไม่ได้ ลองอีกครั้งนะ',
       };
     }
   }
@@ -367,7 +363,7 @@ export async function sendLiffMessages(
   const simMessages = messages.map((msg, idx) => normalizeToSimMessage(msg, idx));
   appendSimulatorMessages(simMessages, {
     openDrawer: true,
-    toast: 'ส่งการ์ดเข้า LINE OA Simulator แล้ว (0 Push Quota)',
+    toast: 'ส่งการ์ดเข้าแชทจำลองแล้ว',
   });
 
   return { ok: true, mode: 'simulator' };
@@ -393,11 +389,11 @@ export function closeLiffWindow(): void {
         id: `sys_${Date.now()}`,
         sender: 'system',
         type: 'text',
-        text: 'ปิดหน้าต่าง LIFF (Simulator Mode) — ดูการ์ดที่ส่งได้ที่แชทด้านบน',
+        text: 'กลับมาที่แชทแล้ว การ์ดที่ส่งอยู่ด้านบน',
         timestamp: new Date().toISOString(),
       },
     ],
-    { openDrawer: true, toast: 'จำลองการปิดหน้าต่าง LIFF แล้ว' }
+    { openDrawer: true, toast: 'กลับมาที่แชทจำลองแล้ว' }
   );
 }
 
@@ -424,10 +420,13 @@ export function clearActiveMission(): void {
 
 export function clearAllLocalData(): string {
   if (!isBrowser()) return isLiffConfigured() ? '' : 'u_demo_ssr';
-  window.localStorage.removeItem(USER_HASH_KEY);
-  window.localStorage.removeItem(DISPLAY_NAME_KEY);
-  window.localStorage.removeItem(SIM_MESSAGES_KEY);
-  window.sessionStorage.removeItem(ACTIVE_MISSION_KEY);
+  // Everything about the learner goes; the LINE sign-in and device settings stay.
+  const keep = [LIFF_ID_TOKEN_KEY, LIFF_ACCESS_TOKEN_KEY, DEMO_PREVIEW_KEY, 'sparkstep_sfx_enabled'];
+  for (const store of [window.localStorage, window.sessionStorage]) {
+    for (const key of Object.keys(store)) {
+      if (/^(sparkstep|lesson)_/.test(key) && !keep.includes(key)) store.removeItem(key);
+    }
+  }
   if (isRealLiffActive()) {
     emitSimUpdate();
     return '';

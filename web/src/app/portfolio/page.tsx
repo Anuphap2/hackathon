@@ -1,36 +1,25 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Award,
-  CheckCircle2,
-  Compass,
-  Flame,
-  Loader2,
-  Send,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+import { ArrowRight, ChevronDown, Flame, Loader2, RefreshCw, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import {
+  LESSON_CARD,
+  PRIMARY_BUTTON,
+  SECONDARY_BUTTON,
+  TEXT_BUTTON,
+} from '@/components/LessonStages';
 import { StarCharacter } from '@/components/StarCharacter';
 import type { ProofArtifact, TemplateType, VarkMode } from '@/lib/api';
-import { deleteUser, getPortfolio } from '@/lib/api';
+import { deleteUser, displaySummary, getPortfolio } from '@/lib/api';
 import {
   clearAllLocalData,
   initLiff,
   sendLiffMessages,
 } from '@/lib/liff-client';
-
-const VARK_LABELS: Record<VarkMode, string> = {
-  V: 'V · สายดูภาพ',
-  A: 'A · สายฟังเล่า',
-  R: 'R · สายอ่านสรุป',
-  K: 'K · สายลองทำจริง',
-};
+import '@/app/lesson.css';
 
 const TEMPLATE_LABELS: Record<TemplateType, string> = {
   matching: 'เกมจับคู่',
@@ -56,6 +45,18 @@ export default function PortfolioPage() {
   const [error, setError] = useState<string | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [sending, setSending] = useState<string | null>(null);
+  const [sendResult, setSendResult] = useState<{ id: string; ok: boolean; text: string } | null>(null);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+
+  // showModal keeps focus inside, closes on Escape and returns focus afterwards.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (showDeleteModal && !dialog.open) dialog.showModal();
+    if (!showDeleteModal && dialog.open) dialog.close();
+  }, [showDeleteModal]);
 
   const loadData = useCallback(async (hash: string) => {
     setLoading(true);
@@ -66,7 +67,7 @@ export default function PortfolioPage() {
       setStats(data.stats);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'ไม่สามารถโหลดคลังสรุปการเรียนได้'
+        err instanceof Error ? err.message : 'ยังเปิดคลังผลงานไม่ได้ ลองอีกครั้งนะ'
       );
     } finally {
       setLoading(false);
@@ -75,7 +76,9 @@ export default function PortfolioPage() {
 
   useEffect(() => {
     initLiff().then((res) => {
-      if (res.error || res.redirecting || !res.userHash) {
+      if (res.redirecting) return;
+      if (res.error || !res.userHash) {
+        setError('ยังเชื่อมกับ LINE ไม่ได้ ลองเปิดใหม่อีกครั้งนะ');
         setLoading(false);
         return;
       }
@@ -84,270 +87,216 @@ export default function PortfolioPage() {
     });
   }, [loadData]);
 
-  const handleSendFlexCard = async (flexMessage: Record<string, unknown>) => {
-    const res = await sendLiffMessages([flexMessage]);
-    if (!res.ok && res.error) {
-      setError(res.error);
-    }
+  const handleSendFlexCard = async (artifact: ProofArtifact) => {
+    setSending(artifact.id);
+    setSendResult(null);
+    const res = await sendLiffMessages([artifact.flexMessage]);
+    setSendResult({
+      id: artifact.id,
+      ok: res.ok,
+      text: res.ok ? 'ส่งเข้าแชท LINE แล้ว' : res.error || 'ยังส่งไม่ได้ ลองอีกครั้งนะ',
+    });
+    setSending(null);
   };
 
   const handleConfirmDelete = async () => {
     if (!userHash || deleting) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       await deleteUser(userHash);
       clearAllLocalData();
       setShowDeleteModal(false);
       router.push('/onboarding');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'ลบข้อมูลไม่สำเร็จ กรุณาลองใหม่'
+      setDeleteError(
+        err instanceof Error ? err.message : 'ยังลบข้อมูลไม่ได้ ลองอีกครั้งนะ'
       );
       setDeleting(false);
     }
   };
 
+  const hasArtifacts = artifacts.length > 0;
+
   return (
-    <AppShell
-      title="คลังสรุปการเรียน"
-      subtitle="การ์ดสรุป 1 บรรทัดของคุณ ซ่อนข้อมูลส่วนตัวให้อัตโนมัติ"
-      varkMode={stats.varkMode}
-    >
-      <div className="space-y-5">
-        {/* Star Character & Growth */}
-        <div className="px-1 space-y-2">
-          <StarCharacter
-            mood={
-              loading
-                ? 'thinking'
-                : error
-                  ? 'encourage'
-                  : stats.streakCount > 0
-                    ? 'celebrate'
-                    : 'sleepy'
-            }
-            streakCount={stats.streakCount}
-            size="md"
-            speech={
-              loading
-                ? 'กำลังเปิดคลังสรุปการเรียนให้อยู่นะ รอแป๊บเดียว...'
-                : error
-                  ? 'ไม่เป็นไรนะ โหลดคลังไม่ขึ้นชั่วคราว ลองรีเฟรชหรือเริ่มภารกิจใหม่ดูก่อนได้'
-                  : stats.streakCount > 0
-                    ? `คุณสะสมสรุปการเรียนไปแล้ว ${stats.totalProofs} ชิ้น! ไปต่อขั้นถัดไปบนแผนการเรียนกันไหม?`
-                    : stats.totalProofs > 0
-                      ? `น้องดาวคิดถึงนะ เก็บสรุปการเรียนไว้แล้ว ${stats.totalProofs} ชิ้น มาต่ออีก 3 นาทีกันไหม?`
-                      : 'คลังยังว่างอยู่เลย น้องดาวรออยู่นะ มาเริ่มภารกิจแรก 3 นาทีกัน'
-            }
-          />
-          <div className="flex justify-end">
-            <Link
-              href="/roadmap"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-strong hover:underline"
-            >
-              <Compass className="w-3.5 h-3.5" />
-              <span>ไปขั้นถัดไปบนแผนการเรียน</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Summary Stats */}
-        <section className="grid grid-cols-3 gap-2.5">
-          <div className="rounded-2xl border border-line bg-white p-3.5 text-center">
-            <div className="w-7 h-7 mx-auto mb-1.5 rounded-lg bg-brand/12 text-brand flex items-center justify-center">
-              <Award className="w-4 h-4" />
-            </div>
-            <p className="text-lg font-bold text-ink">
-              {stats.totalProofs}
-            </p>
-            <p className="text-[11px] text-muted">การ์ดสรุป</p>
-          </div>
-
-          <div className="rounded-2xl border border-line bg-white p-3.5 text-center">
-            <div className="w-7 h-7 mx-auto mb-1.5 rounded-lg bg-accent/15 text-accent-icon flex items-center justify-center">
-              <Flame className="w-4 h-4" />
-            </div>
-            <p className="text-lg font-bold text-ink">
-              {stats.streakCount}
-            </p>
-            <p className="text-[11px] text-muted">ก้าวต่อเนื่อง</p>
-          </div>
-
-          <div className="rounded-2xl border border-line bg-white p-3.5 text-center">
-            <div className="w-7 h-7 mx-auto mb-1.5 rounded-lg bg-ink/8 text-ink flex items-center justify-center">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <p className="text-xs font-bold text-ink leading-tight py-1">
-              {VARK_LABELS[stats.varkMode]}
-            </p>
-            <p className="text-[11px] text-muted">สไตล์ที่ชอบ</p>
-          </div>
-        </section>
-
-        {/* Artifact List */}
+    <AppShell title="คลังผลงาน" subtitle="สรุปที่คุณเขียนไว้ทั้งหมด" varkMode={stats.varkMode}>
+      <div className="space-y-6">
         {loading ? (
-          <div className="rounded-2xl border border-line bg-white p-8 flex flex-col items-center justify-center gap-2 text-xs text-muted">
-            <Loader2 className="w-5 h-5 animate-spin text-brand" />
-            <span>กำลังโหลดบันทึกการเรียน...</span>
+          <div role="status">
+            <StarCharacter mood="thinking" size="md" speech="กำลังเปิดคลังผลงาน" />
           </div>
         ) : error ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
-            {error}
-          </div>
-        ) : artifacts.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-line-strong bg-white p-7 text-center space-y-3">
-            <div className="w-11 h-11 mx-auto rounded-2xl bg-surface border border-line flex items-center justify-center text-muted-strong">
-              <Award className="w-5 h-5" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-sm font-bold text-ink">
-                ยังไม่มีสรุปการเรียนในคลังของคุณ
-              </p>
-              <p className="text-xs text-muted-strong">
-                ทำภารกิจ 3 นาทีแล้วสรุปความเข้าใจ 1 บรรทัดเพื่อรับการ์ดใบแรก
-              </p>
-            </div>
-            <Link
-              href="/mission"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-strong text-white text-xs font-bold px-4 py-2.5 transition-colors"
-            >
-              <Compass className="w-4 h-4" />
-              <span>เริ่มภารกิจแรก</span>
-            </Link>
-          </div>
-        ) : (
-          <section className="space-y-3">
-            {artifacts.map((art) => (
-              <article
-                key={art.id}
-                className="rounded-2xl border border-line bg-white p-4 shadow-2xs space-y-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-brand/12 px-2 py-0.5 text-[10px] font-bold text-brand-strong">
-                        <CheckCircle2 className="w-3 h-3" />
-                        สำเร็จแล้ว
-                      </span>
-                      <span className="rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-semibold text-muted-strong">
-                        {TEMPLATE_LABELS[art.templateType] || art.templateType} ·{' '}
-                        {VARK_LABELS[art.varkMode] || art.varkMode}
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-bold text-ink leading-snug">
-                      {art.topicTitle}
-                    </h3>
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-surface border border-line p-3 text-xs text-ink leading-relaxed">
-                  “{art.sanitizedSummary}”
-                </div>
-
-                {art.redactedPiiTypes && art.redactedPiiTypes.length > 0 && (
-                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-accent-tint border border-accent-line px-2.5 py-1 text-[11px] font-medium text-ink">
-                    <ShieldCheck className="w-3.5 h-3.5 text-brand" />
-                    <span>ซ่อนเบอร์โทร/อีเมลให้อัตโนมัติเพื่อความปลอดภัย</span>
-                  </div>
-                )}
-
-                <p className="text-xs text-muted-strong leading-relaxed">
-                  <strong className="text-ink">คำแนะนำจากเพื่อนคู่เรียน:</strong>{' '}
-                  {art.auditorFeedback}
-                </p>
-
-                <div className="pt-2 border-t border-surface-3 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-muted">
-                    {new Date(art.createdAt).toLocaleString('th-TH', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleSendFlexCard(art.flexMessage)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:underline transition-colors cursor-pointer"
-                  >
-                    <Send className="w-3 h-3" />
-                    <span>ส่งเข้าแชท LINE</span>
-                  </button>
-                </div>
-              </article>
-            ))}
-          </section>
-        )}
-
-        {/* PDPA Article 33 Right to Erasure (Collapsed Secondary Control) */}
-        <details className="rounded-2xl border border-line bg-white px-4 py-3 text-xs">
-          <summary className="cursor-pointer font-semibold text-muted hover:text-ink flex items-center gap-2 select-none list-none">
-            <ShieldAlert className="w-4 h-4 text-muted shrink-0" />
-            <span>จัดการข้อมูลส่วนบุคคลและลบข้อมูล (PDPA มาตรา 33)</span>
-          </summary>
-          <div className="pt-3 mt-3 border-t border-surface-3 space-y-3">
-            <p className="text-[11px] text-muted-strong leading-relaxed">
-              ข้อมูลจะถูกลบอัตโนมัติใน 90 วัน หรือคุณสามารถใช้สิทธิ์ตาม PDPA มาตรา 33 เพื่อลบโปรไฟล์และคลังสรุปการเรียนทั้งหมดออกจากระบบทันที
+          <div className="space-y-4">
+            <StarCharacter mood="encourage" size="md" speech="สะดุดนิดหน่อย ลองอีกครั้งได้เลย" />
+            <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-[13px] leading-relaxed text-rose-700">
+              {error}
             </p>
             <button
               type="button"
-              onClick={() => setShowDeleteModal(true)}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs px-4 py-2.5 transition-colors cursor-pointer"
+              onClick={() => (userHash ? loadData(userHash) : window.location.reload())}
+              className={SECONDARY_BUTTON}
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>ลบข้อมูลทั้งหมดของฉันทันที</span>
+              <RefreshCw className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>ลองอีกครั้ง</span>
             </button>
           </div>
-        </details>
+        ) : !hasArtifacts ? (
+          <div className="lesson-stage space-y-5">
+            <StarCharacter mood="sleepy" size="lg" speech="ยังไม่มีผลงานเลย มาทำชิ้นแรกกันไหม" />
+            <p className="text-[15px] leading-[1.65] text-ink-2">
+              เรียนจบ 1 เรื่องแล้วเขียนสรุปสั้น ๆ สรุปนั้นจะมาเก็บไว้ที่นี่
+            </p>
+            <Link href="/mission" className={PRIMARY_BUTTON}>
+              <span>เลือกเรื่องแรก</span>
+              <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+            </Link>
+          </div>
+        ) : (
+          <>
+            <section aria-label="ภาพรวม" className="flex items-center justify-between gap-3">
+              <p className="text-base font-bold text-ink">
+                <span className="mr-1.5 text-3xl tabular-nums text-brand">{stats.totalProofs}</span>
+                ผลงาน
+              </p>
+              {stats.streakCount > 0 && (
+                <p className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-ink">
+                  <Flame className="h-4 w-4 text-brand" aria-hidden="true" />
+                  ต่อเนื่อง {stats.streakCount} วัน
+                </p>
+              )}
+            </section>
+
+            <Link href="/roadmap" className={PRIMARY_BUTTON}>
+              <span>ไปที่เส้นทางเรียน</span>
+              <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+            </Link>
+
+            <ul className="space-y-3">
+              {artifacts.map((art) => (
+                <li key={art.id}>
+                  <article className={LESSON_CARD}>
+                    <h2 className="text-[13px] font-semibold leading-relaxed text-brand-strong">
+                      {art.topicTitle}
+                    </h2>
+                    <p className="mt-1 break-words text-base font-semibold leading-[1.65] text-ink">
+                      {displaySummary(art.sanitizedSummary)}
+                    </p>
+                    {art.auditorFeedback && (
+                      <details className="group mt-2">
+                        <summary className="flex min-h-[44px] cursor-pointer select-none list-none items-center gap-1 text-sm font-semibold text-brand">
+                          คำแนะนำ
+                          <ChevronDown
+                            className="lesson-chevron h-4 w-4 group-open:rotate-180"
+                            aria-hidden="true"
+                          />
+                        </summary>
+                        <p className="pb-2 text-[15px] leading-[1.65] text-ink-2">{displaySummary(art.auditorFeedback)}</p>
+                      </details>
+                    )}
+                    {(art.redactedPiiTypes?.length ?? 0) > 0 && (
+                      <p className="mt-1 flex items-start gap-2 text-[13px] leading-relaxed text-muted-strong">
+                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                        ซ่อนข้อมูลส่วนตัวให้แล้ว
+                      </p>
+                    )}
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-1">
+                      <p className="text-xs leading-relaxed text-muted-strong">
+                        {new Date(art.createdAt).toLocaleDateString('th-TH', { dateStyle: 'medium' })} ·{' '}
+                        {TEMPLATE_LABELS[art.templateType] || art.templateType}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleSendFlexCard(art)}
+                        disabled={sending !== null}
+                        className={`${TEXT_BUTTON} -mr-3 shrink-0`}
+                      >
+                        {sending === art.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Send className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        ส่งเข้า LINE
+                      </button>
+                    </div>
+                    <p
+                      role="status"
+                      className={`text-[13px] leading-relaxed empty:hidden ${
+                        sendResult?.ok ? 'font-semibold text-brand-strong' : 'text-rose-700'
+                      }`}
+                    >
+                      {sendResult?.id === art.id ? sendResult.text : null}
+                    </p>
+                  </article>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {!loading && userHash && (
+          <details className="text-[13px] leading-relaxed text-muted-strong">
+            <summary className="flex min-h-[44px] cursor-pointer select-none items-center font-semibold">
+              ข้อมูลส่วนบุคคลของฉัน
+            </summary>
+            <p>ข้อมูลจะถูกลบเองใน 90 วัน หรือจะลบทั้งหมดตอนนี้ก็ได้ ตามสิทธิ์ใน PDPA มาตรา 33</p>
+            <Link href="/onboarding" className={`${SECONDARY_BUTTON} mt-3`}>
+              เปลี่ยนวิธีเรียนและความยินยอม
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError(null);
+                setShowDeleteModal(true);
+              }}
+              className="pressable mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-rose-200 bg-white px-4 text-[15px] font-bold text-rose-700 cursor-pointer"
+            >
+              <Trash2 className="h-5 w-5" aria-hidden="true" />
+              ลบข้อมูลทั้งหมด
+            </button>
+          </details>
+        )}
       </div>
 
-      {/* Confirmation Modal */}
-      {showDeleteModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="ยืนยันการลบข้อมูลทั้งหมด"
-        >
-          <div className="w-full max-w-sm rounded-3xl bg-white border border-line p-5 shadow-xl space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
-                <Trash2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-ink">
-                  ยืนยันลบข้อมูลทั้งหมดทันที?
-                </h3>
-                <p className="text-xs text-muted-strong mt-1 leading-relaxed">
-                  โปรไฟล์ สไตล์การเรียน และการ์ดสรุปการเรียนทั้งหมดของคุณจะถูกลบถาวรและไม่สามารถกู้คืนได้
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={handleConfirmDelete}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 px-3 py-2.5 text-xs font-bold text-white cursor-pointer"
-              >
-                {deleting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="w-3.5 h-3.5" />
-                )}
-                <span>{deleting ? 'กำลังลบ...' : 'ยืนยันลบถาวร'}</span>
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setShowDeleteModal(false)}
-                className="rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-semibold text-ink hover:bg-page cursor-pointer"
-              >
-                ยกเลิก
-              </button>
-            </div>
-          </div>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="delete-title"
+        onClose={() => setShowDeleteModal(false)}
+        onCancel={(e) => {
+          if (deleting) e.preventDefault();
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-[20px] bg-white p-5 text-ink backdrop:bg-black/50"
+      >
+        <h2 id="delete-title" className="text-xl font-bold leading-[1.35]">
+          ลบข้อมูลทั้งหมดไหม
+        </h2>
+        <p className="mt-2 text-[15px] leading-[1.65] text-ink-2">
+          ความคืบหน้า สรุป และการตั้งค่าของคุณจะหายไปถาวร กู้คืนไม่ได้
+        </p>
+        {deleteError && (
+          <p role="alert" className="mt-3 rounded-2xl bg-rose-50 px-4 py-3 text-[13px] leading-relaxed text-rose-700">
+            {deleteError}
+          </p>
+        )}
+        <div className="mt-5 space-y-2">
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={() => setShowDeleteModal(false)}
+            className={SECONDARY_BUTTON}
+          >
+            ยกเลิก
+          </button>
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={handleConfirmDelete}
+            className="pressable inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-rose-700 px-6 text-base font-bold text-white cursor-pointer disabled:opacity-60"
+          >
+            {deleting && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
+            {deleting ? 'กำลังลบ' : 'ลบถาวร'}
+          </button>
         </div>
-      )}
+      </dialog>
     </AppShell>
   );
 }
