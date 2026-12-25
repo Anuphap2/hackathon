@@ -5,30 +5,28 @@ import { useRouter } from 'next/navigation';
 import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
 import { getUser } from '@/lib/api';
 import {
-  clearLocalPreviewMode,
-  enableLocalPreviewMode,
-  getStoredUserHash,
+  getLiffStatePath,
   initLiff,
+  isLineApp,
 } from '@/lib/liff-client';
 
 export default function HomePage() {
   const router = useRouter();
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [progress, setProgress] = useState<number>(18);
-  const [statusLine1, setStatusLine1] = useState<string>('กำลังเชื่อมต่อกับ LINE');
+  const [statusLine1, setStatusLine1] = useState<string>('กำลังเปิด 1st-ep');
   const [statusLine2, setStatusLine2] = useState<string>('รอสักครู่นะ');
   const [liffError, setLiffError] = useState<string | null>(null);
-  const [needsHttps, setNeedsHttps] = useState<boolean>(false);
-  const [enteringPreview, setEnteringPreview] = useState<boolean>(false);
 
   useEffect(() => {
     let cancelled = false;
     let redirectTimer: ReturnType<typeof setTimeout> | undefined;
 
     async function bootstrap() {
+      const inLine = isLineApp();
       try {
         setProgress(24);
-        setStatusLine1('กำลังเชื่อมต่อกับ LINE');
+        if (inLine) setStatusLine1('กำลังเชื่อมต่อกับ LINE');
         setStatusLine2('รอสักครู่นะ');
 
         const liff = await initLiff();
@@ -42,31 +40,29 @@ export default function HomePage() {
           return;
         }
 
-        if (liff.needsHttpsForRealLine || liff.error) {
+        if (liff.error) {
           setPhase('error');
           setProgress(25);
-          setNeedsHttps(Boolean(liff.needsHttpsForRealLine));
-          setLiffError(liff.error || null);
+          setLiffError(liff.error);
           setStatusLine1('ยังเข้าสู่ระบบ LINE ไม่ได้');
           setStatusLine2('แตะปุ่มด้านล่างเพื่อลองใหม่');
           return;
         }
 
         setProgress(65);
-        setStatusLine1(
-          liff.displayName ? `สวัสดี ${liff.displayName}` : 'เชื่อมต่อกับ LINE แล้ว'
-        );
+        setStatusLine1(`สวัสดี ${liff.displayName}`);
         setStatusLine2('กำลังเปิดข้อมูลการเรียนของคุณ');
 
         const user = await getUser(liff.userHash);
         if (cancelled) return;
 
-        const next = user && user.consentCore ? '/mission' : '/onboarding';
+        const home = user && user.consentCore ? '/mission' : '/onboarding';
+        const next = (home === '/mission' && getLiffStatePath()) || home;
         setPhase('ready');
         setProgress(100);
-        setStatusLine1('เชื่อมต่อกับ LINE แล้ว');
+        if (inLine) setStatusLine1('เชื่อมต่อกับ LINE แล้ว');
         setStatusLine2(
-          next === '/mission' ? 'กำลังพาไปเลือกเรื่องเรียน' : 'มาตั้งค่าครั้งแรกกัน'
+          home === '/mission' ? 'กำลังพาไปหน้าเรียน' : 'มาตั้งค่าครั้งแรกกัน'
         );
 
         redirectTimer = setTimeout(() => {
@@ -92,22 +88,7 @@ export default function HomePage() {
     };
   }, [router]);
 
-  const handleEnterLocalPreview = async () => {
-    setEnteringPreview(true);
-    enableLocalPreviewMode();
-    try {
-      const demoHash = getStoredUserHash();
-      const existing = await getUser(demoHash).catch(() => null);
-      router.push(existing && existing.consentCore ? '/mission' : '/onboarding');
-    } catch {
-      router.push('/onboarding');
-    }
-  };
-
-  const handleRetry = () => {
-    clearLocalPreviewMode();
-    window.location.reload();
-  };
+  const handleRetry = () => window.location.reload();
 
   return (
     <SparkLoadingScreen
@@ -117,8 +98,6 @@ export default function HomePage() {
       statusLine2={statusLine2}
       errorDetail={liffError}
       onRetry={handleRetry}
-      onLocalPreview={needsHttps ? handleEnterLocalPreview : undefined}
-      enteringPreview={enteringPreview}
     />
   );
 }

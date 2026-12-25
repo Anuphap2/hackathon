@@ -17,7 +17,6 @@ import { getUser } from '@/lib/api';
 import {
   initLiff,
   isLiffConfigured,
-  isLocalPreviewMode,
   subscribeSimUpdates,
 } from '@/lib/liff-client';
 import { LineSimulatorDrawer } from './LineSimulatorDrawer';
@@ -50,9 +49,8 @@ export function AppShell({
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [userHash, setUserHash] = useState<string>('');
-  const [isMock, setIsMock] = useState<boolean>(
-    () => !isLiffConfigured() || isLocalPreviewMode()
-  );
+  // The simulated chat stands in for LINE only when no LIFF app is set up.
+  const isMock = !isLiffConfigured();
   const [liffError, setLiffError] = useState<string | null>(null);
   const [internalVark, setInternalVark] = useState<VarkMode>(propVarkMode || 'V');
   const [toast, setToast] = useState<string | null>(null);
@@ -95,7 +93,6 @@ export function AppShell({
     let cancelled = false;
     initLiff().then(async (res) => {
       if (cancelled) return;
-      setIsMock(res.isMock);
       if (res.error) {
         setLiffError(res.error);
         return;
@@ -116,7 +113,7 @@ export function AppShell({
     });
 
     const unsub = subscribeSimUpdates((detail) => {
-      const mockActive = !isLiffConfigured() || isLocalPreviewMode();
+      const mockActive = !isLiffConfigured();
       if (detail.varkMode) {
         setInternalVark(detail.varkMode);
         onVarkChange?.(detail.varkMode);

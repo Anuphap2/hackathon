@@ -23,6 +23,7 @@ import {
   initLiff,
   getStoredUserHash,
   sendLiffMessages,
+  canSendToLine,
   closeLiffWindow,
 } from '@/lib/liff-client';
 import {
@@ -376,14 +377,16 @@ export default function ProofPage() {
             <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
           </Link>
 
-          <button type="button" onClick={handleSendToLine} disabled={sendingLine} className={SECONDARY_BUTTON}>
-            {sendingLine ? (
-              <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden="true" />
-            ) : (
-              <Send className="h-5 w-5 shrink-0" aria-hidden="true" />
-            )}
-            <span>{sendingLine ? 'กำลังส่ง' : 'เก็บสรุปไว้ในแชท LINE'}</span>
-          </button>
+          {canSendToLine() && (
+            <button type="button" onClick={handleSendToLine} disabled={sendingLine} className={SECONDARY_BUTTON}>
+              {sendingLine ? (
+                <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="h-5 w-5 shrink-0" aria-hidden="true" />
+              )}
+              <span>{sendingLine ? 'กำลังส่ง' : 'เก็บสรุปไว้ในแชท LINE'}</span>
+            </button>
+          )}
           <p role="status" className="text-center text-[13px] font-semibold text-brand-strong empty:hidden">
             {sentSuccessToast}
           </p>

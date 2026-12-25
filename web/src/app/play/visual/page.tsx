@@ -179,7 +179,7 @@ export default function VisualPlayPage() {
         progress={loadStep === 1 ? 38 : 82}
         statusLine1={
           loadStep === 1
-            ? 'กำลังเชื่อมต่อกับ LINE'
+            ? 'กำลังเปิดข้อมูลของคุณ'
             : 'กำลังเตรียมแผนภาพ'
         }
         statusLine2="รอสักครู่นะ"

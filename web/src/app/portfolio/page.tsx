@@ -18,6 +18,7 @@ import {
   clearAllLocalData,
   initLiff,
   sendLiffMessages,
+  canSendToLine,
 } from '@/lib/liff-client';
 import '@/app/lesson.css';
 
@@ -199,24 +200,26 @@ export default function PortfolioPage() {
                         ซ่อนข้อมูลส่วนตัวให้แล้ว
                       </p>
                     )}
-                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-1">
+                    <div className="mt-2 flex items-center justify-between gap-2 min-h-11 border-t border-line pt-1">
                       <p className="text-xs leading-relaxed text-muted-strong">
                         {new Date(art.createdAt).toLocaleDateString('th-TH', { dateStyle: 'medium' })} ·{' '}
                         {TEMPLATE_LABELS[art.templateType] || art.templateType}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => handleSendFlexCard(art)}
-                        disabled={sending !== null}
-                        className={`${TEXT_BUTTON} -mr-3 shrink-0`}
-                      >
-                        {sending === art.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Send className="h-4 w-4" aria-hidden="true" />
-                        )}
-                        ส่งเข้า LINE
-                      </button>
+                      {canSendToLine() && (
+                        <button
+                          type="button"
+                          onClick={() => handleSendFlexCard(art)}
+                          disabled={sending !== null}
+                          className={`${TEXT_BUTTON} -mr-3 shrink-0`}
+                        >
+                          {sending === art.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Send className="h-4 w-4" aria-hidden="true" />
+                          )}
+                          ส่งเข้า LINE
+                        </button>
+                      )}
                     </div>
                     <p
                       role="status"

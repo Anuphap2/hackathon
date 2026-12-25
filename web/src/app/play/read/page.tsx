@@ -113,7 +113,7 @@ export default function ReadPlayPage() {
         progress={loadStep === 1 ? 38 : 82}
         statusLine1={
           loadStep === 1
-            ? 'กำลังเชื่อมต่อกับ LINE'
+            ? 'กำลังเปิดข้อมูลของคุณ'
             : 'กำลังเตรียมสรุปสั้น 3 ข้อ'
         }
         statusLine2="รอสักครู่นะ"

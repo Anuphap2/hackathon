@@ -192,7 +192,6 @@ function RoadmapPageContent() {
       const liffRes = await initLiff().catch(() => ({
         userHash: '',
         displayName: '',
-        isMock: true,
         redirecting: false,
       }));
 

@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Loader2, RefreshCw } from 'lucide-react';
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/LessonStages';
+import { RefreshCw } from 'lucide-react';
+import { PRIMARY_BUTTON } from '@/components/LessonStages';
 import '@/app/lesson.css';
 
 export interface SparkLoadingScreenProps {
@@ -13,8 +13,6 @@ export interface SparkLoadingScreenProps {
   progress?: number;
   errorDetail?: string | null;
   onRetry?: () => void;
-  onLocalPreview?: () => void;
-  enteringPreview?: boolean;
 }
 
 export function SparkLoadingScreen({
@@ -25,8 +23,6 @@ export function SparkLoadingScreen({
   progress,
   errorDetail,
   onRetry,
-  onLocalPreview,
-  enteringPreview = false,
 }: SparkLoadingScreenProps) {
   const isReady = phase === 'ready';
   const isError = phase === 'error';
@@ -660,19 +656,6 @@ export function SparkLoadingScreen({
               >
                 <RefreshCw className="w-5 h-5 shrink-0" aria-hidden="true" />
                 <span>ลองใหม่</span>
-              </button>
-            )}
-            {onLocalPreview && (
-              <button
-                type="button"
-                disabled={enteringPreview}
-                onClick={onLocalPreview}
-                className={SECONDARY_BUTTON}
-              >
-                {enteringPreview && (
-                  <Loader2 className="w-5 h-5 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
-                )}
-                <span>{enteringPreview ? 'กำลังเปิด' : 'ลองใช้แบบไม่เข้าสู่ระบบ'}</span>
               </button>
             )}
           </div>
