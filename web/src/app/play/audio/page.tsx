@@ -143,6 +143,7 @@ export default function AudioPlayPage() {
                 topicTitle
               }
               label="ฟังเพื่อนคู่เรียนเล่า"
+              withStar
             />
 
             {sheet && (

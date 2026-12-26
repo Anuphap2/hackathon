@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Headphones, Loader2, Pause, Play, Square } from 'lucide-react';
 import type { AudioScript } from '@/lib/api';
 import { LESSON_CARD, TEXT_BUTTON } from '@/components/LessonStages';
+import { StarCharacter } from '@/components/StarCharacter';
 import {
   buildDialogueTurns,
   buildGetTtsUrl,
@@ -18,6 +19,8 @@ export interface AudioStoryPlayerProps {
   fallbackText: string;
   defaultCollapsed?: boolean;
   label?: string;
+  /** Show น้องดาว listening along. For the lesson where the audio is the main content. */
+  withStar?: boolean;
 }
 
 const WAVE_HEIGHTS = [40, 75, 55, 95, 65, 85, 45, 70];
@@ -29,6 +32,7 @@ export function AudioStoryPlayer({
   fallbackText,
   defaultCollapsed = false,
   label = 'ฟังแทนอ่าน',
+  withStar = false,
 }: AudioStoryPlayerProps) {
   const [expanded, setExpanded] = useState(!defaultCollapsed);
   const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'paused'>('idle');
@@ -168,6 +172,19 @@ export function AudioStoryPlayer({
           ? 'พักไว้ กดฟังต่อได้'
           : 'เพื่อนคู่เรียนเล่าให้ฟัง';
 
+  const isPlaying = status === 'playing';
+  const soundwave = (
+    <div className={`flex h-5 items-end gap-1 ${isPlaying ? '' : 'invisible'}`} aria-hidden="true">
+      {WAVE_HEIGHTS.map((height, idx) => (
+        <span
+          key={idx}
+          style={{ height: `${height}%`, animationDelay: `${idx * 90}ms` }}
+          className="w-1 rounded-full bg-brand animate-soundwave"
+        />
+      ))}
+    </div>
+  );
+
   return (
     <section aria-label={label} className={LESSON_CARD}>
       {/* The page can pause this audio when the learner moves on to the game. */}
@@ -180,22 +197,18 @@ export function AudioStoryPlayer({
       />
 
       <div className="flex items-center gap-3">
-        <Headphones className="h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
+        {withStar ? (
+          <StarCharacter mood="listening" size="md" motion={isPlaying ? 'once' : 'still'} />
+        ) : (
+          <Headphones className="h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
+        )}
         <div className="min-w-0 flex-1">
           <h3 className="text-base font-semibold leading-normal text-ink">{label}</h3>
           <p role="status" className="text-[13px] text-muted-strong">{statusText}</p>
+          {/* Beside the star there is no room at 360px, so the bars sit under the text and keep their space. */}
+          {withStar && <div className="mt-1.5">{soundwave}</div>}
         </div>
-        {status === 'playing' && (
-          <div className="flex h-5 items-end gap-1" aria-hidden="true">
-            {WAVE_HEIGHTS.map((height, idx) => (
-              <span
-                key={idx}
-                style={{ height: `${height}%`, animationDelay: `${idx * 90}ms` }}
-                className="w-1 rounded-full bg-brand animate-soundwave"
-              />
-            ))}
-          </div>
-        )}
+        {!withStar && isPlaying && soundwave}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
