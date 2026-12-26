@@ -5,8 +5,8 @@ import { type StarMood } from './starActs';
 /**
  * The one drawing of น้องดาว, used by StarCharacter and SparkLoadingScreen.
  * It follows the logo: puffy points, dark purple outline, pink cheeks and big shiny eyes.
- * Drawn for a 400 x 400 view box. Callers wrap each part in their own <g> to animate it:
- * arms turn around (122, 236) and (278, 236), feet around (164, 320) and (236, 320).
+ * Drawn for a 400 x 400 view box. Arms turn around (122, 236) and (278, 236), feet around (164, 320) and (236, 320).
+ * useStarMotion.ts bends the soft-head, soft-arm and soft-forearm paths, so those use absolute commands only.
  */
 export const STAR_INK = '#2A0F55';
 const YELLOW = '#FFF839';
@@ -20,6 +20,11 @@ const HEAD_PATH =
   'C 99.4 186.4 88 179 69.1 160 A 24 24 0 0 1 81.9 119.5 C 109.7 114.5 124.6 114.6 138.2 114.5 ' +
   'Q 152.9 113.3 158.4 101.2 C 162.8 90.2 166.6 79.4 179.9 58.9 Z';
 const ARM_PATH = 'M 122 236 C 109 239 101 247 98 258';
+/** Both start at the end of ARM_PATH, which is the elbow when the hand is on the face. */
+const FOREARM = {
+  chin: { d: 'M 98 258 Q 132 274 168 250', finger: 'M 162 250 L 170 230' },
+  eye: { d: 'M 98 258 Q 106 226 146 200', finger: undefined },
+};
 
 type Side = 'left' | 'right';
 const mirror = (side: Side) => (side === 'right' ? 'matrix(-1 0 0 1 400 0)' : undefined);
@@ -62,14 +67,27 @@ export function StarFoot({ side }: { side: Side }) {
   );
 }
 
-/** The shoulder end has no outline, so an arm drawn over the head looks attached to it. */
 export function StarArm({ side }: { side: Side }) {
   return (
     <g fill="none" strokeLinecap="round" transform={mirror(side)}>
-      <path d={ARM_PATH} stroke={STAR_INK} strokeWidth="38" />
-      <path d={ARM_PATH} stroke={YELLOW} strokeWidth="27" />
+      <path className="soft-arm" d={ARM_PATH} stroke={STAR_INK} strokeWidth="38" />
+      <path className="soft-arm" d={ARM_PATH} stroke={YELLOW} strokeWidth="27" />
       <path d="M 128 233 L 121 237" stroke={YELLOW} strokeWidth="30" />
-      <path d="M 91 254 q 1 -5 4 -8" stroke="#FFFFFF" strokeWidth="4.5" />
+      <path className="soft-arm" d="M 91 254 Q 92 249 95 246" stroke="#FFFFFF" strokeWidth="4.5" />
+    </g>
+  );
+}
+
+/** The lower half of an arm whose hand is on the face. It is drawn over the head, while the upper
+ * half (StarArm) stays behind it, so the elbow sticks out at the side. */
+function StarForearm({ side, to }: { side: Side; to: keyof typeof FOREARM }) {
+  const { d, finger } = FOREARM[to];
+  return (
+    <g fill="none" strokeLinecap="round" transform={mirror(side)}>
+      {finger && <path className="soft-forearm" d={finger} stroke={STAR_INK} strokeWidth="23" />}
+      <path className="soft-forearm" d={d} stroke={STAR_INK} strokeWidth="38" />
+      <path className="soft-forearm" d={d} stroke={YELLOW} strokeWidth="27" />
+      {finger && <path className="soft-forearm" d={finger} stroke={YELLOW} strokeWidth="12" />}
     </g>
   );
 }
@@ -124,14 +142,15 @@ function StarEye({ side, id, mood, lookX }: { side: Side; id: string; mood: Star
             </g>
           </g>
         )}
-        {(mood === 'sleepy' || mood === 'listening') && (
+        {/* The closed eye. It covers the open one, for blinks too. */}
+        {mood !== 'celebrate' && (
           <g className="star-lid">
             <circle cx={cx} cy="184" r="31" fill="#FFFFFF" />
             <path
               d={
-                mood === 'sleepy'
-                  ? `M ${cx - 17} 183 Q ${cx} 204 ${cx + 17} 183`
-                  : `M ${cx - 17} 191 Q ${cx} 165 ${cx + 17} 191`
+                mood === 'listening'
+                  ? `M ${cx - 17} 191 Q ${cx} 165 ${cx + 17} 191`
+                  : `M ${cx - 17} 183 Q ${cx} 204 ${cx + 17} 183`
               }
               fill="none"
               stroke={STAR_INK}
@@ -177,7 +196,7 @@ function StarMouth({ mood }: { mood: StarMood }) {
     );
   }
   if (mood === 'thinking') return <ellipse cx="202" cy="213" rx="5.5" ry="6" fill={STAR_INK} />;
-  if (mood === 'sleepy') return <ellipse className="star-mouth" cx="200" cy="213" rx="6" ry="4.5" fill={STAR_INK} />;
+  if (mood === 'sleepy') return <ellipse cx="200" cy="213" rx="6" ry="4.5" fill={STAR_INK} />;
   if (mood === 'listening') {
     return (
       <path d="M 188 209 Q 200 221 212 209" fill="none" stroke={STAR_INK} strokeWidth="5" strokeLinecap="round" />
@@ -215,8 +234,8 @@ export function StarHeadphones() {
   const band = 'M 105 160 C 112 90 288 90 295 160';
   return (
     <g strokeLinecap="round" strokeLinejoin="round">
-      <path d={band} fill="none" stroke={STAR_INK} strokeWidth="19" />
-      <path d={band} fill="none" stroke="#4A17FF" strokeWidth="9" />
+      <path className="soft-head" d={band} fill="none" stroke={STAR_INK} strokeWidth="19" />
+      <path className="soft-head" d={band} fill="none" stroke="#4A17FF" strokeWidth="9" />
       {(['left', 'right'] as const).map((side) => (
         <g key={side} transform={mirror(side)} stroke={STAR_INK} strokeWidth="5.5">
           <rect x="104" y="157" width="15" height="42" rx="7.5" fill="#8A60FF" />
@@ -233,6 +252,7 @@ export function StarHead({ id, mood, lookX = 0 }: { id: string; mood: StarMood; 
   return (
     <>
       <path
+        className="soft-head"
         d={HEAD_PATH}
         fill={`url(#star-head-${id})`}
         stroke={STAR_INK}
@@ -240,22 +260,70 @@ export function StarHead({ id, mood, lookX = 0 }: { id: string; mood: StarMood; 
         strokeLinejoin="round"
       />
       <g fill="none" stroke="#FFFFFF" strokeLinecap="round">
-        <path d="M 187 83 Q 178 95 173 108" strokeWidth="9" />
-        <path d="M 168 121 l -1 3" strokeWidth="8" />
-        <path d="M 84 148 Q 95 141 108 139" strokeWidth="8" />
-        <path d="M 296 139 Q 306 140 315 145" strokeWidth="7" />
+        <path className="soft-head" d="M 187 83 Q 178 95 173 108" strokeWidth="9" />
+        <path className="soft-head" d="M 168 121 L 167 124" strokeWidth="8" />
+        <path className="soft-head" d="M 84 148 Q 95 141 108 139" strokeWidth="8" />
+        <path className="soft-head" d="M 296 139 Q 306 140 315 145" strokeWidth="7" />
       </g>
-      <StarEye side="left" id={id} mood={mood} lookX={lookX} />
-      <StarEye side="right" id={id} mood={mood} lookX={lookX} />
-      {mood === 'encourage' && (
-        <g fill="none" stroke={STAR_INK} strokeWidth="5" strokeLinecap="round">
-          <path d="M 138 146 Q 151 136 167 134" />
-          <path d="M 233 134 Q 249 136 262 146" />
+      <g className="star-face">
+        <StarEye side="left" id={id} mood={mood} lookX={lookX} />
+        <StarEye side="right" id={id} mood={mood} lookX={lookX} />
+        {mood === 'encourage' && (
+          <g className="star-brows" fill="none" stroke={STAR_INK} strokeWidth="5" strokeLinecap="round">
+            <path d="M 138 146 Q 151 136 167 134" />
+            <path d="M 233 134 Q 249 136 262 146" />
+          </g>
+        )}
+        <StarCheek cx={129} />
+        <StarCheek cx={271} />
+        <g className="star-mouth">
+          <StarMouth mood={mood} />
         </g>
-      )}
-      <StarCheek cx={129} />
-      <StarCheek cx={271} />
-      <StarMouth mood={mood} />
+      </g>
+    </>
+  );
+}
+
+/** The whole star with its shadow. The ids are the parts that useStarMotion.ts moves; their pivots
+ * are in globals.css under .star-svg, which the surrounding <svg> needs. */
+export function StarFigure({ id, mood, lookX = 0 }: { id: string; mood: StarMood; lookX?: number }) {
+  return (
+    <>
+      <ellipse id="ground-shadow" cx="200" cy="350" rx="68" ry="11" fill="#3A00F8" fillOpacity="0.14" />
+
+      <g id="character-root">
+        <g id="left-foot">
+          <StarFoot side="left" />
+        </g>
+        <g id="right-foot">
+          <StarFoot side="right" />
+        </g>
+
+        <g id="upper-body">
+          <g id="left-arm">
+            <StarArm side="left" />
+          </g>
+          <g id="right-arm">
+            <StarArm side="right" />
+          </g>
+          <StarBody id={id} />
+          <g id="star-head-group">
+            <StarHead id={id} mood={mood} lookX={lookX} />
+            {mood === 'listening' && <StarHeadphones />}
+          </g>
+          {mood === 'thinking' && (
+            <g id="right-forearm">
+              <StarForearm side="right" to="chin" />
+            </g>
+          )}
+          {/* Shown only while the star rubs its eye. */}
+          {mood === 'sleepy' && (
+            <g id="left-forearm">
+              <StarForearm side="left" to="eye" />
+            </g>
+          )}
+        </g>
+      </g>
     </>
   );
 }

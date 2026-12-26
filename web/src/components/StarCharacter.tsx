@@ -1,21 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useState } from 'react';
+import React, { useId, useRef } from 'react';
 
-import { STAR_ACT_NAMES, type StarAct, type StarMood } from './starActs';
-import { STAR_INK, StarArm, StarBody, StarDefs, StarFoot, StarHead, StarHeadphones } from './starArt';
+import { type StarAct, type StarMood } from './starActs';
+import { STAR_INK, StarDefs, StarFigure } from './starArt';
+import { useStarMotion } from './useStarMotion';
 
 export type { StarAct, StarMood } from './starActs';
-
-/** Every act ends within 5 seconds, so nothing keeps moving beside the text. */
-const LOOPS_PER_ACT: Record<StarMood, number> = {
-  idle: 1,
-  celebrate: 3,
-  thinking: 1,
-  encourage: 1,
-  sleepy: 1,
-  listening: 1,
-};
 
 export interface StarCharacterProps {
   mood?: StarMood;
@@ -25,7 +16,10 @@ export interface StarCharacterProps {
   className?: string;
   /** Pin one act (e.g. for the dev gallery). Omit to rotate through them. */
   act?: StarAct;
-  /** once: one act, then rest until tapped. loop: only while something is running. still: base pose. */
+  /**
+   * once: one act under 5 seconds, then rest until tapped, so nothing keeps moving beside the text.
+   * loop: only while something is running. still: resting pose.
+   */
   motion?: 'once' | 'loop' | 'still';
 }
 
@@ -46,84 +40,25 @@ export function StarCharacter({
   motion = 'once',
 }: StarCharacterProps) {
   const uid = useId().replace(/:/g, '');
-  const [booping, setBooping] = useState(false);
-  const [autoAct, setAutoAct] = useState<StarAct>(1);
-  const [loops, setLoops] = useState(0);
-  const [reduceMotion, setReduceMotion] = useState(false);
-  const [actDone, setActDone] = useState(false);
-  const resting = !act && (motion === 'still' || (motion === 'once' && actDone));
-
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setReduceMotion(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-
-  // a new mood always starts from its first act, and so does a change from still to once
-  useEffect(() => {
-    setAutoAct(1);
-    setLoops(0);
-    setActDone(false);
-  }, [mood, speech, motion]);
-
-  // pick a different act at random so the order does not feel scripted
-  const pickNextAct = useCallback(() => {
-    setAutoAct((cur) => {
-      const options = STAR_ACT_NAMES[mood].map((_, i) => (i + 1) as StarAct).filter((a) => a !== cur);
-      return options[Math.floor(Math.random() * options.length)] ?? cur;
-    });
-  }, [mood]);
-
-  const handleLoop = useCallback(
-    (e: React.AnimationEvent<SVGSVGElement>) => {
-      if (act || reduceMotion || booping) return;
-      if ((e.target as Element).id !== 'character-root') return;
-      const next = loops + 1;
-      if (next < LOOPS_PER_ACT[mood]) {
-        setLoops(next);
-        return;
-      }
-      setLoops(0);
-      if (motion === 'loop') pickNextAct();
-      else setActDone(true);
-    },
-    [act, reduceMotion, booping, loops, mood, motion, pickNextAct],
-  );
-
-  const currentAct: StarAct = act ?? autoAct;
-  const handOnChin = mood === 'thinking';
+  const svgRef = useRef<SVGSVGElement>(null);
+  const poke = useStarMotion(svgRef, { mood, motion, pinned: act, cue: speech });
 
   const sizeClass =
     size === 'sm' ? 'w-16 h-16' : size === 'lg' ? 'w-32 h-32' : 'w-24 h-24';
 
-  const animClass = `anim-${mood}`;
-
   const growthBadge = getGrowthBadge(streakCount);
-
-  const handleBoop = () => {
-    setBooping(true);
-    setLoops(0);
-    setActDone(false);
-    window.setTimeout(() => {
-      setBooping(false);
-      pickNextAct();
-    }, 450);
-  };
 
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       <button
         type="button"
-        onClick={handleBoop}
+        onClick={poke}
         aria-label="แตะน้องดาวเพื่อนคู่เรียน"
         className="shrink-0 cursor-pointer"
       >
         <svg
-          className={`star-svg overflow-visible ${sizeClass} ${animClass} act-${currentAct} ${booping ? 'boop-active' : resting ? 'is-resting' : ''}`}
-          onAnimationIteration={handleLoop}
-          data-act={currentAct}
+          ref={svgRef}
+          className={`star-svg overflow-visible ${sizeClass} star-${mood}`}
           viewBox="0 0 400 400"
           xmlns="http://www.w3.org/2000/svg"
           role="img"
@@ -137,24 +72,24 @@ export function StarCharacter({
             {mood === 'celebrate' && (
               <g id="fx-celebrate">
                 <path
-                  className="fx-pop"
+                  className="fx-a"
                   d="M 78 74 L 84 58 L 90 74 L 106 80 L 90 86 L 84 102 L 78 86 L 62 80 Z"
                   fill="#3A00F8"
                 />
                 <path
-                  className="fx-pop-delay"
+                  className="fx-b"
                   d="M 316 76 L 321 62 L 326 76 L 340 81 L 326 86 L 321 100 L 316 86 L 302 81 Z"
                   fill="#FFF839"
                   stroke={STAR_INK}
                   strokeWidth="2.5"
                   strokeLinejoin="round"
                 />
-                <circle className="fx-pop-delay" cx="46" cy="196" r="7" fill="#3A00F8" />
-                <circle className="fx-pop" cx="354" cy="194" r="8" fill="#3A00F8" />
+                <circle className="fx-b" cx="46" cy="196" r="7" fill="#3A00F8" />
+                <circle className="fx-a" cx="354" cy="194" r="8" fill="#3A00F8" />
               </g>
             )}
             {mood === 'thinking' && (
-              <g id="fx-thinking" className="fx-float">
+              <g id="fx-thinking" className="fx-a">
                 <circle cx="322" cy="70" r="22" fill="#3A00F8" />
                 <text
                   x="322"
@@ -170,7 +105,7 @@ export function StarCharacter({
               </g>
             )}
             {mood === 'encourage' && (
-              <g id="fx-encourage" className="fx-float">
+              <g id="fx-encourage" className="fx-a">
                 <path
                   d="M 298 68 C 298 56 314 52 318 64 C 322 52 338 56 338 68 C 338 82 318 92 318 96 C 318 92 298 82 298 68 Z"
                   fill="#3A00F8"
@@ -179,53 +114,13 @@ export function StarCharacter({
             )}
             {mood === 'sleepy' && (
               <g id="fx-sleepy" fontWeight="900" fill="#3A00F8">
-                <text className="fx-zz" x="292" y="96" fontSize="30">Z</text>
-                <text className="fx-zz fx-zz-2" x="320" y="66" fontSize="22">z</text>
+                <text className="fx-a" x="292" y="96" fontSize="30">Z</text>
+                <text className="fx-b" x="320" y="66" fontSize="22">z</text>
               </g>
             )}
           </g>
 
-          <ellipse id="ground-shadow" cx="200" cy="350" rx="68" ry="11" fill="#3A00F8" fillOpacity="0.14" />
-
-          <g id="character-root">
-            <g id="left-foot">
-              <StarFoot side="left" />
-            </g>
-            <g id="right-foot">
-              <StarFoot side="right" />
-            </g>
-
-            <g id="upper-body">
-              <g id="left-arm">
-                <StarArm side="left" />
-              </g>
-              {!handOnChin && (
-                <g id="right-arm">
-                  <StarArm side="right" />
-                </g>
-              )}
-              <StarBody id={uid} />
-              <g id="star-head-group">
-                <StarHead id={uid} mood={mood} />
-                {mood === 'listening' && <StarHeadphones />}
-              </g>
-              {handOnChin && (
-                <g transform="translate(-10 0)">
-                  <g id="right-arm">
-                    <StarArm side="right" />
-                  </g>
-                </g>
-              )}
-              {/* Shown only while the hand is at the eye; the arm behind the head does the rest. */}
-              {mood === 'sleepy' && currentAct === 1 && (
-                <g transform="translate(10 0)">
-                  <g id="left-arm-front">
-                    <StarArm side="left" />
-                  </g>
-                </g>
-              )}
-            </g>
-          </g>
+          <StarFigure id={uid} mood={mood} />
         </svg>
       </button>
 
