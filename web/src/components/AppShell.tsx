@@ -31,8 +31,12 @@ interface AppShellProps {
   showBottomNav?: boolean;
   /** Shown under the title, on the brand colour. */
   headerExtra?: React.ReactNode;
+  /** During a lesson: a one-row header and no menus, so only the lesson asks for attention. */
+  focus?: boolean;
 }
 
+const FOCUS_HEADER_BUTTON =
+  'pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] text-white cursor-pointer';
 const HEADER_BUTTON =
   'pressable flex h-11 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-white/50 text-white hover:border-white cursor-pointer';
 
@@ -43,9 +47,11 @@ export function AppShell({
   varkMode: propVarkMode,
   onVarkChange,
   backHref,
-  showBottomNav = true,
+  showBottomNav: showBottomNavProp = true,
   headerExtra,
+  focus = false,
 }: AppShellProps) {
+  const showBottomNav = showBottomNavProp && !focus;
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [userHash, setUserHash] = useState<string>('');
@@ -141,8 +147,35 @@ export function AppShell({
     return () => clearTimeout(timer);
   }, [toast]);
 
-  return (
-    <div className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-white text-ink md:border-x md:border-line">
+  const sfxIcon = sfxOn ? (
+    <Volume2 className="h-5 w-5" aria-hidden="true" />
+  ) : (
+    <VolumeX className="h-5 w-5" aria-hidden="true" />
+  );
+
+  const focusHeader = (
+    <header className="on-brand sticky top-0 z-30 flex items-center gap-1 bg-brand px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-white">
+      <Link href={backHref ?? '/mission'} aria-label="หน้าหลัก" className={FOCUS_HEADER_BUTTON}>
+        <Home className="h-5 w-5" aria-hidden="true" />
+      </Link>
+      <h1 className="line-clamp-2 min-w-0 flex-1 break-words text-[15px] font-bold leading-[1.45]">
+        {title || '1st-ep'}
+      </h1>
+      <button
+        type="button"
+        data-sfx="none"
+        onClick={toggleSfx}
+        aria-label="เสียงเอฟเฟกต์"
+        aria-pressed={sfxOn}
+        className={FOCUS_HEADER_BUTTON}
+      >
+        {sfxIcon}
+      </button>
+    </header>
+  );
+
+  const fullHeader = (
+    <>
       <div className="on-brand sticky top-0 z-30 bg-brand px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-2">
           {backHref ? (
@@ -164,11 +197,7 @@ export function AppShell({
               aria-pressed={sfxOn}
               className={`${HEADER_BUTTON} w-11`}
             >
-              {sfxOn ? (
-                <Volume2 className="h-5 w-5" aria-hidden="true" />
-              ) : (
-                <VolumeX className="h-5 w-5" aria-hidden="true" />
-              )}
+              {sfxIcon}
             </button>
             {isMock && (
               <button
@@ -203,6 +232,12 @@ export function AppShell({
         {subtitle && <p className="mt-2 text-[15px] leading-[1.65]">{subtitle}</p>}
         {headerExtra}
       </header>
+    </>
+  );
+
+  return (
+    <div className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-white text-ink md:border-x md:border-line">
+      {focus ? focusHeader : fullHeader}
 
       {/* LIFF Init Diagnostic Banner (shown on inner routes when real LIFF init fails) */}
       {liffError && pathname !== '/' && (

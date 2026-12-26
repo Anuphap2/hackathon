@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { BookOpen, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import type { MissionTagPayload } from '@/lib/api';
 import { Disclosure } from '@/components/LessonStages';
 
@@ -20,10 +20,7 @@ export function MissionSourcesCard({ mission }: MissionSourcesCardProps) {
   if (links.length === 0) return null;
 
   return (
-    <Disclosure
-      title={`แหล่งข้อมูลอ้างอิง (${links.length})`}
-      icon={<BookOpen className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />}
-    >
+    <Disclosure title={`แหล่งข้อมูลอ้างอิง (${links.length})`}>
       <ul className="divide-y divide-line">
         {links.map((link) => (
           <li key={link.url}>

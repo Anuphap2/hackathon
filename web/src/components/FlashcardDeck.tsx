@@ -8,13 +8,12 @@ import { SECONDARY_BUTTON, TEXT_BUTTON } from '@/components/LessonStages';
 
 export interface FlashcardDeckProps {
   pairs: MatchPair[];
-  onStartMatchingGame?: () => void;
 }
 
 const ARROW_BUTTON =
-  'pressable flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-brand-soft-line bg-white text-brand cursor-pointer';
+  'pressable flex h-[52px] w-11 shrink-0 items-center justify-center rounded-[14px] text-brand cursor-pointer';
 
-export function FlashcardDeck({ pairs, onStartMatchingGame }: FlashcardDeckProps) {
+export function FlashcardDeck({ pairs }: FlashcardDeckProps) {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [masteredIds, setMasteredIds] = useState<string[]>([]);
@@ -26,7 +25,6 @@ export function FlashcardDeck({ pairs, onStartMatchingGame }: FlashcardDeckProps
   const safeIndex = Math.min(index, pairs.length - 1);
   const card = pairs[safeIndex];
   const isMastered = masteredIds.includes(card.id);
-  const allMastered = pairs.every((pair) => masteredIds.includes(pair.id));
 
   const goTo = (nextIdx: number) => {
     audioRef.current?.pause();
@@ -111,16 +109,11 @@ export function FlashcardDeck({ pairs, onStartMatchingGame }: FlashcardDeckProps
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-x-2">
+      <div className="text-center">
         <button type="button" onClick={handleSpeak} className={TEXT_BUTTON}>
           <Volume2 className="h-4 w-4" aria-hidden="true" />
           <span>{speaking ? 'กำลังอ่าน' : 'ฟังการ์ดนี้'}</span>
         </button>
-        {onStartMatchingGame && (
-          <button type="button" onClick={onStartMatchingGame} className={TEXT_BUTTON}>
-            {allMastered ? 'จำครบแล้ว ลองจับคู่' : 'ลองจับคู่คำ'}
-          </button>
-        )}
       </div>
     </div>
   );

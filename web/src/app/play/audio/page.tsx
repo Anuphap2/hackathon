@@ -3,16 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
-import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
-import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
+import { AudioStoryPlayer, AudioTranscript } from '@/components/AudioStoryPlayer';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
 import {
-  LESSON_CARD,
+  Disclosure,
+  LessonExtras,
   LessonFlow,
+  LessonIntro,
   LessonLoadFailed,
   NumberedPoints,
-  RoadmapStepLine,
-  ThinkPrompt,
 } from '@/components/LessonStages';
 import { LevelChallengeGate } from '@/components/LevelChallengeGate';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
@@ -117,38 +116,35 @@ export default function AudioPlayPage() {
   const analogyText = mission.tags?.['[[ELI12_ANALOGY]]'] || '';
   const audioScript = mission.tags?.['[[AUDIO_SCRIPT]]'];
   const sheet: ReadSheet | undefined = mission.tags?.['[[CHEAT_SHEET]]'];
-  const quizPrompt = mission.tags?.['[[QUIZ_PROMPT]]'] || 'หลังจากฟังจบ คุณคิดว่าจะนำประเด็นไหนไปปรับใช้ก่อน?';
+  const fallbackText =
+    analogyText ||
+    (sheet ? `${sheet.line1} ${sheet.line2} ${sheet.line3}` : topicSubtitle) ||
+    topicTitle;
   const roadmapStep = roadmapCtx?.step ?? mission.roadmapStep;
   const roadmapTopicTitle = roadmapCtx?.topicTitle || mission.roadmapTopicTitle;
   const roadmapStepTitle = roadmapCtx?.stepTitle || mission.roadmapStepTitle;
   const proofHref = buildProofUrl(mission, roadmapCtx);
 
   return (
-    <AppShell title={roadmapStepTitle || topicTitle} backHref="/mission">
+    <AppShell title={roadmapStepTitle || topicTitle} backHref="/mission" focus>
       <LessonFlow
         key={mission.missionId}
         learnTitle="ฟังเรื่องนี้ก่อน"
+        learnIntro={<LessonIntro step={roadmapStep} topicTitle={roadmapTopicTitle} subtitle={topicSubtitle} />}
         learn={
           <>
-            <RoadmapStepLine step={roadmapStep} topicTitle={roadmapTopicTitle} />
-            <EpisodeExperienceHeader mission={mission} modeLabel="ฟังเล่าเรื่อง" />
-
             <AudioStoryPlayer
               title={topicTitle}
               analogy={analogyText}
               audioScript={audioScript}
-              fallbackText={
-                analogyText ||
-                (sheet ? `${sheet.line1} ${sheet.line2} ${sheet.line3}` : topicSubtitle) ||
-                topicTitle
-              }
+              fallbackText={fallbackText}
               label="ฟังเพื่อนคู่เรียนเล่า"
               withStar
             />
 
             {sheet && (
-              <section aria-labelledby="audio-points" className={LESSON_CARD}>
-                <h3 id="audio-points" className="mb-3 text-base font-semibold leading-normal text-ink">
+              <section aria-labelledby="audio-points" className="space-y-3">
+                <h3 id="audio-points" className="text-base font-bold leading-normal text-ink">
                   จำ 3 ข้อนี้
                 </h3>
                 <NumberedPoints
@@ -156,8 +152,12 @@ export default function AudioPlayPage() {
                 />
               </section>
             )}
-            <ThinkPrompt text={quizPrompt} />
-            <MissionSourcesCard mission={mission} />
+            <LessonExtras>
+              <Disclosure title="อ่านบทแทนการฟัง">
+                <AudioTranscript analogy={analogyText} audioScript={audioScript} fallbackText={fallbackText} />
+              </Disclosure>
+              <MissionSourcesCard mission={mission} />
+            </LessonExtras>
           </>
         }
         renderPlay={(active) => (

@@ -21,6 +21,8 @@ export interface StarCharacterProps {
    * loop: only while something is running. still: resting pose.
    */
   motion?: 'once' | 'loop' | 'still';
+  /** false: the words stand beside the star without a drawn bubble. */
+  bubble?: boolean;
 }
 
 function getGrowthBadge(streakCount?: number): string | null {
@@ -38,6 +40,7 @@ export function StarCharacter({
   className = '',
   act,
   motion = 'once',
+  bubble = true,
 }: StarCharacterProps) {
   const uid = useId().replace(/:/g, '');
   const svgRef = useRef<SVGSVGElement>(null);
@@ -127,12 +130,16 @@ export function StarCharacter({
       {(speech || growthBadge) && (
         <div
           key={speech}
-          className="star-bubble relative min-w-0 flex-1 rounded-2xl border border-line bg-white px-3.5 py-2.5 space-y-1"
+          className={`star-bubble relative min-w-0 flex-1 space-y-1 ${
+            bubble ? 'rounded-2xl border border-line bg-white px-3.5 py-2.5' : ''
+          }`}
         >
-          <span
-            aria-hidden="true"
-            className="absolute -left-[7px] top-1/2 -translate-y-1/2 h-3 w-3 rotate-45 border-b border-l border-line bg-white"
-          />
+          {bubble && (
+            <span
+              aria-hidden="true"
+              className="absolute -left-[7px] top-1/2 -translate-y-1/2 h-3 w-3 rotate-45 border-b border-l border-line bg-white"
+            />
+          )}
           {growthBadge && (
             <span className="relative block text-[13px] font-bold text-brand-strong">
               {growthBadge}

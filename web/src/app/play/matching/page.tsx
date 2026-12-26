@@ -4,15 +4,15 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { Check, RotateCcw } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
-import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
-import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
+import { ListenInstead } from '@/components/AudioStoryPlayer';
 import { FlashcardDeck } from '@/components/FlashcardDeck';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
 import {
-  LESSON_CARD,
+  Disclosure,
+  LessonExtras,
   LessonFlow,
+  LessonIntro,
   LessonLoadFailed,
-  RoadmapStepLine,
   TEXT_BUTTON,
 } from '@/components/LessonStages';
 import { AnswerOption, LevelChallengeGate } from '@/components/LevelChallengeGate';
@@ -87,10 +87,7 @@ export default function MatchingPlayPage() {
   const [termItems, setTermItems] = useState<TermCardItem[]>([]);
   const [meaningItems, setMeaningItems] = useState<MeaningCardItem[]>([]);
 
-  const [playTab, setPlayTab] = useState<'flashcard' | 'matching'>('flashcard');
-
   const [streak, setStreak] = useState<number>(0);
-  const [maxStreak, setMaxStreak] = useState<number>(0);
   const [score, setScore] = useState<number>(0);
   const [mistakes, setMistakes] = useState<number>(0);
   // mascot switches to "encourage" for a moment after a wrong match
@@ -181,7 +178,6 @@ export default function MatchingPlayPage() {
     setShakeTermId(null);
     setShakeMeaningId(null);
     setStreak(0);
-    setMaxStreak(0);
     setScore(0);
     setMistakes(0);
     setSelectedOptions({});
@@ -238,7 +234,6 @@ export default function MatchingPlayPage() {
       // Streak combo calculation
       const nextStreak = streak + 1;
       setStreak(nextStreak);
-      if (nextStreak > maxStreak) setMaxStreak(nextStreak);
       setScore((prev) => prev + 100 * nextStreak);
     } else {
       // Mismatch: reset streak & trigger shake
@@ -335,176 +330,153 @@ export default function MatchingPlayPage() {
   const proofHref = buildProofUrl(mission, roadmapCtx);
 
   return (
-    <AppShell title={roadmapStepTitle || topicTitle} backHref="/mission">
+    <AppShell title={roadmapStepTitle || topicTitle} backHref="/mission" focus>
       <LessonFlow
         key={mission.missionId}
         learnTitle="รู้จักคำสำคัญ"
+        learnIntro={<LessonIntro step={roadmapStep} topicTitle={roadmapTopicTitle} subtitle={topicSubtitle} />}
         learn={
           <>
-            <RoadmapStepLine step={roadmapStep} topicTitle={roadmapTopicTitle} />
-            <EpisodeExperienceHeader mission={mission} modeLabel="จำคำและจับคู่" />
+            <FlashcardDeck pairs={pairs} />
 
-            <div role="group" aria-label="เลือกวิธีฝึก" className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  { id: 'flashcard', label: 'การ์ดคำ' },
-                  { id: 'matching', label: 'ฝึกจับคู่' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={playTab === tab.id}
-                  onClick={() => setPlayTab(tab.id)}
-                  className={`pressable min-h-[44px] rounded-[14px] px-4 text-[15px] font-semibold cursor-pointer ${
-                    playTab === tab.id
-                      ? 'bg-brand-tint text-brand-strong'
-                      : 'text-muted-strong hover:bg-surface-2'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            <LessonExtras>
+              <Disclosure title="ลองจับคู่คำกับความหมาย">
+                <div className="space-y-6">
+                  {!isStage1Finished && (
+                    <div className="lesson-fade space-y-3">
+                      <div aria-live="polite">
+                        <StarCharacter
+                          mood={oops ? 'encourage' : 'idle'}
+                          size="sm"
+                          bubble={false}
+                          speech={
+                            oops
+                              ? 'คู่นี้ยังไม่ใช่ อ่านความหมายอีกทีแล้วลองใหม่'
+                              : 'แตะคำทางซ้าย แล้วแตะความหมายที่คู่กัน'
+                          }
+                        />
+                      </div>
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[13px] font-semibold text-ink">
+                            ได้ {completedCount} จาก {totalPairs} คู่
+                            {streak >= 2 && ` · ถูกติดกัน ${streak} คู่`}
+                          </p>
+                          <button type="button" onClick={() => setupGame(pairs)} className={TEXT_BUTTON}>
+                            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                            <span>เริ่มใหม่</span>
+                          </button>
+                        </div>
+                        <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-brand-tint">
+                          <div
+                            className="lesson-bar h-full origin-left bg-brand"
+                            style={{ transform: `scaleX(${totalPairs ? completedCount / totalPairs : 0})` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-2">
+                          <h3 className="text-[13px] font-semibold text-muted-strong">คำ</h3>
+                          {termItems.map((item) => (
+                            <MatchTile
+                              key={item.id}
+                              text={item.text}
+                              matched={matchedPairIds.includes(item.pairId)}
+                              selected={selectedTermId === item.id}
+                              wrong={shakeTermId === item.id}
+                              onClick={() => handleSelectTerm(item)}
+                            />
+                          ))}
+                        </div>
+                        <div className="space-y-2">
+                          <h3 className="text-[13px] font-semibold text-muted-strong">ความหมาย</h3>
+                          {meaningItems.map((item) => (
+                            <MatchTile
+                              key={item.id}
+                              text={item.text}
+                              matched={matchedPairIds.includes(item.pairId)}
+                              selected={selectedMeaningId === item.id}
+                              wrong={shakeMeaningId === item.id}
+                              onClick={() => handleSelectMeaning(item)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
-            <div hidden={playTab !== 'flashcard'} className="lesson-fade">
-              <FlashcardDeck pairs={pairs} onStartMatchingGame={() => setPlayTab('matching')} />
-            </div>
+                  {isStage1Finished && (
+                    <div className="lesson-pass flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-base font-semibold leading-normal text-ink">จับคู่ครบแล้ว</h3>
+                        <p className="text-[13px] leading-relaxed text-muted-strong">
+                          {score} คะแนน · แม่นยำ{' '}
+                          {Math.round((totalPairs / (totalPairs + mistakes)) * 100)}%
+                        </p>
+                      </div>
+                      <button type="button" onClick={() => setupGame(pairs)} className={`${TEXT_BUTTON} shrink-0`}>
+                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                        <span>เล่นใหม่</span>
+                      </button>
+                    </div>
+                  )}
 
-            {playTab === 'matching' && !isStage1Finished && (
-              <div className="lesson-fade space-y-3">
-                <div aria-live="polite">
-                  <StarCharacter
-                    mood={oops ? 'encourage' : 'idle'}
-                    size="sm"
-                    speech={
-                      oops
-                        ? 'คู่นี้ยังไม่ใช่ อ่านความหมายอีกทีแล้วลองใหม่'
-                        : 'แตะคำทางซ้าย แล้วแตะความหมายที่คู่กัน'
-                    }
-                  />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[13px] font-semibold text-ink">
-                      ได้ {completedCount} จาก {totalPairs} คู่
-                      {streak >= 2 && ` · ถูกติดกัน ${streak} คู่`}
-                    </p>
-                    <button type="button" onClick={() => setupGame(pairs)} className={TEXT_BUTTON}>
-                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                      <span>เริ่มใหม่</span>
-                    </button>
-                  </div>
-                  <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-brand-tint">
-                    <div
-                      className="lesson-bar h-full origin-left bg-brand"
-                      style={{ transform: `scaleX(${totalPairs ? completedCount / totalPairs : 0})` }}
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-2">
-                    <h3 className="text-[13px] font-semibold text-muted-strong">คำ</h3>
-                    {termItems.map((item) => (
-                      <MatchTile
-                        key={item.id}
-                        text={item.text}
-                        matched={matchedPairIds.includes(item.pairId)}
-                        selected={selectedTermId === item.id}
-                        wrong={shakeTermId === item.id}
-                        onClick={() => handleSelectTerm(item)}
-                      />
-                    ))}
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="text-[13px] font-semibold text-muted-strong">ความหมาย</h3>
-                    {meaningItems.map((item) => (
-                      <MatchTile
-                        key={item.id}
-                        text={item.text}
-                        matched={matchedPairIds.includes(item.pairId)}
-                        selected={selectedMeaningId === item.id}
-                        wrong={shakeMeaningId === item.id}
-                        onClick={() => handleSelectMeaning(item)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {playTab === 'matching' && isStage1Finished && (
-              <div className="lesson-pass flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-semibold leading-normal text-ink">จับคู่ครบแล้ว</h3>
-                  <p className="text-[13px] leading-relaxed text-muted-strong">
-                    {score} คะแนน · ถูกติดกันสูงสุด {maxStreak} คู่ · แม่นยำ{' '}
-                    {Math.round((totalPairs / (totalPairs + mistakes)) * 100)}%
-                  </p>
-                </div>
-                <button type="button" onClick={() => setupGame(pairs)} className={`${TEXT_BUTTON} shrink-0`}>
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>เล่นใหม่</span>
-                </button>
-              </div>
-            )}
-
-            {playTab === 'matching' && isStage1Finished && currentChallenge && (
-              <section aria-labelledby="challenge-title" className={`${LESSON_CARD} space-y-3`}>
-                <p className="text-[13px] text-muted-strong">
-                  ลองใช้กับเรื่องจริง ข้อ {challengeIndex + 1} จาก {totalChallenges}
-                </p>
-                <h3 id="challenge-title" className="text-base font-semibold leading-[1.65] text-ink">
-                  {currentChallenge.scenario}
-                </h3>
-                <div key={challengeIndex} className="space-y-2">
-                  {currentChallenge.options.map((option, optIdx) => (
-                    <AnswerOption
-                      key={optIdx}
-                      text={option}
-                      answered={pickedOption !== undefined}
-                      picked={pickedOption === optIdx}
-                      correct={optIdx === currentChallenge.correctIndex}
-                      onClick={() => handleSelectChallengeOption(optIdx)}
-                    />
-                  ))}
-                </div>
-                {pickedOption !== undefined && (
-                  <div role="status" className="lesson-fade">
-                    <p className="text-[15px] leading-[1.65] text-ink-2">
-                      <strong className="font-semibold text-ink">
-                        {pickedOption === currentChallenge.correctIndex ? 'ถูกแล้ว ' : 'ยังไม่ใช่ '}
-                      </strong>
-                      {currentChallenge.explanation}
-                    </p>
-                    {isStage2Finished && (
-                      <p className="mt-2 text-[13px] font-semibold text-brand-strong">
-                        ตอบถูก {challengeScore} จาก {totalChallenges} ข้อ
+                  {isStage1Finished && currentChallenge && (
+                    <section aria-labelledby="challenge-title" className="space-y-3">
+                      <p className="text-[13px] text-muted-strong">
+                        ลองใช้กับเรื่องจริง ข้อ {challengeIndex + 1} จาก {totalChallenges}
                       </p>
-                    )}
-                  </div>
-                )}
-                {pickedOption !== undefined && challengeIndex < totalChallenges - 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setChallengeIndex((prev) => prev + 1)}
-                    className={`${TEXT_BUTTON} -ml-3`}
-                  >
-                    ไปข้อถัดไป
-                  </button>
-                )}
-              </section>
-            )}
-
-            <AudioStoryPlayer
-              title={topicTitle}
-              analogy={analogyText}
-              audioScript={audioScript}
-              fallbackText={analogyText || topicSubtitle || topicTitle}
-              defaultCollapsed
-              label="ฟังเรื่องนี้"
-            />
-            <MissionSourcesCard mission={mission} />
+                      <h3 id="challenge-title" className="text-base font-semibold leading-[1.65] text-ink">
+                        {currentChallenge.scenario}
+                      </h3>
+                      <div key={challengeIndex} className="space-y-2">
+                        {currentChallenge.options.map((option, optIdx) => (
+                          <AnswerOption
+                            key={optIdx}
+                            text={option}
+                            answered={pickedOption !== undefined}
+                            picked={pickedOption === optIdx}
+                            correct={optIdx === currentChallenge.correctIndex}
+                            onClick={() => handleSelectChallengeOption(optIdx)}
+                          />
+                        ))}
+                      </div>
+                      {pickedOption !== undefined && (
+                        <div role="status" className="lesson-fade">
+                          <p className="text-[15px] leading-[1.65] text-ink-2">
+                            <strong className="font-semibold text-ink">
+                              {pickedOption === currentChallenge.correctIndex ? 'ถูกแล้ว ' : 'ยังไม่ใช่ '}
+                            </strong>
+                            {currentChallenge.explanation}
+                          </p>
+                          {isStage2Finished && (
+                            <p className="mt-2 text-[13px] font-semibold text-brand-strong">
+                              ตอบถูก {challengeScore} จาก {totalChallenges} ข้อ
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {pickedOption !== undefined && challengeIndex < totalChallenges - 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setChallengeIndex((prev) => prev + 1)}
+                          className={`${TEXT_BUTTON} -ml-3`}
+                        >
+                          ไปข้อถัดไป
+                        </button>
+                      )}
+                    </section>
+                  )}
+                </div>
+              </Disclosure>
+              <ListenInstead
+                title={topicTitle}
+                analogy={analogyText}
+                audioScript={audioScript}
+                fallbackText={analogyText || topicSubtitle || topicTitle}
+              />
+              <MissionSourcesCard mission={mission} />
+            </LessonExtras>
           </>
         }
         renderPlay={(active) => (

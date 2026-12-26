@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2 } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Loader2 } from 'lucide-react';
 
 export type LessonStage = 'learn' | 'play' | 'recap';
 
@@ -100,13 +100,15 @@ export function LessonStepper({ current, complete = false, onSelect, hrefs }: Le
 
 interface LessonFlowProps {
   learnTitle: string;
+  /** One or two short lines under the title. */
+  learnIntro?: React.ReactNode;
   learn: React.ReactNode;
   /** `active` is false while the learner is back on the lesson. */
   renderPlay: (active: boolean) => React.ReactNode;
 }
 
 /** Stages 1 and 2. Both stay mounted, so going back to the lesson keeps the game as it was. */
-export function LessonFlow({ learnTitle, learn, renderPlay }: LessonFlowProps) {
+export function LessonFlow({ learnTitle, learnIntro, learn, renderPlay }: LessonFlowProps) {
   const [stage, setStage] = useState<'learn' | 'play'>('learn');
   const [playOpened, setPlayOpened] = useState(false);
   const learnRef = useRef<HTMLElement | null>(null);
@@ -147,15 +149,18 @@ export function LessonFlow({ learnTitle, learn, renderPlay }: LessonFlowProps) {
         onSelect={{ learn: () => goTo('learn'), play: () => goTo('play') }}
       />
 
-      <section ref={learnRef} hidden={stage !== 'learn'} aria-labelledby="lesson-learn-title" className="lesson-stage space-y-4">
-        <h2
-          id="lesson-learn-title"
-          ref={learnHeadingRef}
-          tabIndex={-1}
-          className="text-xl font-bold leading-[1.35] text-ink outline-none"
-        >
-          {learnTitle}
-        </h2>
+      <section ref={learnRef} hidden={stage !== 'learn'} aria-labelledby="lesson-learn-title" className="lesson-stage space-y-7">
+        <div className="space-y-1.5">
+          <h2
+            id="lesson-learn-title"
+            ref={learnHeadingRef}
+            tabIndex={-1}
+            className="text-xl font-bold leading-[1.35] text-ink outline-none"
+          >
+            {learnTitle}
+          </h2>
+          {learnIntro}
+        </div>
         {learn}
         <button type="button" data-sfx="none" onClick={() => goTo('play')} className={PRIMARY_BUTTON}>
           <span>{playOpened ? 'กลับไปเล่นต่อ' : 'ไปเล่นเกมทวน'}</span>
@@ -164,22 +169,12 @@ export function LessonFlow({ learnTitle, learn, renderPlay }: LessonFlowProps) {
       </section>
 
       {playOpened && (
-        <section hidden={stage !== 'play'} aria-labelledby="lesson-play-title" className="lesson-stage space-y-4">
-          <h2
-            id="lesson-play-title"
-            ref={playHeadingRef}
-            tabIndex={-1}
-            className="text-xl font-bold leading-[1.35] text-ink outline-none"
-          >
+        <section hidden={stage !== 'play'} aria-labelledby="lesson-play-title" className="lesson-stage">
+          {/* On screen the stepper and น้องดาว already say this. */}
+          <h2 id="lesson-play-title" ref={playHeadingRef} tabIndex={-1} className="sr-only">
             เล่นเกมทวนสิ่งที่เรียน
           </h2>
           {renderPlay(stage === 'play')}
-          <div className="text-center">
-            <button type="button" onClick={() => goTo('learn')} className={TEXT_BUTTON}>
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>กลับไปดูบทเรียน</span>
-            </button>
-          </div>
         </section>
       )}
     </div>
@@ -199,19 +194,40 @@ export function RoadmapStepLine({ step, topicTitle }: {
   );
 }
 
-export function Disclosure({ title, icon, children }: {
-  title: string;
-  icon?: React.ReactNode;
-  children: React.ReactNode;
+/** What the lesson is about, under its title. */
+export function LessonIntro({ step, topicTitle, subtitle }: {
+  step?: number;
+  topicTitle?: string;
+  subtitle?: string;
 }) {
   return (
-    <details className="group rounded-[20px] border border-line bg-white">
-      <summary className="pressable flex min-h-[52px] cursor-pointer list-none items-center gap-2 rounded-[20px] px-4 py-2 text-[15px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
-        {icon}
+    <>
+      <RoadmapStepLine step={step} topicTitle={topicTitle} />
+      {subtitle && <p className="text-[15px] leading-[1.65] text-ink-2">{subtitle}</p>}
+    </>
+  );
+}
+
+/** Optional extras at the end of a lesson: one quiet list of `Disclosure` rows. */
+export function LessonExtras({ children }: { children: React.ReactNode }) {
+  return <div className="divide-y divide-line border-y border-line">{children}</div>;
+}
+
+export function Disclosure({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details
+      className="group"
+      onToggle={(e) => {
+        // Closing the row hides its player, so its sound stops too.
+        if (e.currentTarget.open) return;
+        e.currentTarget.querySelectorAll('audio').forEach((audio) => audio.pause());
+      }}
+    >
+      <summary className="pressable flex min-h-[52px] cursor-pointer list-none items-center gap-2 py-2 text-[15px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">{title}</span>
         <ChevronDown className="lesson-chevron h-5 w-5 shrink-0 text-muted-strong group-open:rotate-180" aria-hidden="true" />
       </summary>
-      <div className="px-4 pb-4 pt-1">{children}</div>
+      <div className="pb-5 pt-1">{children}</div>
     </details>
   );
 }
@@ -226,7 +242,7 @@ export function NumberedPoints({ points }: { points: Array<{ label?: string; tex
     <ol className="space-y-4">
       {points.map((point, idx) => (
         <li key={idx} className="flex items-start gap-3">
-          <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-white">
+          <span aria-hidden="true" className="w-4 shrink-0 text-[15px] font-bold leading-[1.65] text-brand">
             {idx + 1}
           </span>
           <div className="min-w-0">
@@ -236,15 +252,6 @@ export function NumberedPoints({ points }: { points: Array<{ label?: string; tex
         </li>
       ))}
     </ol>
-  );
-}
-
-export function ThinkPrompt({ text }: { text: string }) {
-  return (
-    <div className="rounded-[20px] bg-brand-tint p-4">
-      <h3 className="text-[13px] font-semibold text-brand-strong">คิดเรื่องนี้ไว้ เดี๋ยวได้เขียนสรุป</h3>
-      <p className="mt-1 text-[15px] leading-[1.65] text-ink">{text}</p>
-    </div>
   );
 }
 

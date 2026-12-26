@@ -413,7 +413,7 @@ export default function ProofPage() {
   }
 
   return (
-    <AppShell title={mission?.roadmapStepTitle || topicTitle} backHref="/mission">
+    <AppShell title={mission?.roadmapStepTitle || topicTitle} backHref="/mission" focus>
       <div className="space-y-4">
         <LessonStepper current="recap" hrefs={lessonHrefs} />
 

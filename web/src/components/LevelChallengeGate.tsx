@@ -5,16 +5,14 @@ import Link from 'next/link';
 import {
   ArrowRight,
   Check,
-  Gamepad2,
+  ChevronDown,
   Heart,
-  HelpCircle,
   Lightbulb,
   RotateCcw,
   Timer,
   X,
 } from 'lucide-react';
 import {
-  DISABLED_BUTTON,
   PRIMARY_BUTTON,
   SECONDARY_BUTTON,
   TEXT_BUTTON,
@@ -79,11 +77,10 @@ const GAME_TABS: Array<{
   id: ChallengeGameId;
   label: string;
   intro: string;
-  icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'hangman', label: 'ทายคำ', intro: 'เลือกตัวอักษรทีละตัวให้ครบคำ ติดตรงไหนขอคำใบ้ได้', icon: HelpCircle },
-  { id: 'memory', label: 'จับคู่', intro: 'เปิดไพ่ทีละสองใบ หาคำกับความหมายที่คู่กัน', icon: Gamepad2 },
-  { id: 'timed-quiz', label: 'ตอบไว', intro: 'ตอบคำถามสั้นๆ ก่อนหมดเวลา ขอคำใบ้ได้ทุกข้อ', icon: Timer },
+  { id: 'hangman', label: 'ทายคำ', intro: 'เลือกตัวอักษรทีละตัวให้ครบคำ แล้วไปเขียนสรุปกัน' },
+  { id: 'memory', label: 'จับคู่', intro: 'เปิดไพ่ทีละสองใบ หาคำกับความหมายที่คู่กัน' },
+  { id: 'timed-quiz', label: 'ตอบไว', intro: 'ตอบคำถามสั้นๆ ก่อนหมดเวลา ขอคำใบ้ได้ทุกข้อ' },
 ];
 
 function shuffleWithSeed<T>(items: T[], seedStr: string): T[] {
@@ -244,42 +241,31 @@ function extractChallengeData(mission: MissionTagPayload): {
   return { pairs, wordPuzzle, timedQuestions };
 }
 
-function GameToolbar({ status, hintLabel, hintDisabled, onHint, onReset }: {
+function GameToolbar({ status, hintLabel, hintDisabled = false, onHint }: {
   status: React.ReactNode;
   hintLabel: string;
-  hintDisabled: boolean;
+  hintDisabled?: boolean;
   onHint: () => void;
-  onReset?: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-2">
       <div className="text-[13px] font-semibold text-ink">{status}</div>
-      <div className="flex items-center">
-        <button type="button" data-sfx="none" disabled={hintDisabled} onClick={onHint} className={TEXT_BUTTON}>
-          <Lightbulb className="h-4 w-4" aria-hidden="true" />
-          <span>{hintLabel}</span>
-        </button>
-        {onReset && (
-          <button
-            type="button"
-            onClick={onReset}
-            aria-label="เริ่มเกมใหม่"
-            className="pressable flex h-11 w-11 items-center justify-center rounded-[14px] text-brand cursor-pointer"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
-      </div>
+      <button type="button" data-sfx="none" disabled={hintDisabled} onClick={onHint} className={`${TEXT_BUTTON} -mr-3`}>
+        <Lightbulb className="h-4 w-4" aria-hidden="true" />
+        <span>{hintLabel}</span>
+      </button>
     </div>
   );
 }
 
 function PlayAgainButton({ gatePassed, onClick }: { gatePassed: boolean; onClick: () => void }) {
   return (
-    <button type="button" data-sfx="none" onClick={onClick} className={gatePassed ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
-      <RotateCcw className="h-5 w-5 shrink-0" aria-hidden="true" />
-      <span>เล่นอีกรอบ</span>
-    </button>
+    <div className="text-center">
+      <button type="button" data-sfx="none" onClick={onClick} className={gatePassed ? TEXT_BUTTON : PRIMARY_BUTTON}>
+        <RotateCcw className={gatePassed ? 'h-4 w-4' : 'h-5 w-5 shrink-0'} aria-hidden="true" />
+        <span>เล่นอีกรอบ</span>
+      </button>
+    </div>
   );
 }
 
@@ -358,25 +344,7 @@ function WordGame({ puzzle, gatePassed, onReact, onComplete }: GameProps & { puz
   };
 
   return (
-    <div className="space-y-4">
-      <GameToolbar
-        status={
-          <span role="img" aria-label={`พลาดได้อีก ${livesLeft} ครั้ง`} className="flex items-center gap-1">
-            {Array.from({ length: MAX_LIVES }, (_, idx) => (
-              <Heart
-                key={idx}
-                aria-hidden="true"
-                className={`h-5 w-5 ${idx < livesLeft ? 'fill-current text-brand' : 'text-line-strong'}`}
-              />
-            ))}
-          </span>
-        }
-        hintLabel={showTextHint ? 'เปิด 1 ตัว' : 'ขอคำใบ้'}
-        hintDisabled={solved || failed}
-        onHint={handleHint}
-        onReset={reset}
-      />
-
+    <div className="space-y-6">
       {showTextHint && <HintLine text={puzzle.hint} />}
 
       <div className="flex flex-wrap items-center justify-center gap-2 py-2">
@@ -385,14 +353,14 @@ function WordGame({ puzzle, gatePassed, onReact, onComplete }: GameProps & { puz
           return (
             <span
               key={`${idx}_${revealed}`}
-              className={`flex h-12 min-w-9 items-center justify-center rounded-xl px-2 text-xl font-bold ${
+              className={`flex h-12 min-w-9 items-center justify-center px-2 text-xl font-bold ${
                 revealed
                   ? solved
-                    ? 'lesson-right bg-brand text-white'
+                    ? 'lesson-right rounded-xl bg-brand text-white'
                     : failed
-                      ? 'bg-surface-2 text-ink'
-                      : 'lesson-right bg-brand-tint text-brand-strong'
-                  : 'border-2 border-dashed border-brand-soft-line bg-white'
+                      ? 'rounded-xl bg-surface-2 text-ink'
+                      : 'lesson-right rounded-xl bg-brand-tint text-brand-strong'
+                  : 'border-b-[3px] border-brand'
               }`}
             >
               {revealed ? letter : <span className="sr-only">ยังไม่รู้</span>}
@@ -404,31 +372,48 @@ function WordGame({ puzzle, gatePassed, onReact, onComplete }: GameProps & { puz
       {solved || failed ? (
         <PlayAgainButton gatePassed={gatePassed} onClick={reset} />
       ) : (
-        <div className="flex flex-wrap justify-center gap-2">
-          {puzzle.pool.map((letter) => {
-            const used = guessed.includes(letter);
-            const isHit = used && puzzle.clusters.includes(letter);
-            return (
-              <button
-                key={letter}
-                type="button"
-                data-sfx="none"
-                disabled={used}
-                aria-label={used ? `${letter} ${isHit ? 'มีในคำนี้' : 'ไม่มีในคำนี้'}` : letter}
-                onClick={() => handleGuess(letter)}
-                className={`pressable h-12 min-w-12 rounded-2xl border-[1.5px] px-3 text-base font-bold cursor-pointer disabled:cursor-not-allowed ${
-                  isHit
-                    ? 'border-brand-tint bg-brand-tint text-brand-strong'
-                    : used
-                      ? 'lesson-wrong border-line bg-surface-2 text-muted line-through'
-                      : 'border-line bg-white text-ink hover:border-brand-soft-line'
-                }`}
-              >
-                {letter}
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <div className="flex flex-wrap justify-center gap-2">
+            {puzzle.pool.map((letter) => {
+              const used = guessed.includes(letter);
+              const isHit = used && puzzle.clusters.includes(letter);
+              return (
+                <button
+                  key={letter}
+                  type="button"
+                  data-sfx="none"
+                  disabled={used}
+                  aria-label={used ? `${letter} ${isHit ? 'มีในคำนี้' : 'ไม่มีในคำนี้'}` : letter}
+                  onClick={() => handleGuess(letter)}
+                  className={`pressable h-12 min-w-12 rounded-2xl border-[1.5px] px-3 text-base font-bold cursor-pointer disabled:cursor-not-allowed ${
+                    isHit
+                      ? 'border-brand-tint bg-brand-tint text-brand-strong'
+                      : used
+                        ? 'lesson-wrong border-line bg-surface-2 text-muted line-through'
+                        : 'border-line bg-white text-ink hover:border-brand-soft-line'
+                  }`}
+                >
+                  {letter}
+                </button>
+              );
+            })}
+          </div>
+          <GameToolbar
+            status={
+              <span role="img" aria-label={`พลาดได้อีก ${livesLeft} ครั้ง`} className="flex items-center gap-1">
+                {Array.from({ length: MAX_LIVES }, (_, idx) => (
+                  <Heart
+                    key={idx}
+                    aria-hidden="true"
+                    className={`h-5 w-5 ${idx < livesLeft ? 'fill-current text-brand' : 'text-line-strong'}`}
+                  />
+                ))}
+              </span>
+            }
+            hintLabel={showTextHint ? 'เปิด 1 ตัว' : 'ขอคำใบ้'}
+            onHint={handleHint}
+          />
+        </>
       )}
     </div>
   );
@@ -522,7 +507,7 @@ function MemoryGame({ pairs, seed, gatePassed, onReact, onComplete }: GameProps 
     if (!remaining) return;
     playSfx('step');
     setHintPairId(remaining.pairId);
-    onReact('thinking', 'ไพ่สองใบที่มีกรอบสีเหลืองคู่กันนะ');
+    onReact('thinking', 'ไพ่สองใบที่มีกรอบสีม่วงคู่กันนะ');
     window.clearTimeout(hintTimer.current);
     hintTimer.current = window.setTimeout(() => setHintPairId(null), 4000);
   };
@@ -537,14 +522,6 @@ function MemoryGame({ pairs, seed, gatePassed, onReact, onComplete }: GameProps 
 
   return (
     <div className="space-y-4">
-      <GameToolbar
-        status={`ได้ ${matched.length} จาก ${totalPairs} คู่ · เปิด ${moves} ครั้ง`}
-        hintLabel="ขอคำใบ้"
-        hintDisabled={finished}
-        onHint={handleHint}
-        onReset={reset}
-      />
-
       <div className="grid grid-cols-2 gap-2">
         {deck.map((card, idx) => {
           const isDone = matched.includes(card.pairId);
@@ -564,13 +541,15 @@ function MemoryGame({ pairs, seed, gatePassed, onReact, onComplete }: GameProps 
               onClick={() => handleFlip(card.uid, card.pairId)}
               className={`pressable min-h-[120px] rounded-2xl border-[1.5px] p-3 cursor-pointer disabled:cursor-not-allowed ${
                 isDone
-                  ? 'lesson-right border-brand-tint bg-brand-tint text-brand-strong'
+                  ? 'lesson-right border-line bg-white text-muted-strong'
                   : isFlipped
                     ? mismatched
                       ? 'lesson-wrong border-rose-300 bg-rose-50 text-ink'
                       : 'border-brand bg-white text-ink'
-                    : 'border-brand bg-brand text-white'
-              } ${isHinted ? 'ring-4 ring-accent' : ''}`}
+                    : isHinted
+                      ? 'border-brand bg-brand-tint ring-2 ring-brand'
+                      : 'border-brand-tint bg-brand-tint'
+              }`}
             >
               {isDone || isFlipped ? (
                 <span className="lesson-flip block text-left">
@@ -581,14 +560,22 @@ function MemoryGame({ pairs, seed, gatePassed, onReact, onComplete }: GameProps 
                   <span className="mt-1 block text-[13px] font-semibold leading-normal">{card.text}</span>
                 </span>
               ) : (
-                <span className="block text-center text-3xl font-bold text-accent" aria-hidden="true">{idx + 1}</span>
+                <span className="block text-center text-2xl font-bold text-brand" aria-hidden="true">{idx + 1}</span>
               )}
             </button>
           );
         })}
       </div>
 
-      {finished && <PlayAgainButton gatePassed={gatePassed} onClick={reset} />}
+      {finished ? (
+        <PlayAgainButton gatePassed={gatePassed} onClick={reset} />
+      ) : (
+        <GameToolbar
+          status={`ได้ ${matched.length} จาก ${totalPairs} คู่ · เปิด ${moves} ครั้ง`}
+          hintLabel="ขอคำใบ้"
+          onHint={handleHint}
+        />
+      )}
     </div>
   );
 }
@@ -708,7 +695,7 @@ function QuizGame({ questions, active, gatePassed, onReact, onComplete }: GamePr
         hintDisabled={picked !== null || eliminatedIdx !== null}
         onHint={handleHint}
       />
-      <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-brand-tint">
+      <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-brand-tint">
         <div
           key={qIdx}
           className={`lesson-timer h-full origin-left ${timeLeft <= 5 ? 'bg-rose-500' : 'bg-brand'}`}
@@ -837,6 +824,10 @@ export function LevelChallengeGate({
     ? preferredGame
     : 'memory';
 
+  const otherGames = games.filter((game) => game.id !== activeGame);
+  const [choosingGame, setChoosingGame] = useState(false);
+  const chooseGameRef = useRef<HTMLButtonElement | null>(null);
+
   const [reaction, setReaction] = useState<{ mood: StarMood; speech: string } | null>(null);
   const mood = reaction?.mood ?? 'thinking';
   const speech = reaction?.speech ?? games.find((game) => game.id === activeGame)?.intro;
@@ -844,6 +835,15 @@ export function LevelChallengeGate({
   const handleReact = useCallback((nextMood: StarMood, nextSpeech: string) => {
     setReaction({ mood: nextMood, speech: nextSpeech });
   }, []);
+
+  const switchGame = (id: ChallengeGameId) => {
+    setChosenGame(id);
+    setReaction(null);
+    setChoosingGame(false);
+    // The list that was tapped is gone and the new game starts at the top.
+    chooseGameRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
 
   const handleComplete = (passed: boolean, scorePct: number) => {
     // A later lost round never takes away a win.
@@ -864,34 +864,9 @@ export function LevelChallengeGate({
   const gameProps = { gatePassed, onReact: handleReact, onComplete: handleComplete };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div aria-live="polite">
-        <StarCharacter mood={mood} size="sm" speech={speech} />
-      </div>
-
-      <div role="group" aria-label="เลือกเกม" className="flex gap-2">
-        {games.map(({ id, label, icon: Icon }) => {
-          const isActive = activeGame === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={isActive}
-              onClick={() => {
-                setChosenGame(id);
-                setReaction(null);
-              }}
-              className={`pressable flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] px-2 text-[15px] font-semibold cursor-pointer ${
-                isActive
-                  ? 'border-brand bg-brand-tint text-brand-strong'
-                  : 'border-line bg-white text-ink hover:border-brand-soft-line'
-              }`}
-            >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          );
-        })}
+        <StarCharacter mood={mood} size="sm" speech={speech} bubble={false} />
       </div>
 
       {/* All games stay mounted so switching between them keeps each one's progress. */}
@@ -911,28 +886,57 @@ export function LevelChallengeGate({
         />
       </div>
 
-      <div className="space-y-2 border-t border-line pt-4 text-center">
-        {gatePassed ? (
-          <div className="lesson-pass space-y-3">
-            <p className="text-[15px] font-semibold leading-[1.65] text-ink">
-              ผ่านเกมแล้ว ได้ {result?.scorePct}% ต่อไปลองเขียนสรุปด้วยคำของคุณ
-            </p>
-            <Link href={proofHref} className={PRIMARY_BUTTON}>
-              <span>เขียนสรุป</span>
-              <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
-            </Link>
+      {gatePassed ? (
+        <div className="lesson-pass space-y-3 text-center">
+          <p className="text-[15px] font-semibold leading-[1.65] text-ink text-balance">
+            ผ่านเกมแล้ว ได้ {result?.scorePct}% ต่อไปลองเขียนสรุปด้วยคำของคุณ
+          </p>
+          <Link href={proofHref} className={PRIMARY_BUTTON}>
+            <span>เขียนสรุป</span>
+            <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+          </Link>
+        </div>
+      ) : (
+        result && (
+          <p className="text-center text-[13px] leading-relaxed text-muted-strong">
+            รอบนี้ได้ {result.scorePct}% ต้องได้ {PASS_THRESHOLD_PCT}% ขึ้นไป
+          </p>
+        )
+      )}
+
+      <div className="text-center">
+        <button
+          ref={chooseGameRef}
+          type="button"
+          aria-expanded={choosingGame}
+          onClick={() => setChoosingGame((open) => !open)}
+          className={TEXT_BUTTON}
+        >
+          <span>เปลี่ยนเป็นเกมอื่น</span>
+          <ChevronDown className={`lesson-chevron h-4 w-4 ${choosingGame ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+        {choosingGame && (
+          <div className="lesson-fade mt-2">
+            <ul className="divide-y divide-line border-y border-line">
+              {otherGames.map((game) => (
+                <li key={game.id}>
+                  <button
+                    type="button"
+                    onClick={() => switchGame(game.id)}
+                    className="pressable w-full py-3 text-left cursor-pointer"
+                  >
+                    <span className="block text-base font-semibold leading-normal text-ink">{game.label}</span>
+                    <span className="block text-[13px] leading-relaxed text-muted-strong">{game.intro}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {!gatePassed && (
+              <p className="mt-2 text-[13px] leading-relaxed text-muted-strong">
+                ชนะเกมไหนก็ได้หนึ่งเกมก็ไปต่อได้
+              </p>
+            )}
           </div>
-        ) : (
-          <>
-            <p className="text-[13px] leading-relaxed text-muted-strong">
-              {result
-                ? `รอบนี้ได้ ${result.scorePct}% ต้องได้ ${PASS_THRESHOLD_PCT}% ขึ้นไป`
-                : 'ชนะเกมไหนก็ได้หนึ่งเกม แล้วไปเขียนสรุป'}
-            </p>
-            <button type="button" disabled className={DISABLED_BUTTON}>
-              เขียนสรุป
-            </button>
-          </>
         )}
       </div>
     </div>

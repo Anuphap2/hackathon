@@ -4,17 +4,16 @@ import React, { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
-import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
-import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
+import { ListenInstead } from '@/components/AudioStoryPlayer';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
 import {
-  LESSON_CARD,
+  LessonExtras,
   LessonFlow,
+  LessonIntro,
   LessonLoadFailed,
-  NumberedPoints, withoutLeadingNumber,
-  RoadmapStepLine,
+  NumberedPoints,
   TEXT_BUTTON,
-  ThinkPrompt,
+  withoutLeadingNumber,
 } from '@/components/LessonStages';
 import { LevelChallengeGate } from '@/components/LevelChallengeGate';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
@@ -130,9 +129,9 @@ export default function ReadPlayPage() {
   }
 
   const topicTitle = mission.tags?.['[[TOPIC_TITLE]]'] || 'สรุปสั้น 1 หน้า';
+  const topicSubtitle = mission.tags?.['[[TOPIC_SUBTITLE]]'] || '';
   const analogyText = mission.tags?.['[[ELI12_ANALOGY]]'] || '';
   const audioScript = mission.tags?.['[[AUDIO_SCRIPT]]'];
-  const quizPrompt = mission.tags?.['[[QUIZ_PROMPT]]'] || 'ลองทบทวน 3 ข้อนี้ว่าคุณจะนำไปประยุกต์ใช้อย่างไร?';
 
   const sheet: ReadSheet = mission.tags?.['[[CHEAT_SHEET]]'] || {
     line1: 'เข้าใจบทบาทหลักและหน้าที่ของหัวข้อนี้อย่างชัดเจน',
@@ -146,16 +145,14 @@ export default function ReadPlayPage() {
   const proofHref = buildProofUrl(mission, roadmapCtx);
 
   return (
-    <AppShell title={roadmapStepTitle || topicTitle} backHref="/mission">
+    <AppShell title={roadmapStepTitle || topicTitle} backHref="/mission" focus>
       <LessonFlow
         key={mission.missionId}
         learnTitle="จำ 3 ข้อนี้"
+        learnIntro={<LessonIntro step={roadmapStep} topicTitle={roadmapTopicTitle} subtitle={topicSubtitle} />}
         learn={
           <>
-            <RoadmapStepLine step={roadmapStep} topicTitle={roadmapTopicTitle} />
-            <EpisodeExperienceHeader mission={mission} modeLabel="อ่านสรุปสั้น" />
-
-            <section aria-label="สรุป 3 ข้อ" className={LESSON_CARD}>
+            <section aria-label="สรุป 3 ข้อ" className="space-y-5">
               <NumberedPoints
                 points={[
                   { label: 'แก่นหลัก', text: sheet.line1 },
@@ -164,12 +161,12 @@ export default function ReadPlayPage() {
                 ]}
               />
               {sheet.example && (
-                <div className="mt-4 border-t border-line pt-4">
-                  <h3 className="text-[13px] font-semibold text-brand-strong">ตัวอย่างใช้จริง</h3>
+                <div>
+                  <h3 className="text-base font-bold leading-normal text-ink">ตัวอย่างใช้จริง</h3>
                   <p className="mt-1 text-[15px] leading-[1.65] text-ink">{sheet.example}</p>
                 </div>
               )}
-              <button type="button" onClick={copyCheatSheet} className={`${TEXT_BUTTON} -ml-3 mt-2`}>
+              <button type="button" onClick={copyCheatSheet} className={`${TEXT_BUTTON} -ml-3`}>
                 {copyState === 'copied' ? (
                   <Check className="h-4 w-4" aria-hidden="true" />
                 ) : (
@@ -183,16 +180,15 @@ export default function ReadPlayPage() {
               </button>
             </section>
 
-            <AudioStoryPlayer
-              title={topicTitle}
-              analogy={analogyText}
-              audioScript={audioScript}
-              fallbackText={`${sheet.line1} ${sheet.line2} ${sheet.line3}`}
-              defaultCollapsed
-              label="ฟังแทนอ่าน"
-            />
-            <ThinkPrompt text={quizPrompt} />
-            <MissionSourcesCard mission={mission} />
+            <LessonExtras>
+              <ListenInstead
+                title={topicTitle}
+                analogy={analogyText}
+                audioScript={audioScript}
+                fallbackText={`${sheet.line1} ${sheet.line2} ${sheet.line3}`}
+              />
+              <MissionSourcesCard mission={mission} />
+            </LessonExtras>
           </>
         }
         renderPlay={(active) => (
