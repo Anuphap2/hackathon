@@ -94,6 +94,13 @@ export default function OnboardingPage() {
   const [consentCore, setConsentCore] = useState<boolean>(false);
   const [consentAi, setConsentAi] = useState<boolean>(false);
   const [consentAnalytics, setConsentAnalytics] = useState<boolean>(false);
+  const allConsented = consentCore && consentAi && consentAnalytics;
+  const setAllConsents = (checked: boolean) => {
+    setConsentCore(checked);
+    setConsentAi(checked);
+    setConsentAnalytics(checked);
+    setError(null);
+  };
   const [answers, setAnswers] = useState<Record<string, VarkMode>>({});
   const [step, setStep] = useState(0);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -284,28 +291,54 @@ export default function OnboardingPage() {
               />
             </div>
 
-            <fieldset className="space-y-2.5">
-              <legend className="mb-2 text-base font-semibold text-ink">ข้อมูลของคุณ เลือกได้ทีละข้อ</legend>
-              <ConsentRow
-                checked={consentCore}
-                onChange={setConsentCore}
-                title="เก็บความคืบหน้าและสรุปของฉัน"
-                tag="จำเป็น"
-                detail="เก็บไม่เกิน 90 วัน ซ่อนเบอร์โทรและอีเมลให้ก่อนบันทึก ลบเองได้ทุกเมื่อ"
-              />
-              <ConsentRow
-                checked={consentAi}
-                onChange={setConsentAi}
-                title="ให้ AI ช่วยทำบทเรียนและอ่านสรุป"
-                detail="ส่งหัวข้อที่เลือกและสรุปที่ซ่อนข้อมูลส่วนตัวแล้วไปให้ AI ถ้าไม่เลือก จะใช้บทเรียนที่เตรียมไว้แทน"
-              />
-              <ConsentRow
-                checked={consentAnalytics}
-                onChange={setConsentAnalytics}
-                title="เก็บสถิติแบบไม่ระบุตัวตน"
-                detail="ใช้ดูว่าบทเรียนไหนเรียนจบง่าย จะได้ปรับให้ดีขึ้น"
-              />
-            </fieldset>
+            <div role="group" aria-labelledby="consent-title">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <h3 id="consent-title" className="text-base font-semibold text-ink">
+                  ข้อมูลของคุณ เลือกได้ทีละข้อ
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setAllConsents(!allConsented)}
+                  className="pressable min-h-[44px] rounded-[14px] border-[1.5px] border-brand-soft-line bg-white px-3 text-[15px] font-semibold text-brand hover:bg-brand-tint"
+                >
+                  {allConsented ? 'ยกเลิกทั้งหมด' : 'ยอมรับทั้งหมด'}
+                </button>
+              </div>
+              <div className="divide-y divide-line border-y border-line">
+                <ConsentRow
+                  checked={consentCore}
+                  onChange={(checked) => {
+                    setConsentCore(checked);
+                    setError(null);
+                  }}
+                  title="เก็บความคืบหน้าและสรุปของฉัน"
+                  tag="จำเป็น"
+                  detail={
+                    <>
+                      เก็บไม่เกิน 90 วัน ซ่อนเบอร์โทรและอีเมลให้ก่อนบันทึก{' '}
+                      <span className="whitespace-nowrap">ลบเองได้ทุกเมื่อ</span>
+                    </>
+                  }
+                />
+                <ConsentRow
+                  checked={consentAi}
+                  onChange={setConsentAi}
+                  title="ให้ AI ช่วยทำบทเรียนและอ่านสรุป"
+                  detail={
+                    <>
+                      ส่งหัวข้อที่เลือกและสรุปที่ซ่อนข้อมูลส่วนตัวแล้วไปให้ AI{' '}
+                      <span className="whitespace-nowrap">ถ้าไม่เลือก</span> จะใช้บทเรียนที่เตรียมไว้แทน
+                    </>
+                  }
+                />
+                <ConsentRow
+                  checked={consentAnalytics}
+                  onChange={setConsentAnalytics}
+                  title="เก็บสถิติแบบไม่ระบุตัวตน"
+                  detail="ใช้ดูว่าบทเรียนไหนเรียนจบง่าย จะได้ปรับให้ดีขึ้น"
+                />
+              </div>
+            </div>
 
             <details className="text-[13px] leading-relaxed text-muted-strong">
               <summary className="flex min-h-[44px] cursor-pointer select-none items-center font-semibold text-brand">
@@ -340,31 +373,31 @@ interface ConsentRowProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   title: string;
-  detail: string;
+  detail: React.ReactNode;
   tag?: string;
 }
 
 function ConsentRow({ checked, onChange, title, detail, tag }: ConsentRowProps) {
   return (
-    <label
-      className={`flex cursor-pointer items-start gap-3 rounded-[20px] border-2 bg-white p-4 ${
-        checked ? 'border-brand' : 'border-line'
-      }`}
-    >
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-brand"
-      />
+    <label className="check-row flex items-start gap-3 py-4">
+      <span className="relative h-[26px] w-[26px] shrink-0">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          className="check-box block h-full w-full"
+        />
+        <svg viewBox="0 0 26 26" className="check-mark pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+          <path d="M 7.5 13.5 L 11.5 17.5 L 18.8 9" pathLength="1" />
+        </svg>
+      </span>
       <span className="min-w-0">
-        <span className="block text-[15px] font-semibold leading-[1.5] text-ink">
-          {title}
-          {tag && (
-            <span className="ml-2 text-[13px] font-normal text-muted-strong">({tag})</span>
-          )}
+        <span className="block text-base font-semibold leading-[1.6] text-ink">
+          <span className={checked ? 'marker' : undefined}>{title}</span>
+          {tag && ' '}
+          {tag && <span className="ml-2 whitespace-nowrap text-[13px] text-brand">{tag}</span>}
         </span>
-        <span className="mt-0.5 block text-[13px] leading-relaxed text-muted-strong">{detail}</span>
+        <span className="mt-0.5 block text-[13px] leading-relaxed text-muted-strong text-pretty">{detail}</span>
       </span>
     </label>
   );

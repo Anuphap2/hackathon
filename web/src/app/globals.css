@@ -93,6 +93,47 @@
   outline-color: #FFFFFF;
 }
 
+/* A checkbox with a tick that draws itself. The tick is an <svg class="check-mark"> right after it. */
+.check-box {
+  appearance: none;
+  border: 2px solid var(--color-muted);
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  transition:
+    background-color var(--dur-press) linear,
+    border-color var(--dur-press) linear;
+}
+.check-box:focus-visible { border-radius: 8px; }
+.check-box:checked {
+  border-color: var(--color-brand);
+  background-color: var(--color-brand);
+}
+.check-mark {
+  fill: none;
+  stroke: #FFFFFF;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset var(--dur-press) linear;
+}
+.check-box:checked + .check-mark {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--dur-state) var(--ease-out-soft);
+}
+.check-row { touch-action: manipulation; }
+.check-row > :first-child { transition: transform var(--dur-hover) var(--ease-out-soft); }
+.check-row:active > :first-child { transform: scale(0.9); }
+@media (hover: hover) and (pointer: fine) {
+  .check-row:hover .check-box { border-color: var(--color-brand); }
+}
+/* Windows high contrast removes our colours, so show the system checkbox there. */
+@media (forced-colors: active) {
+  .check-box { appearance: auto; }
+  .check-mark { display: none; }
+}
+
 :root {
   --bg-paper: var(--color-surface);
   --surface-card: #FFFFFF;
@@ -176,4 +217,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .pressable, .pressable:active:not(:disabled) { transition: none; transform: none; }
   .star-bubble { animation: none; }
+  .check-box, .check-box:checked + .check-mark, .check-mark, .check-row > :first-child { transition: none; }
+  .check-row:active > :first-child { transform: none; }
 }
