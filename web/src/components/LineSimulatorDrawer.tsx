@@ -4,15 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Award,
-  CheckCircle2,
   Compass,
   ExternalLink,
-  MessageCircle,
   Send,
-  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -21,7 +17,7 @@ import type {
   SimulatorQuickReply,
   VarkMode,
 } from '@/lib/api';
-import { getHealth, sendWebhookSim } from '@/lib/api';
+import { displaySummary, sendWebhookSim } from '@/lib/api';
 import {
   appendSimulatorMessages,
   clearAllLocalData,
@@ -43,11 +39,18 @@ interface LineSimulatorDrawerProps {
 }
 
 const VARK_LABELS: Record<VarkMode, string> = {
-  V: 'Visual · ภาพและแผนภาพ',
-  A: 'Aural · ฟังและเล่าเรื่อง',
-  R: 'Read · อ่านและสรุป',
-  K: 'Kinesthetic · ลงมือทำ',
+  V: 'สายดูภาพ',
+  A: 'สายฟังเล่า',
+  R: 'สายอ่านสรุป',
+  K: 'สายลองทำจริง',
 };
+
+// Both must match the altText written by worker/src/flexMessages.ts.
+const PDPA_ALT_MARKER = 'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA)';
+const WELCOME_ALT_MARKER = 'เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที';
+
+const MENU_BUTTON =
+  'pressable flex min-h-[48px] items-center gap-2 rounded-[14px] border border-line-strong bg-white px-3 py-2 text-left text-sm font-semibold leading-snug text-ink hover:border-brand cursor-pointer';
 
 interface ExtractedFlexButton {
   type: 'postback' | 'uri';
@@ -67,7 +70,7 @@ function extractFlexTexts(node: unknown, out: string[]): void {
   const obj = node as Record<string, unknown>;
   if (obj.type === 'button') return;
   if (obj.type === 'text' && typeof obj.text === 'string') {
-    out.push(obj.text);
+    out.push(displaySummary(obj.text));
   }
   if (Array.isArray(obj.contents)) {
     obj.contents.forEach((child) => extractFlexTexts(child, out));
@@ -90,7 +93,7 @@ function extractFlexButtons(node: unknown, out: ExtractedFlexButton[]): void {
     if (action.type === 'postback' && typeof action.data === 'string') {
       out.push({
         type: 'postback',
-        label: typeof action.label === 'string' ? action.label : 'เลือก',
+        label: typeof action.label === 'string' ? displaySummary(action.label) : 'เลือก',
         data: action.data,
         displayText:
           typeof action.displayText === 'string' ? action.displayText : undefined,
@@ -99,7 +102,8 @@ function extractFlexButtons(node: unknown, out: ExtractedFlexButton[]): void {
     } else if (action.type === 'uri' && typeof action.uri === 'string') {
       out.push({
         type: 'uri',
-        label: typeof action.label === 'string' ? action.label : 'เปิดลิงก์',
+        label:
+          typeof action.label === 'string' ? displaySummary(action.label) : 'เปิดลิงก์',
         uri: action.uri,
         style,
       });
@@ -118,25 +122,25 @@ function renderFlexBodyBlock(
   key: string
 ): React.ReactNode {
   if (node.type === 'separator') {
-    return <hr key={key} className="border-[#D3CFF4] my-1" />;
+    return <hr key={key} className="my-1 border-line" />;
   }
 
   if (node.type === 'text' && typeof node.text === 'string') {
-    const color = typeof node.color === 'string' ? node.color : '#18181B';
+    const color = typeof node.color === 'string' ? node.color : undefined;
     const isBold = node.weight === 'bold';
     const sizeClass =
       node.size === 'xxs'
-        ? 'text-[10px]'
+        ? 'text-xs'
         : node.size === 'sm'
-          ? 'text-xs'
-          : 'text-[11px]';
+          ? 'text-[15px]'
+          : 'text-sm';
     return (
       <p
         key={key}
-        style={{ color }}
-        className={`${sizeClass} ${isBold ? 'font-bold' : 'font-normal'} leading-relaxed`}
+        style={color ? { color } : undefined}
+        className={`${sizeClass} ${isBold ? 'font-bold' : 'font-normal'} break-words leading-relaxed text-ink`}
       >
-        {node.text}
+        {displaySummary(node.text)}
       </p>
     );
   }
@@ -151,9 +155,7 @@ function renderFlexBodyBlock(
       <div
         key={key}
         style={bg ? { backgroundColor: bg } : undefined}
-        className={
-          bg ? 'rounded-[10px] p-2.5 space-y-1' : 'space-y-1'
-        }
+        className={bg ? 'space-y-1 rounded-[14px] p-2.5' : 'space-y-1'}
       >
         {children.map((child, idx) =>
           renderFlexBodyBlock(child, `${key}-${idx}`)
@@ -194,7 +196,7 @@ function renderFlexBubble(
   const headerBg =
     typeof headerObj?.backgroundColor === 'string'
       ? headerObj.backgroundColor
-      : '#3A00F8';
+      : undefined;
 
   const bodyObj =
     bubble.body && typeof bubble.body === 'object'
@@ -209,37 +211,37 @@ function renderFlexBubble(
   return (
     <div
       key={keyPrefix}
-      className={`rounded-2xl border border-[#E5E7F5] bg-white shadow-sm overflow-hidden flex flex-col justify-between ${
-        opts.compact ? 'w-[238px] shrink-0 snap-start' : 'w-full'
+      className={`flex flex-col justify-between overflow-hidden rounded-[20px] border border-line bg-white ${
+        opts.compact ? 'w-[250px] shrink-0 snap-start' : 'w-full'
       }`}
     >
       <div>
         <div
-          style={{ backgroundColor: headerBg }}
-          className="px-3.5 py-3 text-white space-y-0.5"
+          style={headerBg ? { backgroundColor: headerBg } : undefined}
+          className="space-y-0.5 bg-brand px-3.5 py-3 text-white"
         >
-          <p className="text-[11px] font-bold text-[#FFF839] leading-snug">
-            {uniqueHeader[0] || '1ST-EP'}
+          <p className="text-xs font-bold leading-snug text-accent">
+            {uniqueHeader[0] || '1st-ep'}
           </p>
           {uniqueHeader[1] && (
-            <p className="text-sm font-bold text-white leading-snug">
+            <p className="break-words text-base font-bold leading-snug">
               {uniqueHeader[1]}
             </p>
           )}
         </div>
 
-        <div className="p-3.5 space-y-2">
+        <div className="space-y-2 p-3.5">
           {bodyItems.length > 0 ? (
             bodyItems.map((item, i) =>
               renderFlexBodyBlock(item, `${keyPrefix}-body-${i}`)
             )
           ) : (
-            <p className="text-xs text-[#52525B]">{altText}</p>
+            <p className="break-words text-sm leading-relaxed text-ink">{altText}</p>
           )}
         </div>
       </div>
 
-      <div className="px-3 pb-3 pt-1 space-y-1.5">
+      <div className="space-y-2 px-3 pb-3 pt-1">
         {buttons.length > 0 ? (
           buttons.map((btn, idx) => (
             <button
@@ -252,30 +254,31 @@ function renderFlexBubble(
                   opts.onOpenUri(btn.uri);
                 }
               }}
-              className={`w-full inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`pressable inline-flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-[14px] px-3 py-2 text-[15px] font-semibold leading-snug cursor-pointer ${
                 btn.style === 'primary'
-                  ? 'bg-[#3A00F8] text-white hover:bg-[#2900CC]'
-                  : 'bg-[#F4F5FB] border border-[#D3CFF4] text-[#18181B] hover:border-[#3A00F8] hover:text-[#3A00F8]'
+                  ? 'bg-brand text-white hover:bg-brand-strong'
+                  : 'border-[1.5px] border-brand-soft-line bg-white text-brand hover:bg-brand-tint'
               }`}
             >
-              <span className="truncate">{btn.label}</span>
-              {btn.type === 'uri' && <ExternalLink className="w-3 h-3 shrink-0" />}
+              <span className="min-w-0 break-words">{btn.label}</span>
+              {btn.type === 'uri' && (
+                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
             </button>
           ))
         ) : (
           <>
             {uniqueFooterTexts.length > 0 && (
-              <p className="text-[10px] text-[#52525B] text-center border-t border-[#D3CFF4] pt-2 pb-0.5">
+              <p className="border-t border-line pb-0.5 pt-2 text-center text-xs text-muted-strong">
                 {uniqueFooterTexts.join(' · ')}
               </p>
             )}
             <button
               type="button"
               onClick={opts.onOpenPortfolio}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F4F5FB] border border-[#D3CFF4] px-3 py-2 text-xs font-semibold text-[#3A00F8] hover:border-[#3A00F8] hover:bg-[#ECEAF8] transition-colors cursor-pointer"
+              className="pressable inline-flex min-h-[48px] w-full items-center justify-center rounded-[14px] border-[1.5px] border-brand-soft-line bg-white px-3 py-2 text-[15px] font-semibold text-brand hover:bg-brand-tint cursor-pointer"
             >
-              <span>เปิดคลัง Skill Proof</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              เปิดคลังผลงาน
             </button>
           </>
         )}
@@ -300,38 +303,8 @@ function renderFlexPreview(
 
   const altText =
     typeof flex.altText === 'string'
-      ? flex.altText
+      ? displaySummary(flex.altText)
       : 'บันทึกการเรียนรู้';
-
-  if (altText.includes('ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA)')) {
-    return (
-      <div className="mt-1.5">
-        <PdpaConsentFlexCard
-          onAccept={() =>
-            opts.onPostback('ยินยอมและดำเนินการต่อ', 'action=pdpa_accept')
-          }
-          onViewPolicy={() =>
-            opts.onPostback('ดูนโยบาย PDPA', 'action=pdpa_policy')
-          }
-        />
-      </div>
-    );
-  }
-
-  if (altText.includes('เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที')) {
-    return (
-      <div className="mt-1.5">
-        <WelcomeIntroFlexCard
-          onStartQuiz={() =>
-            opts.onPostback(
-              'เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้',
-              'action=start_vark_quiz'
-            )
-          }
-        />
-      </div>
-    );
-  }
 
   if (contents.type === 'carousel' && Array.isArray(contents.contents)) {
     const bubbles = contents.contents.filter(
@@ -339,7 +312,7 @@ function renderFlexPreview(
         Boolean(item && typeof item === 'object')
     );
     return (
-      <div className="mt-1.5 flex gap-2.5 overflow-x-auto pb-1.5 snap-x">
+      <div className="flex snap-x gap-2.5 overflow-x-auto pb-1.5">
         {bubbles.map((bubble, idx) =>
           renderFlexBubble(
             bubble,
@@ -352,11 +325,7 @@ function renderFlexPreview(
     );
   }
 
-  return (
-    <div className="mt-1.5">
-      {renderFlexBubble(contents, altText, opts, 'single')}
-    </div>
-  );
+  return renderFlexBubble(contents, altText, opts, 'single');
 }
 
 export function LineSimulatorDrawer({
@@ -364,7 +333,6 @@ export function LineSimulatorDrawer({
   onClose,
   userHash,
   varkMode,
-  isMock,
   onVarkUpdated,
   onUserDeleted,
 }: LineSimulatorDrawerProps) {
@@ -373,8 +341,16 @@ export function LineSimulatorDrawer({
   const [chatInput, setChatInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [pushCalls, setPushCalls] = useState<number>(0);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
+
+  // showModal keeps focus inside, closes on Escape and returns focus afterwards.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
 
   useEffect(() => {
     const sync = () => {
@@ -385,11 +361,10 @@ export function LineSimulatorDrawer({
           id: 'welcome_bot',
           sender: 'bot',
           type: 'text',
-          text: 'สวัสดี! นี่คือเพื่อนคู่เรียน 1st-ep บน LINE OA Simulator\nระบบใช้ Reply-Only 100% (Push = 0 = ฿0) กด Rich Menu ด้านล่างเพื่อลองสลับ VARK หรือจัดการข้อมูล PDPA ได้ทันที',
+          text: 'สวัสดี นี่คือ 1st-ep\nพิมพ์เรื่องที่อยากเรียน หรือเลือกจากเมนูด้านล่างได้เลย',
           timestamp: now,
         };
-        const pdpaAlt =
-          'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA) · 1st-ep';
+        const pdpaAlt = `${PDPA_ALT_MARKER} · 1st-ep`;
         const pdpaFlex: SimulatorChatMessage = {
           id: 'welcome_pdpa_flex',
           sender: 'bot',
@@ -402,7 +377,7 @@ export function LineSimulatorDrawer({
           },
           quickReplies: [
             { label: 'ยินยอมและไปต่อ', actionData: 'action=pdpa_accept' },
-            { label: 'ดูนโยบาย PDPA', actionData: 'action=pdpa_policy' },
+            { label: 'อ่านนโยบาย', actionData: 'action=pdpa_policy' },
           ],
           timestamp: now,
         };
@@ -420,19 +395,16 @@ export function LineSimulatorDrawer({
 
   useEffect(() => {
     if (!open) return;
-    getHealth()
-      .then((h) => {
-        if (typeof h.pushCalls === 'number') {
-          setPushCalls(h.pushCalls);
-        }
-      })
-      .catch(() => {
-        // Ignore transient offline health check in drawer
+    const timer = setTimeout(() => {
+      const reduceMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+      scrollEndRef.current?.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : 'smooth',
       });
-    setTimeout(() => {
-      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, 60);
-  }, [open, messages.length]);
+    return () => clearTimeout(timer);
+  }, [open, messages.length, confirmDelete]);
 
   const handleAction = async (
     label: string,
@@ -457,10 +429,6 @@ export function LineSimulatorDrawer({
         ...payload,
       });
 
-      if (typeof res.pushCalls === 'number') {
-        setPushCalls(res.pushCalls);
-      }
-
       if (res.replies && res.replies.length > 0) {
         appendSimulatorMessages(res.replies);
       }
@@ -477,15 +445,13 @@ export function LineSimulatorDrawer({
         router.push('/onboarding');
       }
     } catch (err) {
+      console.error('Simulated chat request failed', err);
       appendSimulatorMessages([
         {
           id: `err_${Date.now()}`,
           sender: 'system',
           type: 'text',
-          text:
-            err instanceof Error
-              ? `ไม่สามารถเชื่อมต่อ LINE Webhook: ${err.message}`
-              : 'ไม่สามารถเชื่อมต่อ LINE Webhook ได้',
+          text: 'ยังส่งข้อความไม่ได้ ลองอีกครั้งนะ',
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -505,12 +471,10 @@ export function LineSimulatorDrawer({
   const handleSendText = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = chatInput.trim();
-    if (!trimmed) return;
+    if (!trimmed || busy) return;
     setChatInput('');
     handleAction(trimmed, { text: trimmed });
   };
-
-  if (!open) return null;
 
   // Find quickReplies on the latest bot turn (supports multi-message bot replies)
   const lastMsg = messages[messages.length - 1];
@@ -526,362 +490,314 @@ export function LineSimulatorDrawer({
     }
   }
 
+  // Keep display utilities off <dialog>: flex or grid would show it while closed.
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-center bg-black/45 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-label="LINE OA Simulator"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="line-sim-title"
+      aria-describedby="line-sim-note"
+      onClose={() => {
+        setConfirmDelete(false);
+        onClose();
+      }}
+      className="mx-auto my-0 h-dvh max-h-none w-full max-w-md bg-surface-2 p-0 text-ink backdrop:bg-black/50"
     >
-      <div className="w-full max-w-md h-dvh flex flex-col bg-[#EDF1F5] shadow-2xl border-x border-[#D4DAE2]">
-        {/* LINE OA Top Bar */}
-        <div className="bg-[#232A36] text-white px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-[#06C755] flex items-center justify-center shrink-0">
-              <MessageCircle className="w-5 h-5 text-white" />
-            </div>
+      {open && (
+        <div className="flex h-full flex-col">
+          <header className="on-brand flex items-center justify-between gap-2 bg-brand pb-2 pl-4 pr-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-white">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p className="text-sm font-bold truncate">1st-ep OA</p>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#06C755]/20 border border-[#06C755]/50 px-2 py-0.5 text-[10px] font-semibold text-[#5DF294]">
-                  <CheckCircle2 className="w-2.5 h-2.5" />
-                  {isMock ? 'Mock Mode' : 'Live LIFF'}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-300 truncate">
-                Reply-Only 100% (Push = {pushCalls} = ฿0)
+              <h2 id="line-sim-title" className="text-xl font-bold leading-snug">
+                1st-ep
+              </h2>
+              <p id="line-sim-note" className="text-[13px] leading-relaxed">
+                แชทจำลอง ใช้แทน LINE จริงตอนทดลอง
               </p>
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="ปิด LINE Simulator"
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="ปิดแชทจำลอง"
+              className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] hover:bg-brand-strong cursor-pointer"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </header>
 
-        {/* Active VARK Status Strip */}
-        <div className="bg-[#FAF8F5] border-b border-[#E7E1D4] px-4 py-2 flex items-center justify-between text-xs">
-          <span className="text-[#52525B] font-medium">โหมดปัจจุบัน:</span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F59E0B]/15 text-[#92400E] px-2.5 py-0.5 font-semibold">
-            <Sparkles className="w-3 h-3 text-[#F59E0B]" />
-            {VARK_LABELS[varkMode]}
-          </span>
-        </div>
+          <p className="border-b border-line bg-white px-4 py-1.5 text-[13px] leading-relaxed text-muted-strong">
+            วิธีเรียนตอนนี้{' '}
+            <span className="font-bold text-ink">{VARK_LABELS[varkMode]}</span>
+          </p>
 
-        {/* Chat Timeline */}
-        <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-3">
-          {messages.map((msg) => {
-            if (msg.sender === 'system') {
-              return (
-                <div key={msg.id} className="flex justify-center">
-                  <span className="rounded-full bg-black/10 px-3 py-1 text-[11px] text-[#3F3F46] text-center">
-                    {msg.text}
-                  </span>
-                </div>
-              );
-            }
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3.5 py-4">
+            <div role="log" aria-label="ข้อความในแชท" className="space-y-3">
+              {messages.map((msg) => {
+                if (msg.sender === 'system') {
+                  return (
+                    <p
+                      key={msg.id}
+                      className="px-4 text-center text-[13px] leading-relaxed text-muted-strong"
+                    >
+                      {msg.text}
+                    </p>
+                  );
+                }
 
-            const isUser = msg.sender === 'user';
-            const flexAlt =
-              msg.type === 'flex' &&
-              msg.flexMessage &&
-              typeof msg.flexMessage.altText === 'string'
-                ? msg.flexMessage.altText
-                : '';
-            const isPdpaConsent = flexAlt.includes(
-              'ขอความยินยอมการใช้ข้อมูลส่วนบุคคล (PDPA)'
-            );
-            const isWelcomeIntro =
-              !isPdpaConsent && flexAlt.includes('เครื่องมือเรียนรู้สั้น ๆ ใน 3 นาที');
+                const isUser = msg.sender === 'user';
+                const flexAlt =
+                  msg.type === 'flex' &&
+                  msg.flexMessage &&
+                  typeof msg.flexMessage.altText === 'string'
+                    ? msg.flexMessage.altText
+                    : '';
 
-            if (isPdpaConsent) {
-              return (
-                <div key={msg.id} className="flex flex-col items-start">
-                  <div className="w-full max-w-[96%]">
+                if (flexAlt.includes(PDPA_ALT_MARKER)) {
+                  return (
                     <PdpaConsentFlexCard
+                      key={msg.id}
                       onAccept={() =>
-                        handleAction('ยินยอมและดำเนินการต่อ', {
+                        handleAction('ยินยอมและไปต่อ', {
                           postbackData: 'action=pdpa_accept',
                         })
                       }
                       onViewPolicy={() =>
-                        handleAction('ดูนโยบาย PDPA', {
+                        handleAction('อ่านนโยบายความเป็นส่วนตัว', {
                           postbackData: 'action=pdpa_policy',
                         })
                       }
                     />
-                  </div>
-                </div>
-              );
-            }
+                  );
+                }
 
-            if (isWelcomeIntro) {
-              return (
-                <div key={msg.id} className="flex flex-col items-start">
-                  <div className="w-full max-w-[96%]">
+                if (flexAlt.includes(WELCOME_ALT_MARKER)) {
+                  return (
                     <WelcomeIntroFlexCard
+                      key={msg.id}
                       onStartQuiz={() =>
-                        handleAction('เริ่มแบบทดสอบ ค้นหาสไตล์การเรียนรู้', {
+                        handleAction('หาสไตล์การเรียนของฉัน', {
                           postbackData: 'action=start_vark_quiz',
                         })
                       }
                     />
+                  );
+                }
+
+                // LINE uses the alt text only in notifications, so the card stands alone.
+                if (msg.type === 'flex' && msg.flexMessage) {
+                  return (
+                    <div key={msg.id}>
+                      {renderFlexPreview(msg.flexMessage, {
+                        onOpenPortfolio: () => {
+                          onClose();
+                          router.push('/portfolio');
+                        },
+                        onPostback: (label, data) => {
+                          if (data === 'action=pdpa_delete') {
+                            setConfirmDelete(true);
+                            return;
+                          }
+                          handleAction(label, { postbackData: data });
+                        },
+                        onOpenUri: (uri) => {
+                          try {
+                            const parsed = new URL(uri);
+                            if (
+                              parsed.hostname === 'miniapp.line.me' ||
+                              parsed.hostname === 'liff.line.me'
+                            ) {
+                              const parts = parsed.pathname.split('/').filter(Boolean);
+                              const localPath = parts.length > 1
+                                ? `/${parts.slice(1).join('/')}${parsed.search}`
+                                : '/mission';
+                              onClose();
+                              router.push(localPath);
+                              return;
+                            }
+                          } catch {
+                            if (uri.startsWith('/')) {
+                              onClose();
+                              router.push(uri);
+                              return;
+                            }
+                          }
+                          window.open(uri, '_blank', 'noopener,noreferrer');
+                        },
+                      })}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={msg.id}
+                    className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+                  >
+                    <p
+                      className={`max-w-[85%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed text-ink ${
+                        isUser
+                          ? 'rounded-br-sm bg-line-green'
+                          : 'rounded-bl-sm border border-line bg-white'
+                      }`}
+                    >
+                      {displaySummary(msg.text ?? '')}
+                    </p>
+                  </div>
+                );
+              })}
+
+              {busy && (
+                <div className="flex justify-start">
+                  <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-line bg-white px-3.5 py-2.5 text-[15px] text-muted-strong">
+                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                      <span className="h-1.5 w-1.5 rounded-full bg-muted motion-safe:animate-bounce" style={{ animationDelay: '-0.3s' }} />
+                      <span className="h-1.5 w-1.5 rounded-full bg-muted motion-safe:animate-bounce" style={{ animationDelay: '-0.15s' }} />
+                      <span className="h-1.5 w-1.5 rounded-full bg-muted motion-safe:animate-bounce" />
+                    </span>
+                    <span>กำลังตอบ รอสักครู่นะ</span>
                   </div>
                 </div>
-              );
-            }
-
-            return (
-              <div
-                key={msg.id}
-                className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-              >
-                <div
-                  className={`${
-                    msg.type === 'flex' ? 'w-full max-w-[95%]' : 'max-w-[85%]'
-                  } rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line shadow-xs ${
-                    isUser
-                      ? 'bg-[#06C755] text-white rounded-br-sm'
-                      : 'bg-white text-[#18181B] border border-[#E2E8F0] rounded-bl-sm'
-                  }`}
-                >
-                  {msg.text && <p>{msg.text}</p>}
-                  {msg.type === 'flex' &&
-                    msg.flexMessage &&
-                    renderFlexPreview(msg.flexMessage, {
-                      onOpenPortfolio: () => {
-                        onClose();
-                        router.push('/portfolio');
-                      },
-                      onPostback: (label, data) => {
-                        if (data === 'action=pdpa_delete') {
-                          setConfirmDelete(true);
-                          return;
-                        }
-                        handleAction(label, { postbackData: data });
-                      },
-                      onOpenUri: (uri) => {
-                        try {
-                          const parsed = new URL(uri);
-                          if (
-                            parsed.hostname === 'miniapp.line.me' ||
-                            parsed.hostname === 'liff.line.me'
-                          ) {
-                            const parts = parsed.pathname.split('/').filter(Boolean);
-                            const localPath = parts.length > 1
-                              ? `/${parts.slice(1).join('/')}${parsed.search}`
-                              : '/mission';
-                            onClose();
-                            router.push(localPath);
-                            return;
-                          }
-                        } catch {
-                          if (uri.startsWith('/')) {
-                            onClose();
-                            router.push(uri);
-                            return;
-                          }
-                        }
-                        window.open(uri, '_blank', 'noopener,noreferrer');
-                      },
-                    })}
-                </div>
-              </div>
-            );
-          })}
-
-          {busy && (
-            <div className="flex items-start">
-              <div className="rounded-2xl rounded-bl-sm bg-white border border-[#E2E8F0] px-3.5 py-2.5 text-xs text-[#52525B] flex items-center gap-2 shadow-xs">
-                <span className="inline-flex items-center gap-1" aria-hidden="true">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#06C755] animate-bounce [animation-delay:-0.3s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#06C755] animate-bounce [animation-delay:-0.15s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#06C755] animate-bounce" />
-                </span>
-                <span>กำลังค้นข้อมูลจริงและสร้างบทเรียน...</span>
-              </div>
+              )}
             </div>
-          )}
 
-          {/* Quick Replies */}
-          {activeQuickReplies.length > 0 && !busy && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {activeQuickReplies.map((qr) => (
-                <button
-                  key={qr.actionData}
-                  type="button"
-                  onClick={() => handleQuickReply(qr)}
-                  className="rounded-full bg-white border border-[#06C755] px-3 py-1.5 text-xs font-semibold text-[#05A847] hover:bg-[#06C755] hover:text-white transition-colors shadow-xs cursor-pointer"
-                >
-                  {qr.label}
-                </button>
-              ))}
-            </div>
-          )}
+            {/* Quick Replies */}
+            {activeQuickReplies.length > 0 && !busy && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {activeQuickReplies.map((qr) => (
+                  <button
+                    key={qr.actionData}
+                    type="button"
+                    onClick={() => handleQuickReply(qr)}
+                    className="pressable min-h-11 min-w-11 rounded-[14px] border border-line-green-strong bg-white px-3.5 py-2 text-sm font-semibold text-ink hover:bg-line-green cursor-pointer"
+                  >
+                    {qr.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
-          {/* PDPA Art.33 Delete Confirmation inside Simulator */}
-          {confirmDelete && (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-3.5 space-y-2.5">
-              <div className="flex items-start gap-2 text-red-800">
-                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                <div className="text-xs leading-relaxed">
-                  <p className="font-bold">ยืนยันการลบข้อมูลทันที (PDPA มาตรา 33)</p>
-                  <p className="text-red-700 mt-0.5">
-                    โปรไฟล์ VARK และ Skill Proof ทั้งหมดใน D1 และเบราว์เซอร์จะถูกลบถาวร
+            {confirmDelete && (
+              <div className="space-y-3 rounded-2xl border border-rose-200 bg-rose-50 p-3.5">
+                <div role="alert" className="text-[15px] leading-relaxed text-rose-900">
+                  <p className="font-bold">ลบข้อมูลทั้งหมดไหม</p>
+                  <p className="mt-0.5">
+                    ความคืบหน้า สรุป และการตั้งค่าของคุณจะหายไปถาวร กู้คืนไม่ได้
                   </p>
                 </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="pressable min-h-[48px] flex-1 rounded-[14px] border border-rose-200 bg-white px-3 py-2 text-[15px] font-bold text-ink cursor-pointer"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      handleAction('ลบข้อมูลทั้งหมด', {
+                        postbackData: 'action=pdpa_delete',
+                      })
+                    }
+                    className="pressable inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-[14px] bg-rose-700 px-3 py-2 text-[15px] font-bold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>ลบถาวร</span>
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleAction('ยืนยันลบข้อมูลทั้งหมด', {
-                      postbackData: 'action=pdpa_delete',
-                    })
-                  }
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>ลบข้อมูลทันที</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(false)}
-                  className="rounded-xl bg-white border border-red-200 px-3 py-2 text-xs font-semibold text-red-800 hover:bg-red-100 cursor-pointer"
-                >
-                  ยกเลิก
-                </button>
-              </div>
-            </div>
-          )}
+            )}
 
-          <div ref={scrollEndRef} />
-        </div>
+            <div ref={scrollEndRef} />
+          </div>
 
-        {/* Text Input */}
-        <form
-          onSubmit={handleSendText}
-          className="bg-white border-t border-[#D8E0E8] px-3 py-2 flex items-center gap-2"
-        >
-          <input
-            type="text"
-            value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
-            placeholder="พิมพ์คุยกับ 1st-ep (Reply-Only)..."
-            className="flex-1 rounded-full bg-[#F4F6F8] px-3.5 py-2 text-xs text-[#18181B] placeholder:text-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#06C755]/40"
-          />
-          <button
-            type="submit"
-            disabled={busy || !chatInput.trim()}
-            aria-label="ส่งข้อความ"
-            className="w-8 h-8 rounded-full bg-[#06C755] text-white flex items-center justify-center disabled:opacity-40 hover:bg-[#05A847] transition-colors cursor-pointer"
+          <form
+            onSubmit={handleSendText}
+            className="flex items-center gap-2 border-t border-line bg-white px-3 py-2"
           >
-            <Send className="w-3.5 h-3.5" />
-          </button>
-        </form>
+            <label htmlFor="line-sim-input" className="sr-only">
+              ข้อความถึง 1st-ep
+            </label>
+            <input
+              id="line-sim-input"
+              type="text"
+              autoComplete="off"
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              placeholder="พิมพ์เรื่องที่อยากเรียน"
+              className="min-h-11 min-w-0 flex-1 rounded-[14px] border border-muted bg-white px-3.5 text-base text-ink placeholder:text-muted-strong focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-brand"
+            />
+            <button
+              type="submit"
+              disabled={busy || !chatInput.trim()}
+              aria-label="ส่งข้อความ"
+              className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-line-green text-ink hover:bg-line-green-strong cursor-pointer disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted-strong"
+            >
+              <Send className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </form>
 
-        {/* LINE OA Rich Menu (4-tile grid) */}
-        <div className="bg-[#FAF8F5] border-t border-[#E7E1D4] p-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A] px-1 mb-1.5">
-            LINE Rich Menu (4 ปุ่มหลัก)
-          </p>
-          <div className="grid grid-cols-2 gap-2">
+          <nav
+            aria-label="เมนูแชท"
+            className="grid grid-cols-2 gap-2 border-t border-line bg-surface-2 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2"
+          >
             <button
               type="button"
               onClick={() => {
-                handleAction('เริ่มภารกิจ 3 นาที', {
+                handleAction('เลือกเรื่อง', {
                   postbackData: 'action=start_mission',
                 });
                 onClose();
                 router.push('/');
               }}
-              className="flex items-center gap-2 rounded-xl border border-[#E7E1D4] bg-white px-3 py-2.5 text-left hover:border-[#06C755] transition-colors cursor-pointer"
+              className={MENU_BUTTON}
             >
-              <div className="w-7 h-7 rounded-lg bg-[#06C755]/12 text-[#06C755] flex items-center justify-center shrink-0">
-                <Compass className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#18181B] truncate">
-                  เริ่มภารกิจ 3 นาที
-                </p>
-                <p className="text-[10px] text-[#71717A] truncate">เปิดหน้าหลัก</p>
-              </div>
+              <Compass className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+              <span>เลือกเรื่อง</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                handleAction('คลัง Skill Proof', {
+                handleAction('คลังผลงาน', {
                   postbackData: 'action=open_portfolio',
                 });
                 onClose();
                 router.push('/portfolio');
               }}
-              className="flex items-center gap-2 rounded-xl border border-[#E7E1D4] bg-white px-3 py-2.5 text-left hover:border-[#F59E0B] transition-colors cursor-pointer"
+              className={MENU_BUTTON}
             >
-              <div className="w-7 h-7 rounded-lg bg-[#F59E0B]/15 text-[#D97706] flex items-center justify-center shrink-0">
-                <Award className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#18181B] truncate">
-                  คลัง Skill Proof
-                </p>
-                <p className="text-[10px] text-[#71717A] truncate">
-                  ดูการ์ดผลงาน
-                </p>
-              </div>
+              <Award className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+              <span>คลังผลงาน</span>
             </button>
 
             <button
               type="button"
               onClick={() =>
-                handleAction('เปลี่ยนโหมด VARK', {
+                handleAction('เปลี่ยนวิธีเรียน', {
                   postbackData: 'action=vark_menu',
                 })
               }
-              className="flex items-center gap-2 rounded-xl border border-[#E7E1D4] bg-white px-3 py-2.5 text-left hover:border-[#06C755] transition-colors cursor-pointer"
+              className={MENU_BUTTON}
             >
-              <div className="w-7 h-7 rounded-lg bg-[#18181B]/8 text-[#18181B] flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#18181B] truncate">
-                  เปลี่ยนโหมด VARK
-                </p>
-                <p className="text-[10px] text-[#71717A] truncate">
-                  Quick Reply V/A/R/K
-                </p>
-              </div>
+              <SlidersHorizontal className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+              <span>เปลี่ยนวิธีเรียน</span>
             </button>
 
             <button
               type="button"
               onClick={() =>
-                handleAction('จัดการข้อมูล & PDPA', {
+                handleAction('จัดการข้อมูลของฉัน', {
                   postbackData: 'action=pdpa_menu',
                 })
               }
-              className="flex items-center gap-2 rounded-xl border border-[#E7E1D4] bg-white px-3 py-2.5 text-left hover:border-red-400 transition-colors cursor-pointer"
+              className={MENU_BUTTON}
             >
-              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#18181B] truncate">
-                  จัดการข้อมูล & PDPA
-                </p>
-                <p className="text-[10px] text-[#71717A] truncate">
-                  มาตรา 19 & 33
-                </p>
-              </div>
+              <ShieldCheck className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+              <span>จัดการข้อมูลของฉัน</span>
             </button>
-          </div>
+          </nav>
         </div>
-      </div>
-    </div>
+      )}
+    </dialog>
   );
 }

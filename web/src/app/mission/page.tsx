@@ -4,28 +4,24 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  AlertTriangle,
-  ArrowRight,
   BookOpen,
-  CheckCircle2,
+  Check,
   ChevronDown,
-  Clock,
-  Compass,
+  ChevronRight,
   Eye,
   Headphones,
-  LayoutGrid,
   Loader2,
+  Map as MapIcon,
   Play,
-  Search,
-  SearchCheck,
-  ShieldCheck,
-  Sliders,
-  Sparkles,
-  Wand2,
   Wrench,
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import {
+  LESSON_CARD,
+  PRIMARY_BUTTON,
+  SECONDARY_BUTTON,
+} from '@/components/LessonStages';
 import { StarCharacter } from '@/components/StarCharacter';
 import type {
   EpisodeFormat,
@@ -47,6 +43,7 @@ import {
   saveActiveMission,
 } from '@/lib/liff-client';
 import { saveActiveRoadmapContext } from '@/lib/api';
+import '@/app/lesson.css';
 
 const CUSTOM_TOPIC_MAX = 80;
 const CUSTOM_TOPIC_SUGGESTIONS = [
@@ -59,32 +56,38 @@ const CUSTOM_TOPIC_SUGGESTIONS = [
 const VARK_OPTIONS: {
   mode: VarkMode;
   label: string;
-  short: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
 }[] = [
-  { mode: 'V', label: 'V · สายดูภาพ', short: 'แผนภาพ/กราฟ', icon: Eye },
-  { mode: 'A', label: 'A · สายฟังเล่า', short: 'ฟังสรุปสั้น', icon: Headphones },
-  { mode: 'R', label: 'R · สายอ่านสรุป', short: 'สรุป 3 บรรทัด', icon: BookOpen },
-  { mode: 'K', label: 'K · สายลองทำจริง', short: 'เกม/ทดลอง', icon: Wrench },
+  { mode: 'V', label: 'สายดูภาพ', icon: Eye },
+  { mode: 'A', label: 'สายฟังเล่า', icon: Headphones },
+  { mode: 'R', label: 'สายอ่านสรุป', icon: BookOpen },
+  { mode: 'K', label: 'สายลองทำจริง', icon: Wrench },
 ];
 
-const TEMPLATE_OPTIONS: {
-  value: 'auto' | TemplateType;
-  label: string;
-  desc: string;
-}[] = [
-  { value: 'auto', label: 'จัดให้อัตโนมัติ', desc: 'เลือกแบบที่เหมาะกับสไตล์คุณให้เลย' },
-  { value: 'matching', label: 'เกมจับคู่', desc: 'จับคู่คำตอบ + ด่านทดสอบสนุกๆ' },
-  { value: 'visual', label: 'ภาพเคลื่อนไหว', desc: 'ดูภาพประกอบ + ลองปรับค่า' },
-  { value: 'read', label: 'สรุปอ่านง่าย', desc: 'สรุปสั้น 3 บรรทัด + กดฟังได้' },
-  { value: 'audio', label: 'ฟังเล่าเรื่อง', desc: 'ให้น้องดาวเล่าให้ฟังสบายๆ' },
+const TEMPLATE_OPTIONS: { value: 'auto' | TemplateType; label: string }[] = [
+  { value: 'auto', label: 'เลือกให้เลย' },
+  { value: 'matching', label: 'เกมจับคู่' },
+  { value: 'visual', label: 'ภาพเคลื่อนไหว' },
+  { value: 'read', label: 'สรุปอ่านง่าย' },
+  { value: 'audio', label: 'ฟังเล่าเรื่อง' },
 ];
 
-const GENERATION_STEPS = [
-  'กำลังเช็กหัวข้อให้เหมาะกับการเรียน...',
-  'กำลังหาข้อมูลน่าเชื่อถือมาสรุปให้...',
-  'กำลังจัดบทเรียน 3 นาทีให้คุณ...',
+const FORMAT_OPTIONS: { value: 'auto' | EpisodeFormat; label: string }[] = [
+  { value: 'auto', label: 'เลือกให้เลย' },
+  ...(Object.keys(EPISODE_FORMAT_META) as EpisodeFormat[]).map((value) => ({
+    value,
+    label: EPISODE_FORMAT_META[value].thaiLabel,
+  })),
 ];
+
+const GENERATION_STEPS = ['ดูหัวข้อที่เลือก', 'หาข้อมูลมาสรุป', 'จัดเป็นบทเรียน 3 นาที'];
+
+const chipClass = (active: boolean) =>
+  `pressable inline-flex min-h-[44px] items-center rounded-[14px] border-[1.5px] px-4 text-sm font-semibold cursor-pointer ${
+    active
+      ? 'border-brand bg-brand-tint text-brand-strong'
+      : 'border-line bg-white text-ink-2 hover:border-brand-soft-line'
+  }`;
 
 export default function MissionPage() {
   const router = useRouter();
@@ -103,7 +106,6 @@ export default function MissionPage() {
   const [switchingVark, setSwitchingVark] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [recentMission, setRecentMission] = useState<MissionTagPayload | null>(null);
-  const [streakCount, setStreakCount] = useState<number>(0);
 
   useEffect(() => {
     if (!generating) {
@@ -111,8 +113,8 @@ export default function MissionPage() {
       return;
     }
     setGenStep(0);
-    const t1 = setTimeout(() => setGenStep(1), 600);
-    const t2 = setTimeout(() => setGenStep(2), 2100);
+    const t1 = setTimeout(() => setGenStep(1), 2500);
+    const t2 = setTimeout(() => setGenStep(2), 8000);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -134,7 +136,6 @@ export default function MissionPage() {
         const user = await getUser(activeUserHash);
         if (!cancelled && user?.varkMode) {
           setVarkMode(user.varkMode);
-          setStreakCount(user.streakCount ?? 0);
         }
       } catch {
         // Allow local testing even if onboarding wasn't run yet
@@ -160,15 +161,16 @@ export default function MissionPage() {
     }
   };
 
-  const handleGenerate = async (overrideTopicId?: string) => {
+  const handleGenerate = async () => {
     if (generating) return;
     setError(null);
     setGenerating(true);
+    window.scrollTo({ top: 0, behavior: 'instant' });
 
     const activeCustom = customTopic.trim();
     const topicIdToSend = activeCustom
       ? undefined
-      : overrideTopicId || selectedTopicId;
+      : selectedTopicId;
     const activeUserHash = userHash || getStoredUserHash() || 'u_demo_guest';
 
     try {
@@ -187,7 +189,7 @@ export default function MissionPage() {
       if (!mission.safetyPassed) {
         setError(
           mission.safetyReason ||
-            'หัวข้อนี้ไม่ผ่านการตรวจสอบความปลอดภัย กรุณาลองเลือกหัวข้อการเรียนรู้อื่น'
+            'หัวข้อนี้ยังทำเป็นบทเรียนให้ไม่ได้ ลองเลือกเรื่องอื่นนะ'
         );
         return;
       }
@@ -199,455 +201,298 @@ export default function MissionPage() {
       setError(
         err instanceof Error
           ? err.message
-          : 'ไม่สามารถสร้างภารกิจได้ กรุณาลองใหม่'
+          : 'ยังเปิดบทเรียนไม่ได้ ลองอีกครั้งนะ'
       );
     } finally {
       setGenerating(false);
     }
   };
 
+  const customTitle = customTopic.trim();
+  const selectedTopic = PRESET_TOPICS.find((topic) => topic.id === selectedTopicId);
+  const roadmapHref = customTitle
+    ? `/roadmap?topicTitle=${encodeURIComponent(customTitle)}`
+    : `/roadmap?topicId=${encodeURIComponent(selectedTopicId)}&topicTitle=${encodeURIComponent(
+        selectedTopic?.title || ''
+      )}`;
+  const styleSummary = [
+    VARK_OPTIONS.find((opt) => opt.mode === varkMode)?.label,
+    formatChoice !== 'auto' ? EPISODE_FORMAT_META[formatChoice].thaiLabel : null,
+    templateChoice !== 'auto'
+      ? TEMPLATE_OPTIONS.find((opt) => opt.value === templateChoice)?.label
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  if (generating) {
+    return (
+      <AppShell title={customTitle || selectedTopic?.title} varkMode={varkMode}>
+        <div role="status" className="lesson-stage space-y-5">
+          <StarCharacter
+            mood="thinking"
+            size="lg"
+            motion="loop"
+            speech="กำลังจัดบทเรียนให้ รอประมาณ 10-20 วินาทีนะ"
+          />
+          <ol className={`${LESSON_CARD} space-y-1`}>
+            {GENERATION_STEPS.map((text, idx) => {
+              const done = idx < genStep;
+              const active = idx === genStep;
+              return (
+                <li key={text} className="flex min-h-[44px] items-center gap-3">
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
+                      done
+                        ? 'bg-brand-tint text-brand-strong'
+                        : active
+                          ? 'bg-brand text-white'
+                          : 'border border-line-strong text-muted-strong'
+                    }`}
+                  >
+                    {done ? (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    ) : active ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      idx + 1
+                    )}
+                  </span>
+                  <span
+                    className={`text-[15px] ${active ? 'font-bold text-ink' : 'text-muted-strong'}`}
+                  >
+                    {text}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell
-      title="1st-ep · 3 Minutes to Spark Curiosity"
-      subtitle="เลือก 1 ตอนเพื่อจุดประกายความอยากรู้ใน 3 นาที"
+      title="วันนี้อยากรู้เรื่องอะไร"
+      subtitle="เลือกมา 1 เรื่อง ใช้เวลาแค่ 3 นาที"
       varkMode={varkMode}
       onVarkChange={(mode) => setVarkMode(mode)}
     >
       <div className="space-y-6">
-        {/* 1st-ep Brand Banner */}
-        <div className="rounded-2xl overflow-hidden shadow-2xs bg-white">
-          <img
-            src="/images/banner.png"
-            alt="1st-ep — เพื่อนคู่เรียน 3 นาทีใน LINE OA"
-            className="w-full h-auto block object-cover"
-          />
-        </div>
+        {recentMission && (
+          <button
+            type="button"
+            onClick={() => router.push(recentMission.route)}
+            className="pressable flex w-full items-center gap-3 rounded-[20px] bg-brand-tint p-4 text-left cursor-pointer"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-accent">
+              <Play className="h-5 w-5 fill-current" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold text-brand-strong">เรียนต่อจากเดิม</span>
+              <span className="block truncate text-base font-bold text-ink">
+                {recentMission.roadmapStepTitle || recentMission.tags['[[TOPIC_TITLE]]']}
+              </span>
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+          </button>
+        )}
 
-        {/* Companion Character & Curiosity Greeting */}
-        <div className="px-1">
-          <StarCharacter
-            mood={generating ? 'thinking' : error ? 'encourage' : 'idle'}
-            streakCount={streakCount}
-            size="md"
-            speech={
-              error && !generating
-                ? 'ไม่เป็นไรนะ ระบบสะดุดนิดหน่อย ลองกดเริ่มอีกครั้งได้เลย'
-                : 'สวัสดี! เลือก 1 ตอนที่สะกิดใจด้านล่าง — ไม่ต้องเรียนจบคอร์ส แค่ 3 นาทีให้ได้คำถามใหม่ที่อยากไปค้นต่อ!'
-            }
-          />
-        </div>
+        <section aria-labelledby="topics-title" className="space-y-3">
+          <h2 id="topics-title" className="text-xl font-bold leading-[1.35] text-ink">
+            เรื่องชวนสงสัย
+          </h2>
+          <ul className="divide-y divide-line border-y border-line">
+            {PRESET_TOPICS.map((topic) => {
+              const selected = !customTitle && selectedTopicId === topic.id;
+              return (
+                <li key={topic.id}>
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setCustomTopic('');
+                      setSelectedTopicId(topic.id);
+                    }}
+                    className="pressable flex w-full items-start gap-3 py-4 text-left cursor-pointer"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[17px] font-semibold leading-[1.6] text-ink">
+                        <span className={selected ? 'marker' : undefined}>
+                          {topic.hookQuestion || topic.title}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-[13px] leading-relaxed text-muted-strong">
+                        {topic.title}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+                        selected ? 'bg-brand text-white' : 'border-2 border-line-strong'
+                      }`}
+                    >
+                      {selected && <Check className="h-4 w-4" />}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-        {/* Active VARK Mode Switcher (borderless) */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between px-0.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
-              <Sparkles className="w-4 h-4 text-brand" />
-              <span>สไตล์การเรียน VARK ของคุณ (สลับได้ตลอด)</span>
-            </div>
-            {(loadingUser || switchingVark) && (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-muted" />
+        <section className="space-y-3">
+          <label htmlFor="custom-topic" className="block text-xl font-bold leading-[1.35] text-ink">
+            หรือพิมพ์เรื่องที่อยากรู้เอง
+          </label>
+          <div className="relative">
+            <input
+              id="custom-topic"
+              type="text"
+              enterKeyHint="go"
+              maxLength={CUSTOM_TOPIC_MAX}
+              value={customTopic}
+              onChange={(e) => setCustomTopic(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && customTitle) {
+                  e.preventDefault();
+                  handleGenerate();
+                }
+              }}
+              placeholder="เช่น ทำไมง่วงหลังกินข้าว"
+              className={`min-h-[52px] w-full rounded-[14px] border-2 bg-white py-3 pl-4 pr-12 text-base text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-[3px] focus:ring-brand-tint ${
+                customTitle ? 'border-brand' : 'border-line'
+              }`}
+            />
+            {customTopic && (
+              <button
+                type="button"
+                onClick={() => setCustomTopic('')}
+                aria-label="ล้างข้อความ"
+                className="pressable absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-strong cursor-pointer"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
             )}
           </div>
-
-          <div className="grid grid-cols-4 gap-2">
-            {VARK_OPTIONS.map((opt) => {
-              const Icon = opt.icon;
-              const active = varkMode === opt.mode;
-              return (
-                <button
-                  key={opt.mode}
-                  type="button"
-                  onClick={() => handleVarkSwitch(opt.mode)}
-                  className={`flex flex-col items-center justify-center rounded-2xl py-2.5 px-1.5 transition-all cursor-pointer ${
-                    active
-                      ? 'bg-brand-tint text-brand-strong ring-2 ring-brand/25 shadow-2xs'
-                      : 'bg-white text-muted-strong shadow-2xs hover:bg-white/80 hover:text-ink'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 mb-1" />
-                  <span className="text-[11px] font-bold leading-tight">{opt.label}</span>
-                  <span className="text-[10px] truncate max-w-full opacity-80">
-                    {opt.short}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap gap-2">
+            {CUSTOM_TOPIC_SUGGESTIONS.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                aria-pressed={customTitle === suggestion}
+                onClick={() => setCustomTopic(suggestion)}
+                className={chipClass(customTitle === suggestion)}
+              >
+                {suggestion}
+              </button>
+            ))}
           </div>
         </section>
 
-        {/* Preset Curiosity Episode Cards (borderless) */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between px-0.5">
-            <h2 className="text-xs font-bold text-ink flex items-center gap-1.5">
-              <LayoutGrid className="w-3.5 h-3.5 text-brand" />
-              <span>เลือก Episode ชวนสงสัย (180 วินาที)</span>
-            </h2>
-            <span className="text-[11px] text-muted flex items-center gap-1">
-              <Clock className="w-3 h-3" />
-              <span>Hook → Explore → Challenge → Spark</span>
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-2.5">
-            {PRESET_TOPICS.map((topic) => {
-              const selected =
-                !customTopic.trim() && selectedTopicId === topic.id;
-              const formatMeta = topic.episodeFormat
-                ? EPISODE_FORMAT_META[topic.episodeFormat]
-                : null;
-              return (
-                <button
-                  key={topic.id}
-                  type="button"
-                  onClick={() => {
-                    setCustomTopic('');
-                    setSelectedTopicId(topic.id);
-                  }}
-                  className={`rounded-2xl p-4 text-left transition-all cursor-pointer ${
-                    selected
-                      ? 'bg-white ring-2 ring-brand/30 shadow-sm'
-                      : 'bg-white/85 shadow-2xs hover:bg-white hover:shadow-xs'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {formatMeta && (
-                        <span className="inline-flex items-center rounded-full bg-brand/10 px-2.5 py-0.5 text-[10px] font-bold text-brand-strong">
-                          {formatMeta.label}
-                        </span>
-                      )}
-                      <span className="inline-flex items-center rounded-full bg-surface-2 px-2.5 py-0.5 text-[10px] font-semibold text-muted-strong">
-                        {topic.category}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-semibold text-brand-strong shrink-0">
-                      {topic.estimatedMin} นาที
-                    </span>
-                  </div>
-                  <p className="text-sm font-bold text-ink leading-snug">
-                    {topic.hookQuestion || topic.title}
-                  </p>
-                  <p className="text-xs text-muted-strong mt-1 leading-relaxed">
-                    {topic.title}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Custom Topic Input (borderless) */}
-        {(() => {
-          const hasCustomTopic = customTopic.trim().length > 0;
-          return (
-            <section className="space-y-2.5">
-              <div className="space-y-0.5 px-0.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="custom-topic"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-ink"
-                  >
-                    <Wand2 className="w-4 h-4 text-brand shrink-0" />
-                    <span>หรือพิมพ์เรื่องที่คุณกำลังสงสัยอยากรู้ใน 3 นาที</span>
-                  </label>
-                  {hasCustomTopic && (
-                    <span className="inline-flex items-center rounded-full bg-brand-tint px-2 py-0.5 text-[10px] font-bold text-brand">
-                      กำลังใช้หัวข้อนี้
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-muted-strong leading-relaxed">
-                  ระบบจะค้นหาข้อมูลจากแหล่งที่น่าเชื่อถือและจัดจังหวะ 3 นาทีให้คุณทดลองและค้นต่อ
-                </p>
-              </div>
-
-              <div className="relative flex items-center">
-                <Search className="w-4 h-4 text-muted absolute left-3.5 pointer-events-none" />
-                <input
-                  id="custom-topic"
-                  type="text"
-                  maxLength={CUSTOM_TOPIC_MAX}
-                  value={customTopic}
-                  onChange={(e) => setCustomTopic(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && hasCustomTopic && !generating) {
-                      e.preventDefault();
-                      handleGenerate();
-                    }
-                  }}
-                  placeholder="เช่น วิธีออมเงินฉุกเฉิน, ทำไมง่วงหลังกินข้าว, จัดเวลาอ่านหนังสือ..."
-                  className={`w-full rounded-2xl bg-white pl-10 py-3 text-xs text-ink placeholder:text-muted shadow-2xs focus:outline-none focus:ring-2 focus:ring-brand/30 transition-all ${
-                    hasCustomTopic ? 'pr-28 ring-2 ring-brand/25 shadow-xs' : 'pr-4'
-                  }`}
-                />
-                {hasCustomTopic && (
-                  <div className="absolute right-1.5 flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setCustomTopic('')}
-                      aria-label="ล้างหัวข้อที่พิมพ์"
-                      className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={generating}
-                      onClick={() => handleGenerate()}
-                      className="inline-flex items-center gap-1 rounded-xl bg-brand hover:bg-brand-strong disabled:opacity-50 text-white text-[11px] font-bold px-2.5 py-1.5 transition-colors cursor-pointer"
-                    >
-                      {generating ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <>
-                          <span>เริ่มเลย</span>
-                          <ArrowRight className="w-3 h-3" />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-1.5 px-0.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold text-muted">
-                    ลองแตะหัวข้อตัวอย่าง:
-                  </span>
-                  {customTopic.length >= 60 && (
-                    <span className="text-[10px] text-muted tabular-nums">
-                      {customTopic.length}/{CUSTOM_TOPIC_MAX} ตัวอักษร
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {CUSTOM_TOPIC_SUGGESTIONS.map((suggestion) => {
-                    const isPicked = customTopic.trim() === suggestion;
-                    return (
-                      <button
-                        key={suggestion}
-                        type="button"
-                        onClick={() => setCustomTopic(suggestion)}
-                        className={`rounded-full px-3 py-1.5 text-[11px] transition-all cursor-pointer ${
-                          isPicked
-                            ? 'bg-brand-tint text-brand font-bold ring-1 ring-brand/25'
-                            : 'bg-white text-muted-strong shadow-2xs hover:text-ink hover:shadow-xs font-medium'
-                        }`}
-                      >
-                        {suggestion}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-          );
-        })()}
-
-        {/* Optional Experience & Template Override (borderless, collapsed by default) */}
-        <section className="rounded-2xl bg-white/85 shadow-2xs overflow-hidden">
+        <section className="rounded-[20px] border border-line bg-white">
           <button
             type="button"
             onClick={() => setShowTemplatePicker((prev) => !prev)}
             aria-expanded={showTemplatePicker}
-            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-ink hover:bg-white transition-colors cursor-pointer"
+            className="pressable flex min-h-[60px] w-full items-center gap-3 rounded-[20px] px-4 py-3 text-left cursor-pointer"
           >
-            <span className="flex items-center gap-1.5">
-              <Sliders className="w-3.5 h-3.5 text-muted-strong" />
-              <span>ปรับสไตล์ Episode และรูปแบบเอง (ไม่บังคับ)</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold text-ink">วิธีเรียน</span>
+              <span className="block text-[13px] text-muted-strong">{styleSummary}</span>
             </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted">
-              {(templateChoice !== 'auto' || formatChoice !== 'auto') && (
-                <span className="text-brand-strong font-semibold">
-                  {[
-                    formatChoice !== 'auto' ? EPISODE_FORMAT_META[formatChoice].label : null,
-                    templateChoice !== 'auto'
-                      ? TEMPLATE_OPTIONS.find((t) => t.value === templateChoice)?.label
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              )}
-              <ChevronDown
-                className={`w-4 h-4 transition-transform ${
-                  showTemplatePicker ? 'rotate-180' : ''
-                }`}
-              />
-            </span>
+            {(loadingUser || switchingVark) && (
+              <Loader2 className="h-4 w-4 animate-spin text-muted-strong" aria-hidden="true" />
+            )}
+            <ChevronDown
+              className={`lesson-chevron h-5 w-5 shrink-0 text-muted-strong ${
+                showTemplatePicker ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
           </button>
           {showTemplatePicker && (
-            <div className="px-4 pb-4 pt-1 space-y-3">
-              <div>
-                <p className="text-[11px] font-bold text-muted-strong mb-1.5">
-                  สไตล์การเล่า (Episode Format)
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setFormatChoice('auto')}
-                    className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
-                      formatChoice === 'auto'
-                        ? 'bg-brand text-white shadow-xs'
-                        : 'bg-surface text-ink hover:bg-surface-2'
-                    }`}
-                  >
-                    เลือกให้อัตโนมัติ
-                  </button>
-                  {(Object.keys(EPISODE_FORMAT_META) as EpisodeFormat[]).map((fmt) => {
-                    const active = formatChoice === fmt;
-                    return (
-                      <button
-                        key={fmt}
-                        type="button"
-                        onClick={() => setFormatChoice(fmt)}
-                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-brand text-white shadow-xs'
-                            : 'bg-surface text-ink hover:bg-surface-2'
-                        }`}
-                      >
-                        {EPISODE_FORMAT_META[fmt].label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-[11px] font-bold text-muted-strong mb-1.5">
-                  รูปแบบการเล่น (Interactive Engine)
+            <div className="lesson-fade space-y-4 border-t border-line p-4">
+              <div role="group" aria-labelledby="vark-label" className="space-y-2">
+                <p id="vark-label" className="text-[13px] font-semibold text-muted-strong">
+                  ถนัดแบบไหน
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  {TEMPLATE_OPTIONS.map((tpl) => {
-                    const active = templateChoice === tpl.value;
-                    return (
-                      <button
-                        key={tpl.value}
-                        type="button"
-                        onClick={() => setTemplateChoice(tpl.value)}
-                        className={`rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-brand text-white shadow-xs'
-                            : 'bg-surface text-ink hover:bg-surface-2'
-                        }`}
-                      >
-                        <p className="text-xs font-bold">{tpl.label}</p>
-                        <p
-                          className={`text-[10px] mt-0.5 ${
-                            active ? 'text-white/80' : 'text-muted'
-                          }`}
-                        >
-                          {tpl.desc}
-                        </p>
-                      </button>
-                    );
-                  })}
+                  {VARK_OPTIONS.map(({ mode, label, icon: Icon }) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={varkMode === mode}
+                      onClick={() => handleVarkSwitch(mode)}
+                      className={`${chipClass(varkMode === mode)} gap-2`}
+                    >
+                      <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden={true} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div role="group" aria-labelledby="format-label" className="space-y-2">
+                <p id="format-label" className="text-[13px] font-semibold text-muted-strong">
+                  วิธีเล่าเรื่อง
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {FORMAT_OPTIONS.map(({ value, label }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={formatChoice === value}
+                      onClick={() => setFormatChoice(value)}
+                      className={chipClass(formatChoice === value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div role="group" aria-labelledby="template-label" className="space-y-2">
+                <p id="template-label" className="text-[13px] font-semibold text-muted-strong">
+                  รูปแบบบทเรียน
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {TEMPLATE_OPTIONS.map(({ value, label }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={templateChoice === value}
+                      onClick={() => setTemplateChoice(value)}
+                      className={chipClass(templateChoice === value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
           )}
         </section>
 
-        {error && (
-          <div className="rounded-2xl bg-accent-tint p-3.5 flex items-start gap-2.5 text-xs text-ink">
-            <AlertTriangle className="w-4 h-4 text-brand shrink-0 mt-0.5" />
-            <p className="leading-relaxed">{error}</p>
-          </div>
-        )}
+        <Link href={roadmapHref} className={SECONDARY_BUTTON}>
+          <MapIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>เรียนเรื่องนี้ทีละด่าน</span>
+        </Link>
 
-        {recentMission && (
-          <section className="rounded-2xl bg-brand-tint/55 p-3.5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-0.5 text-[10px] font-bold text-brand-strong">
-                <SearchCheck className="w-3 h-3" />
-                <span>บทเรียนล่าสุด</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => router.push(recentMission.route)}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-strong hover:underline cursor-pointer"
-              >
-                <span>เล่นภารกิจล่าสุดต่อ</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-            <p className="text-xs font-bold text-ink truncate">
-              {recentMission.tags['[[TOPIC_TITLE]]']}
-            </p>
-          </section>
-        )}
-
-        <div className="px-1 flex items-start gap-2 text-[11px] text-muted-strong leading-relaxed">
-          <SearchCheck className="w-4 h-4 text-brand shrink-0 mt-0.5" />
-          <span>
-            <strong className="text-ink">เนื้อหาจากแหล่งความรู้ที่เชื่อถือได้:</strong>{' '}
-            น้องดาวจะค้นหาข้อมูลน่าเชื่อถือมาสรุปเป็นบทเรียน 3 นาที พร้อมลิงก์ให้คุณกดอ่านต่อได้ทุกบทเรียน
-          </span>
-        </div>
-
-        {generating ? (
-          <div className="rounded-2xl bg-white p-4 shadow-xs space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-brand-strong">
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-              <span>น้องดาวกำลังจัดบทเรียน 3 นาทีให้คุณ...</span>
-            </div>
-            <div className="space-y-2">
-              {GENERATION_STEPS.map((stepText, idx) => {
-                const done = idx < genStep;
-                const active = idx === genStep;
-                return (
-                  <div
-                    key={stepText}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs transition-colors ${
-                      active
-                        ? 'bg-brand/10 text-ink font-semibold'
-                        : done
-                          ? 'bg-surface text-brand-strong'
-                          : 'bg-surface/60 text-subtle'
-                    }`}
-                  >
-                    {done ? (
-                      <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
-                    ) : active ? (
-                      <Loader2 className="w-4 h-4 text-brand animate-spin shrink-0" />
-                    ) : (
-                      <ShieldCheck className="w-4 h-4 text-subtle-line shrink-0" />
-                    )}
-                    <span>{stepText}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            <button
-              type="button"
-              disabled={generating}
-              onClick={() => handleGenerate()}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-brand hover:bg-brand-strong disabled:opacity-60 text-white font-bold text-sm px-4 py-4 shadow-sm transition-colors cursor-pointer min-h-[48px]"
+        {/* Docked on top of the bottom menu. */}
+        <div className="sticky bottom-[var(--nav-space)] z-30 -mx-4 -mb-6 space-y-2 border-t border-line bg-white px-4 py-3">
+          {error && (
+            <p
+              role="alert"
+              className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] leading-relaxed text-rose-700"
             >
-              <Play className="w-4 h-4 fill-current" />
-              <span>เริ่มเรียน (3 นาที)</span>
-            </button>
-            <div className="text-center pt-0.5">
-              <Link
-                href={
-                  customTopic.trim()
-                    ? `/roadmap?topicTitle=${encodeURIComponent(customTopic.trim())}`
-                    : `/roadmap?topicId=${encodeURIComponent(selectedTopicId)}&topicTitle=${encodeURIComponent(
-                        PRESET_TOPICS.find((t) => t.id === selectedTopicId)?.title || ''
-                      )}`
-                }
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-brand transition-colors"
-              >
-                <Compass className="w-3.5 h-3.5 text-brand" />
-                <span>ดูแผนการเรียนทีละขั้น</span>
-              </Link>
-            </div>
-          </div>
-        )}
+              {error}
+            </p>
+          )}
+          <button type="button" onClick={handleGenerate} className={PRIMARY_BUTTON}>
+            <Play className="h-5 w-5 shrink-0 fill-current" aria-hidden="true" />
+            <span>เริ่มเรียน 3 นาที</span>
+          </button>
+        </div>
       </div>
     </AppShell>
   );

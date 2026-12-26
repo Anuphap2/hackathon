@@ -172,7 +172,7 @@ test('Agent 3: redacts Thai National ID, phone, email, LINE ID, and card/bank nu
   assert.equal(artifact.flexMessage.type, 'flex');
   const contents = artifact.flexMessage.contents as { type: string; header: { contents: Array<{ text: string }> } };
   assert.equal(contents.type, 'bubble');
-  assert.equal(contents.header.contents[0].text, 'VERIFIED MICRO-ARTIFACT');
+  assert.equal(contents.header.contents[0].text, 'สรุปของคุณ');
 });
 
 test('API + Webhook: full lifecycle, Reply-Only (pushCalls: 0), Rich Menu actions, and PDPA Art. 33 delete', async () => {
@@ -540,13 +540,28 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
   assert.ok(q3.replies[0]?.text?.includes('3/3'));
   assert.ok(q3.replies[0]?.quickReplies?.some((q) => q.actionData === 'action=quiz&q=3&ans=K'));
 
-  const quizDone = await sendSim({
+  // 3b. AI use is asked on its own before the first topic
+  const aiQuestion = await sendSim({
     type: 'postback',
     replyToken: 'tok_q3',
     source: { userId: rawLineUserId },
     postback: { data: 'action=quiz&q=3&ans=R' }
   });
-  assert.equal(quizDone.updatedVarkMode, 'R');
+  assert.equal(aiQuestion.updatedVarkMode, 'R');
+  assert.equal(aiQuestion.replies.length, 1);
+  assert.deepEqual(
+    aiQuestion.replies[0]?.quickReplies?.map((q) => q.actionData),
+    ['action=set_ai&on=1', 'action=set_ai&on=0']
+  );
+
+  const answered = await sendSim({
+    type: 'postback',
+    replyToken: 'tok_ai',
+    source: { userId: rawLineUserId },
+    postback: { data: 'action=set_ai&on=1' }
+  });
+  assert.equal(answered.replies[0]?.type, 'text');
+  const quizDone = { ...answered, replies: answered.replies.slice(1) };
   assert.equal(quizDone.replies.length, 2);
   assert.equal(quizDone.replies[0]?.type, 'flex');
   assert.equal(quizDone.replies[1]?.type, 'flex');
@@ -586,7 +601,9 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     lessonFooter?.some(
       (btn) =>
         btn.action?.type === 'uri' &&
-        btn.action?.uri === 'https://liff.line.me/2009999999-sparkstep/play/read?topicId=sleep-quality-101'
+        btn.action?.uri?.startsWith(
+          'https://liff.line.me/2009999999-sparkstep/play/read?topicId=sleep-quality-101&step=1'
+        )
     )
   );
 
@@ -608,7 +625,7 @@ test('LINE-OA-First In-Chat Flow: Flex PDPA -> Flex VARK quiz 1..3 -> Topic Caro
     message: { type: 'text', text: 'ใช้สูตร Role + Task + Format ลดแก้คำตอบ โทร 0812345678' }
   });
   assert.equal(proofReply.replies.length, 2);
-  assert.ok(proofReply.replies[0]?.text?.includes('phone'));
+  assert.ok(proofReply.replies[0]?.text?.includes('(เบอร์โทร)'));
   assert.equal(proofReply.replies[1]?.type, 'flex');
 
   const portfolio = await storage.listProofsByUser(expectedHash);
@@ -755,7 +772,7 @@ test('LINE Stateless Channel Access Token: exchanges oauth2/v3/token, caches in 
   assert.equal(actualReplies2.length, 2);
 });
 
-test('Crew Pipeline: Researcher extracts Google Search / University OER + OpenAlex sources, Groq synthesizes crew_grounded tags, and Webhook renders อ่านแหล่งอ้างอิงจริง', async () => {
+test('Crew Pipeline: Researcher extracts Google Search / University OER + OpenAlex sources, Groq synthesizes crew_grounded tags, and Webhook renders อ่านแหล่งอ้างอิง', async () => {
   const { researchRealTopic } = await import('../src/agents/researcher.js');
   const route = routeCurriculum({
     customTopic: 'Compound Interest ดอกเบี้ยทบต้น',
@@ -870,7 +887,7 @@ test('Crew Pipeline: Researcher extracts Google Search / University OER + OpenAl
   assert.ok(mission.tags['[[SOURCE_URL]]']?.startsWith('https://'));
   assert.ok(groqRequestBodies[0]?.includes('A = P(1 + r/n)^(nt)'));
 
-  // Verify Webhook Lesson Flex Card renders source citation + อ่านแหล่งอ้างอิงจริง button
+  // Verify Webhook Lesson Flex Card renders source citation + อ่านแหล่งอ้างอิง button
   const app = createApp({
     storage,
     env: {
@@ -882,7 +899,7 @@ test('Crew Pipeline: Researcher extracts Google Search / University OER + OpenAl
   });
 
   const userHash = 'u_demo_crew_user';
-  await storage.upsertUser({ userHash, varkMode: 'R', consentCore: true });
+  await storage.upsertUser({ userHash, varkMode: 'R', consentCore: true, consentAi: true });
 
   const webhookRes = await app.request('/api/webhook', {
     method: 'POST',
@@ -913,14 +930,14 @@ test('Crew Pipeline: Researcher extracts Google Search / University OER + OpenAl
   assert.equal(webhookJson.pushCalls, 0);
   const bodyTexts =
     webhookJson.replies[0]?.flexMessage?.contents?.body?.contents?.map((c) => c.text ?? '') ?? [];
-  assert.ok(bodyTexts.some((t) => t.includes('AI Crew + แหล่งอ้างอิงจริง')));
-  assert.ok(bodyTexts.some((t) => t.includes('แหล่งอ้างอิงจริง:')));
+  assert.ok(bodyTexts.some((t) => /^อ้างอิงจาก: \S/.test(t)));
+  assert.ok(!/AI Crew|อ้างอิงจริง/.test(JSON.stringify(webhookJson.replies)));
   const footerBtns = webhookJson.replies[0]?.flexMessage?.contents?.footer?.contents ?? [];
   assert.ok(
     footerBtns.some(
       (b) =>
         b.action?.type === 'uri' &&
-        b.action?.label === 'อ่านแหล่งอ้างอิงจริง' &&
+        b.action?.label === 'อ่านแหล่งอ้างอิง' &&
         b.action?.uri?.startsWith('https://')
     )
   );
@@ -1960,7 +1977,10 @@ test('Bug 2 Regression: strips custom-* prefixes, retries Gemini search model on
   assert.equal(wikiRequests.length, 0, 'Must never call Wikipedia API');
   for (const text of [...geminiPrompts, ...openAlexQueries]) {
     assert.ok(!/\bcustom\b/i.test(text), `Search query leaked "custom": ${text}`);
-    assert.ok(!text.includes('จุดประกายความอยากรู้เรื่อง'), `Search query leaked subtitle boilerplate: ${text}`);
+    assert.ok(
+      !/(?:จุดประกายความอยากรู้|ทำความรู้จัก)เรื่อง/.test(text),
+      `Search query leaked subtitle boilerplate: ${text}`
+    );
   }
   assert.ok(!dossier.sources.some((s) => s.provider === 'wikipedia' || /วิกิพีเดีย|wikipedia/i.test(s.title)));
   assert.equal(dossier.sources[0]?.provider, 'university_oer', 'Credible university Google Search source must rank first');
@@ -2398,7 +2418,7 @@ test('End-to-End Roadmap Loop Regression: Lv.1 -> Proof -> Lv.2 -> Proof -> Lv.3
       const nextRoadmapSearch = nextRoadmapUrl.split('?')[1] || '';
       const degradedRoadmapUrl = buildRoadmapUrl(
         { topicId: artifact.topicId },
-        artifact.topicTitle // e.g. "Topic — ขั้นที่ 2: StepTitle" without activeRoadmapCtx
+        artifact.topicTitle // e.g. "Topic - ขั้นที่ 2: StepTitle" without activeRoadmapCtx
       );
       const degradedSearch = degradedRoadmapUrl.split('?')[1] || '';
       assert.ok(!degradedSearch.includes(encodeURIComponent('ขั้นที่')), 'buildRoadmapUrl must strip step suffix');

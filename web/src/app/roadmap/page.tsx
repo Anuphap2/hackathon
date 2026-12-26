@@ -1,20 +1,26 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  AlertTriangle,
-  BookOpen,
   Check,
   Flame,
-  Home,
   Loader2,
   Lock,
   Play,
   RefreshCw,
 } from 'lucide-react';
-import { BottomNavBar } from '@/components/BottomNavBar';
+import { AppShell } from '@/components/AppShell';
+import { DISABLED_BUTTON, PRIMARY_BUTTON } from '@/components/LessonStages';
 import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
 import { StarCharacter } from '@/components/StarCharacter';
 import {
@@ -36,21 +42,37 @@ import {
   loadActiveMission,
   saveActiveMission,
 } from '@/lib/liff-client';
+import { saveActiveLevelContext } from '@/lib/level-progress';
 import {
-  getContiguousPassedCount,
-  saveActiveLevelContext,
-} from '@/lib/level-progress';
+  loadShownCount,
+  locateStops,
+  planTravel,
+  saveShownCount,
+  travelDurationMs,
+  type RoadPoint,
+} from '@/lib/roadmap-travel';
 import { playSfx } from '@/lib/sfx-client';
+import './roadmap.css';
 
 const ROADMAP_TOPIC_KEY = 'sparkstep_roadmap_topic';
 
-interface MapPoint {
-  x: number;
-  y: number;
+const MAP_WIDTH = 360;
+const MAP_HEIGHT = 404;
+const ROAD_SAMPLES = 160;
+const TRAVEL_EASING = 'cubic-bezier(0.65, 0, 0.35, 1)';
+
+type MapPoint = RoadPoint;
+
+/** The drawn road, measured once so the star and the fill can follow it. */
+interface MeasuredRoad {
+  length: number;
+  samples: RoadPoint[];
+  /** Sample index of each level, then of the finish flag. */
+  stops: number[];
 }
 
 /**
- * Computes winding S-curve node coordinates in a 360x420 SVG coordinate space
+ * Computes winding S-curve node coordinates in the map's SVG coordinate space
  * from bottom-left (Lv.1) up to the finish flag at top-right.
  * Works dynamically for any number of steps returned by the backend.
  */
@@ -118,6 +140,12 @@ function RoadmapPageContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [startingStep, setStartingStep] = useState<number | null>(null);
+  const [road, setRoad] = useState<MeasuredRoad | null>(null);
+  const [travelling, setTravelling] = useState(false);
+  const [arrived, setArrived] = useState(false);
+  const roadRef = useRef<SVGPathElement | null>(null);
+  const fillRef = useRef<SVGPathElement | null>(null);
+  const travelerRef = useRef<HTMLDivElement | null>(null);
 
   const loadRoadmapData = useCallback(async () => {
     const active = loadActiveMission();
@@ -164,7 +192,6 @@ function RoadmapPageContent() {
       const liffRes = await initLiff().catch(() => ({
         userHash: '',
         displayName: '',
-        isMock: true,
         redirecting: false,
       }));
 
@@ -245,7 +272,7 @@ function RoadmapPageContent() {
       setLoadError(
         err instanceof Error
           ? err.message
-          : 'ไม่สามารถโหลดแผนการเรียนรู้ได้ กรุณาลองใหม่อีกครั้ง'
+          : 'โหลดเส้นทางเรียนไม่ได้ ลองอีกครั้งนะ'
       );
       setLoading(false);
     }
@@ -316,18 +343,10 @@ function RoadmapPageContent() {
       setActionError(
         err instanceof Error
           ? err.message
-          : 'ไม่สามารถเริ่มภารกิจได้ กรุณาลองใหม่อีกครั้ง'
+          : 'ยังเปิดด่านนี้ไม่ได้ ลองอีกครั้งนะ'
       );
     } finally {
       setStartingStep(null);
-    }
-  };
-
-  const handleBack = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      router.back();
-    } else {
-      router.push('/mission');
     }
   };
 
@@ -343,19 +362,12 @@ function RoadmapPageContent() {
         break;
       }
     }
-    const localContiguousDone = roadmap?.topicTitle
-      ? getContiguousPassedCount(roadmap.topicTitle)
-      : 0;
-    const effectiveDone = Math.min(
-      raw.length,
-      Math.max(serverContiguousDone, localContiguousDone)
-    );
     return raw.map((s, idx) => {
       const lv = idx + 1;
       const status: RoadmapStep['status'] =
-        lv <= effectiveDone
+        lv <= serverContiguousDone
           ? 'done'
-          : lv === effectiveDone + 1
+          : lv === serverContiguousDone + 1
             ? 'current'
             : 'locked';
       return { ...s, step: lv, status };
@@ -364,7 +376,6 @@ function RoadmapPageContent() {
   const totalSteps = steps.length;
   const doneCount = steps.filter((s) => s.status === 'done').length;
   const remainingSteps = Math.max(0, totalSteps - doneCount);
-  const progressPct = totalSteps > 0 ? Math.round((doneCount / totalSteps) * 100) : 0;
 
   const currentStepObj =
     steps.find((s) => s.status === 'current') ??
@@ -374,227 +385,173 @@ function RoadmapPageContent() {
   const allCompleted = totalSteps > 0 && doneCount >= totalSteps;
 
   const layout = useMemo(() => buildMapLayout(totalSteps), [totalSteps]);
+  const topicId = roadmap?.topicId;
+
+  useLayoutEffect(() => {
+    const path = roadRef.current;
+    if (loading || !path || !layout.roadPath) return;
+    const length = path.getTotalLength();
+    const samples = Array.from({ length: ROAD_SAMPLES + 1 }, (_, i) => {
+      const { x, y } = path.getPointAtLength((length * i) / ROAD_SAMPLES);
+      return { x, y };
+    });
+    setRoad({ length, samples, stops: locateStops(samples, [...layout.nodes, layout.goal]) });
+  }, [layout, loading]);
+
+  const fillOffset = (measured: MeasuredRoad, stop: number) =>
+    measured.length * (1 - (measured.stops[stop] ?? 0) / ROAD_SAMPLES);
+
+  // Move the star once when the plan has advanced since this device last showed it.
+  useLayoutEffect(() => {
+    const traveler = travelerRef.current;
+    if (loading || !road || !topicId || !traveler) return;
+    if (road.stops.length !== totalSteps + 1) return;
+
+    let store: Storage;
+    try {
+      store = window.localStorage;
+    } catch {
+      return;
+    }
+    const plan = planTravel(loadShownCount(store, topicId), doneCount, totalSteps);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!plan || reduced.matches) {
+      saveShownCount(store, topicId, doneCount);
+      return;
+    }
+
+    const route = road.samples.slice(road.stops[plan.from], road.stops[plan.to] + 1);
+    if (route.length < 2) {
+      saveShownCount(store, topicId, doneCount);
+      return;
+    }
+    const levels = plan.to - plan.from;
+    const last = route.length - 1;
+    const timing: KeyframeAnimationOptions = {
+      duration: travelDurationMs(plan),
+      easing: TRAVEL_EASING,
+      fill: 'backwards',
+    };
+    const starRun = traveler.animate(
+      route.map((point, i) => {
+        // One small hop per level keeps the star from sliding like a cursor.
+        const hop = Math.abs(Math.sin((i / last) * Math.PI * levels * 2)) * 10;
+        return {
+          opacity: 1,
+          transform: `translate(${(point.x / MAP_WIDTH) * 100}%, ${((point.y - hop) / MAP_HEIGHT) * 100}%)`,
+        };
+      }),
+      timing
+    );
+    const fillRun = fillRef.current?.animate(
+      [
+        { strokeDashoffset: fillOffset(road, plan.from) },
+        { strokeDashoffset: fillOffset(road, plan.to) },
+      ],
+      timing
+    );
+
+    setTravelling(true);
+    setArrived(false);
+    starRun.onfinish = () => {
+      saveShownCount(store, topicId, doneCount);
+      setTravelling(false);
+      setArrived(true);
+    };
+    const finishNow = () => {
+      if (!reduced.matches) return;
+      starRun.finish();
+      fillRun?.finish();
+    };
+    reduced.addEventListener('change', finishNow);
+    return () => {
+      reduced.removeEventListener('change', finishNow);
+      starRun.cancel();
+      fillRun?.cancel();
+      setTravelling(false);
+    };
+  }, [doneCount, loading, road, topicId, totalSteps]);
 
   if (loading) {
     return (
       <SparkLoadingScreen
         phase="loading"
         progress={55}
-        title="กำลังเปิดแผนการเรียนรู้..."
-        statusLine1="กำลังโหลดแผนที่ผจญภัยของคุณ"
-        statusLine2="เตรียมด่านถัดไปให้พร้อมลุย"
+        title="กำลังเปิดเส้นทางเรียน"
+        statusLine1="กำลังวางด่านให้คุณ"
+        statusLine2="อีกนิดเดียว"
       />
     );
   }
 
   if (loadError) {
     return (
-      <main className="min-h-dvh w-full bg-[#F5F3FF] flex items-center justify-center p-5">
-        <div className="w-full max-w-sm rounded-3xl bg-white border-2 border-[#E2DCFB] p-6 text-center space-y-4 shadow-sm">
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FFF9D6] border border-[#F5E07A] flex items-center justify-center">
-            <AlertTriangle className="w-6 h-6 text-[#D97706]" aria-hidden="true" />
-          </div>
-          <div className="space-y-1">
-            <h1 className="text-base font-extrabold text-[#1E1642]">
-              โหลดแผนการเรียนรู้ไม่สำเร็จ
-            </h1>
-            <p className="text-xs text-[#52525B] leading-relaxed">{loadError}</p>
-          </div>
-          <button
-            type="button"
-            onClick={loadRoadmapData}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#3A00F8] hover:bg-[#2B00C9] text-white font-extrabold text-sm py-3.5 px-5 shadow-[0_4px_0_#2400A8] transition-colors cursor-pointer"
-          >
-            <RefreshCw className="w-4 h-4" aria-hidden="true" />
-            <span>ลองใหม่อีกครั้ง</span>
+      <AppShell title="ยังเปิดเส้นทางเรียนไม่ได้" backHref="/mission">
+        <div className="space-y-5">
+          <StarCharacter mood="encourage" size="md" speech="สะดุดนิดหน่อย ลองอีกครั้งได้เลย" />
+          <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-[13px] leading-relaxed text-rose-700">
+            {loadError}
+          </p>
+          <button type="button" onClick={loadRoadmapData} className={PRIMARY_BUTTON}>
+            <RefreshCw className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>ลองอีกครั้ง</span>
           </button>
         </div>
-      </main>
+      </AppShell>
     );
   }
 
   if (!roadmap || totalSteps === 0) {
     return (
-      <main className="min-h-dvh w-full bg-[#F5F3FF] flex items-center justify-center p-5">
-        <div className="w-full max-w-sm rounded-3xl bg-white border-2 border-[#E2DCFB] p-6 text-center space-y-4 shadow-sm">
-          <p className="text-sm font-bold text-[#1E1642]">
-            ยังไม่มีด่านในแผนการเรียนรู้นี้
+      <AppShell title="เรื่องนี้ยังไม่มีเส้นทางเรียน" backHref="/mission">
+        <div className="space-y-5">
+          <p className="text-[15px] leading-[1.65] text-ink-2">
+            เลือกเรื่องอื่นก่อนได้ แล้วค่อยกลับมาดูใหม่
           </p>
-          <Link
-            href="/mission"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#3A00F8] hover:bg-[#2B00C9] text-white font-extrabold text-sm py-3.5 px-5 shadow-[0_4px_0_#2400A8] transition-colors"
-          >
-            <span>กลับไปเลือก Episode</span>
+          <Link href="/mission" className={PRIMARY_BUTTON}>
+            เลือกเรื่องใหม่
           </Link>
         </div>
-      </main>
+      </AppShell>
     );
   }
 
   return (
-    <main className="min-h-dvh w-full bg-[#F3F0FF] text-[#1E1642] overflow-x-hidden relative">
-      {/* Subtle Sky Cloud Backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 max-w-[460px] mx-auto overflow-hidden"
-      >
-        <svg
-          viewBox="0 0 430 900"
-          preserveAspectRatio="none"
-          className="w-full h-full opacity-70"
-        >
-          <path
-            d="M0 120 Q80 90 155 125 T320 115 T430 130 L430 0 L0 0 Z"
-            fill="#FFFFFF"
-            opacity="0.65"
-          />
-          <path
-            d="M0 780 Q95 735 195 770 T370 748 T430 765 L430 900 L0 900 Z"
-            fill="#EAE4FF"
-            opacity="0.85"
-          />
-        </svg>
-      </div>
-
-      <div className="relative z-10 max-w-[430px] mx-auto min-h-dvh flex flex-col px-4 pt-3 pb-28 gap-3.5">
-        {/* A. Compact Game-Style Header */}
-        <header className="flex items-center justify-between gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => router.push('/mission')}
-            aria-label="หน้าหลัก"
-            className="w-10 h-10 rounded-2xl bg-white border-2 border-[#E2DCFB] shadow-[0_3px_0_#E8E2FF] flex items-center justify-center text-[#1E1642] hover:border-[#3A00F8] active:translate-y-0.5 transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A00F8]"
-          >
-            <Home className="w-5 h-5" aria-hidden="true" />
-          </button>
-
-          <div className="inline-flex items-center gap-1.5 min-w-0">
-            <svg
-              viewBox="0 0 26 24"
-              className="w-5 h-5 shrink-0"
-              aria-hidden="true"
-            >
-              <line
-                x1="15"
-                y1="3"
-                x2="19"
-                y2="10"
-                stroke="#FFF839"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-              />
-              <line
-                x1="6"
-                y1="8"
-                x2="13"
-                y2="14"
-                stroke="#FACC15"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-              />
-              <line
-                x1="3"
-                y1="17"
-                x2="11"
-                y2="18"
-                stroke="#FFF839"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-              />
-            </svg>
-            <h1 className="text-lg font-extrabold tracking-tight text-[#1E1642] truncate">
-              แผนการเรียนรู้
-            </h1>
-          </div>
-
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF9D6] border-2 border-[#F3DF7C] px-3 py-1.5 text-xs font-extrabold text-[#1E1642] shadow-[0_2px_0_#F2E29B] shrink-0">
-            <Flame
-              className="w-4 h-4 text-[#F97316] fill-[#FDBA74]"
-              aria-hidden="true"
+    <AppShell
+      title={roadmap.topicTitle}
+      backHref="/mission"
+      headerExtra={
+        <div className="mt-4">
+          <p className="flex items-center justify-between gap-3 text-[15px] font-semibold">
+            <span>
+              ผ่านแล้ว {doneCount} จาก {totalSteps} ด่าน
+            </span>
+            {streakCount > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <Flame className="h-4 w-4 text-accent" aria-hidden="true" />
+                ต่อเนื่อง {streakCount} วัน
+              </span>
+            )}
+          </p>
+          <div aria-hidden="true" className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/25">
+            <div
+              className="lesson-bar h-full w-full origin-left bg-white"
+              style={{ transform: `scaleX(${doneCount / totalSteps})` }}
             />
-            <span>{streakCount} วันติด</span>
           </div>
-        </header>
-
-        {/* B. Current Episode Banner */}
-        <section
-          aria-label="Episode ปัจจุบัน"
-          className="relative overflow-hidden rounded-[22px] bg-white border-2 border-[#E2DCFB] px-4 py-3.5 shadow-[0_4px_0_#E8E2FF]"
-        >
-          {/* Decorative soft lavender cloud in bottom-right corner */}
-          <svg
-            viewBox="0 0 120 48"
-            className="pointer-events-none absolute right-0 bottom-0 w-28 h-12 opacity-90"
-            aria-hidden="true"
-          >
-            <path
-              d="M15 48 C18 33 34 26 48 34 C54 18 76 14 88 26 C96 14 114 14 120 24 L120 48 Z"
-              fill="#DDD4FF"
-            />
-            <path
-              d="M35 48 C40 36 58 34 68 42 C74 30 94 28 106 38 C111 32 117 32 120 36 L120 48 Z"
-              fill="#C7B9FF"
-              opacity="0.7"
-            />
-          </svg>
-
-          <div className="relative z-10 flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#F0ECFF] text-[#3A00F8] flex items-center justify-center shrink-0 mt-0.5">
-              <BookOpen className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 space-y-0.5 pr-4">
-              <p className="text-[11px] font-bold text-[#3A00F8]">
-                Episode ปัจจุบัน
-              </p>
-              <h2 className="text-[15px] font-extrabold text-[#1E1642] leading-snug break-words">
-                {roadmap.topicTitle}
-              </h2>
-            </div>
-          </div>
-        </section>
-
+        </div>
+      }
+    >
+      <div className="space-y-3">
         {/* C + D. Mascot Encouragement & Winding Adventure Game Map */}
         <section
-          aria-label="แผนที่ด่านการเรียนรู้"
+          aria-label="แผนที่ด่าน"
           className="relative flex-1 flex flex-col justify-center"
         >
           {/* Mascot + Speech Bubble Row overlapping top-left of adventure map */}
           <div className="relative z-20 flex items-center gap-2 -mb-8 pl-0.5 pr-12">
             {/* Original 1st-ep Star Mascot (reused directly, never redrawn) */}
-            <div className="relative shrink-0">
-              <svg
-                viewBox="0 0 40 30"
-                className="pointer-events-none absolute -top-2 right-0 w-9 h-7"
-                aria-hidden="true"
-              >
-                <line
-                  x1="12"
-                  y1="20"
-                  x2="14"
-                  y2="6"
-                  stroke="#FFF839"
-                  strokeWidth="4.5"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="22"
-                  y1="22"
-                  x2="30"
-                  y2="11"
-                  stroke="#FACC15"
-                  strokeWidth="4.5"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1="27"
-                  y1="27"
-                  x2="37"
-                  y2="23"
-                  stroke="#FFF839"
-                  strokeWidth="4.5"
-                  strokeLinecap="round"
-                />
-              </svg>
+            <div className="roadmap-mascot relative shrink-0" data-away={travelling}>
               <StarCharacter
                 mood={allCompleted ? 'celebrate' : 'idle'}
                 size="md"
@@ -602,30 +559,30 @@ function RoadmapPageContent() {
             </div>
 
             {/* Speech Bubble */}
-            <div className="relative rounded-[22px] bg-white border-2 border-[#6B57F5] px-4 py-2.5 shadow-[0_4px_0_#E3DCFF] max-w-[215px]">
+            <div className="relative rounded-2xl bg-white border border-line px-4 py-2.5 max-w-[190px]">
               {/* Left speech tail pointing to mascot */}
               <span
                 aria-hidden="true"
-                className="absolute -left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-white border-l-2 border-b-2 border-[#6B57F5] rotate-45 rounded-[2px]"
+                className="absolute -left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-white border-l border-b border-line rotate-45 rounded-[2px]"
               />
-              <p className="relative z-10 text-xs font-extrabold text-[#1E1642] leading-snug">
+              <p className="relative z-10 text-[15px] font-bold text-ink leading-snug">
                 {allCompleted
-                  ? 'ผ่านครบทุกด่านแล้ว!'
-                  : 'ไปให้ถึงด่านสุดท้ายกัน!'}
+                  ? 'ผ่านครบทุกด่านแล้ว'
+                  : 'ไปด่านสุดท้ายกัน'}
               </p>
-              <p className="relative z-10 text-[11px] font-semibold text-[#3B3363] leading-snug mt-0.5">
+              <p className="relative z-10 text-[13px] text-muted-strong leading-snug mt-0.5">
                 {allCompleted
-                  ? 'แตะด่านไหนเพื่อทบทวนได้เลย ✨'
-                  : `อีก ${remainingSteps} ขั้นก็จบแล้ว ✨`}
+                  ? 'แตะด่านไหนเพื่อทบทวนได้เลย'
+                  : `อีก ${remainingSteps} ด่านก็จบแล้ว`}
               </p>
             </div>
           </div>
 
           {/* Winding Game Map Canvas */}
-          <div className="relative w-full aspect-[360/420] select-none">
+          <div className="relative w-full aspect-[360/404] select-none">
             {/* Scenery + Winding Road + Finish Flag SVG */}
             <svg
-              viewBox="0 0 360 420"
+              viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
               className="w-full h-full block overflow-visible"
               aria-hidden="true"
             >
@@ -688,6 +645,7 @@ function RoadmapPageContent() {
 
               {/* Winding Purple Adventure Road */}
               <path
+                ref={roadRef}
                 d={layout.roadPath}
                 fill="none"
                 stroke="#C5B8FF"
@@ -703,6 +661,20 @@ function RoadmapPageContent() {
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
+              {/* Finished stretch */}
+              {road && doneCount > 0 && (
+                <path
+                  ref={fillRef}
+                  d={layout.roadPath}
+                  fill="none"
+                  stroke="#6B57F5"
+                  strokeWidth="38"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={road.length}
+                  strokeDashoffset={fillOffset(road, doneCount)}
+                />
+              )}
               {/* White Dashed Center Line */}
               <path
                 d={layout.roadPath}
@@ -780,65 +752,30 @@ function RoadmapPageContent() {
               const isLocked = step.status === 'locked';
               const isBusy = startingStep === step.step;
 
-              const leftPct = (pt.x / 360) * 100;
-              const topPct = (pt.y / 420) * 100;
+              const leftPct = (pt.x / MAP_WIDTH) * 100;
+              const topPct = (pt.y / MAP_HEIGHT) * 100;
 
               return (
                 <div
                   key={step.step}
                   style={{ left: `${leftPct}%`, top: `${topPct}%` }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10"
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10 ${
+                    isCurrent && arrived ? 'roadmap-arrived' : ''
+                  }`}
                 >
-                  {/* Attention sparkles beside current playable level */}
-                  {isCurrent && (
-                    <svg
-                      viewBox="0 0 34 34"
-                      className="pointer-events-none absolute -right-8 -top-3 w-8 h-8 motion-safe:animate-pulse"
-                      aria-hidden="true"
-                    >
-                      <line
-                        x1="6"
-                        y1="14"
-                        x2="12"
-                        y2="4"
-                        stroke="#FACC15"
-                        strokeWidth="4.2"
-                        strokeLinecap="round"
-                      />
-                      <line
-                        x1="12"
-                        y1="20"
-                        x2="24"
-                        y2="12"
-                        stroke="#FFF839"
-                        strokeWidth="4.2"
-                        strokeLinecap="round"
-                      />
-                      <line
-                        x1="14"
-                        y1="27"
-                        x2="26"
-                        y2="27"
-                        stroke="#FACC15"
-                        strokeWidth="4.2"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  )}
-
                   <button
                     type="button"
                     disabled={isLocked || startingStep !== null}
                     aria-disabled={isLocked}
                     aria-label={
                       isLocked
-                        ? `Lv.${step.step} ${step.title} (ล็อกอยู่)`
+                        ? `ด่าน ${step.step} ${step.title} (ล็อกอยู่)`
                         : isDone
-                          ? `Lv.${step.step} ${step.title} (ผ่านแล้ว แตะเพื่อทบทวน)`
-                          : `Lv.${step.step} ${step.title} (ด่านปัจจุบัน แตะเพื่อเริ่ม)`
+                          ? `ด่าน ${step.step} ${step.title} (ผ่านแล้ว แตะเพื่อทบทวน)`
+                          : `ด่าน ${step.step} ${step.title} (ด่านปัจจุบัน แตะเพื่อเริ่ม)`
                     }
                     onClick={() => handleStartStep(step)}
-                    className={`group relative flex items-center justify-center rounded-full transition-transform focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3A00F8]/35 ${
+                    className={`group relative flex items-center justify-center rounded-full transition-transform ${
                       isCurrent
                         ? 'w-[76px] h-[54px] cursor-pointer active:translate-y-1 motion-safe:hover:-translate-y-0.5'
                         : isDone
@@ -846,24 +783,15 @@ function RoadmapPageContent() {
                           : 'w-[66px] h-[46px] cursor-not-allowed opacity-90'
                     }`}
                   >
-                    {/* Attention pulse halo for Current Level */}
-                    {isCurrent && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -inset-2 rounded-full bg-[#FFF839]/45 ring-2 ring-[#3A00F8]/25 motion-safe:animate-ping"
-                        style={{ animationDuration: '2.2s' }}
-                      />
-                    )}
-
                     {/* 3D Platform Rim (Bottom Extrusion) */}
                     <span
                       aria-hidden="true"
                       className={`absolute inset-x-0 bottom-0 h-[84%] rounded-full border-2 ${
                         isCurrent
-                          ? 'bg-[#F4B624] border-[#3A00F8] shadow-[0_6px_12px_rgba(58,0,248,0.22)]'
+                          ? 'bg-[#F4B624] border-[#3A00F8]'
                           : isDone
-                            ? 'bg-[#2400A8] border-[#1E1642] shadow-[0_5px_10px_rgba(58,0,248,0.18)]'
-                            : 'bg-[#B4B8C4] border-[#666B7A] shadow-[0_4px_8px_rgba(30,22,66,0.1)]'
+                            ? 'bg-[#2400A8] border-[#1E1642]'
+                            : 'bg-[#B4B8C4] border-[#666B7A]'
                       }`}
                     />
 
@@ -900,124 +828,57 @@ function RoadmapPageContent() {
 
                   {/* Level Pill Badge */}
                   <span
-                    className={`-mt-1.5 relative z-20 px-3 py-0.5 rounded-full text-xs font-extrabold tracking-tight shadow-xs ${
+                    className={`-mt-1.5 relative z-20 px-3 py-0.5 rounded-full text-xs font-bold ${
                       isCurrent
-                        ? 'bg-[#3A00F8] text-white'
+                        ? 'bg-brand text-white'
                         : isDone
-                          ? 'bg-[#EBE5FF] text-[#3A00F8] border border-[#C6B8FF]'
-                          : 'bg-white text-[#525866] border border-[#D4D6DF]'
+                          ? 'bg-brand-tint text-brand-strong border border-brand-soft-line'
+                          : 'bg-white text-muted-strong border border-line-strong'
                     }`}
                   >
-                    Lv.{step.step}
+                    ด่าน {step.step}
                   </span>
                 </div>
               );
             })}
-          </div>
-        </section>
 
-        {/* E. Progress Section */}
-        <section
-          aria-label="ความคืบหน้า"
-          className="rounded-[20px] bg-white border-2 border-[#E2DCFB] px-4 py-3.5 shadow-[0_4px_0_#E8E2FF] space-y-2"
-        >
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-extrabold text-[#1E1642]">ความคืบหน้า</span>
-            <span className="font-extrabold text-[#3A00F8]">
-              {doneCount}/{totalSteps} ขั้น ({progressPct}%)
-            </span>
+            {/* The star that walks to the newly unlocked level */}
+            <div ref={travelerRef} className="roadmap-traveler z-20" aria-hidden="true" inert>
+              <div>
+                <StarCharacter mood="celebrate" size="sm" motion={travelling ? 'loop' : 'still'} />
+              </div>
+            </div>
           </div>
-
-          <div
-            role="progressbar"
-            aria-valuenow={progressPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`ความคืบหน้า ${doneCount} จาก ${totalSteps} ขั้น`}
-            className="h-3 w-full rounded-full bg-[#ECEAF4] overflow-hidden"
-          >
-            <div
-              className="h-full rounded-full bg-[#3A00F8] transition-all duration-500"
-              style={{ width: `${Math.max(progressPct > 0 ? 10 : 6, progressPct)}%` }}
-            />
-          </div>
-
-          {currentStepObj && !allCompleted && (
-            <p className="text-[11px] font-semibold text-[#5A5478] truncate">
-              Lv.{currentStepObj.step}: {currentStepObj.title}
-            </p>
-          )}
         </section>
 
         {/* Error banner if launching a level fails */}
         {actionError && (
           <div
             role="alert"
-            className="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700"
+            className="rounded-2xl bg-rose-50 px-4 py-3 text-[13px] leading-relaxed text-rose-700"
           >
             {actionError}
           </div>
         )}
 
-        {/* F. ONE Prominent Primary CTA Button */}
         {currentStepObj && (
-          <div className="relative pt-1">
-            {/* Decorative yellow sparkles at top-right of main CTA */}
-            <svg
-              viewBox="0 0 36 32"
-              className="pointer-events-none absolute -top-3.5 right-0 w-9 h-8"
-              aria-hidden="true"
-            >
-              <line
-                x1="8"
-                y1="14"
-                x2="13"
-                y2="4"
-                stroke="#FACC15"
-                strokeWidth="4.2"
-                strokeLinecap="round"
-              />
-              <line
-                x1="15"
-                y1="19"
-                x2="26"
-                y2="11"
-                stroke="#FFF839"
-                strokeWidth="4.2"
-                strokeLinecap="round"
-              />
-              <line
-                x1="18"
-                y1="26"
-                x2="30"
-                y2="25"
-                stroke="#FACC15"
-                strokeWidth="4.2"
-                strokeLinecap="round"
-              />
-            </svg>
-
+          <div className="sticky bottom-[var(--nav-space)] z-30 -mx-4 -mb-6 border-t border-line bg-white px-4 py-3">
             <button
               type="button"
               disabled={startingStep !== null}
               onClick={() => handleStartStep(currentStepObj)}
-              className="w-full inline-flex items-center justify-center gap-2.5 rounded-full bg-[#3A00F8] hover:bg-[#2B00C9] active:translate-y-0.5 disabled:opacity-70 text-white font-extrabold text-base py-4 px-6 shadow-[0_6px_0_#2400A8] transition-all cursor-pointer min-h-[54px] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3A00F8]/35"
+              className={startingStep !== null ? DISABLED_BUTTON : PRIMARY_BUTTON}
             >
               {startingStep !== null ? (
                 <>
-                  <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                  <span>กำลังเปิด Lv.{startingStep}...</span>
+                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                  <span>กำลังเปิดด่าน {startingStep}</span>
                 </>
               ) : (
                 <>
-                  <Play
-                    className="w-5 h-5 fill-current shrink-0"
-                    aria-hidden="true"
-                  />
+                  <Play className="h-5 w-5 shrink-0 fill-current" aria-hidden="true" />
                   <span>
-                    {allCompleted
-                      ? `ทบทวน Lv.${currentStepObj.step} อีกครั้ง`
-                      : `เริ่ม Lv.${currentStepObj.step} เลย!`}
+                    {allCompleted ? `ทบทวนด่าน ${currentStepObj.step}` : `เริ่มด่าน ${currentStepObj.step}`}
                   </span>
                 </>
               )}
@@ -1025,9 +886,7 @@ function RoadmapPageContent() {
           </div>
         )}
       </div>
-
-      <BottomNavBar />
-    </main>
+    </AppShell>
   );
 }
 
@@ -1038,9 +897,9 @@ export default function RoadmapPage() {
         <SparkLoadingScreen
           phase="loading"
           progress={35}
-          title="กำลังเปิดแผนการเรียนรู้..."
-          statusLine1="กำลังโหลดแผนที่ผจญภัยของคุณ"
-          statusLine2="รอสักครู่..."
+          title="กำลังเปิดเส้นทางเรียน"
+          statusLine1="กำลังวางด่านให้คุณ"
+          statusLine2="อีกนิดเดียว"
         />
       }
     >

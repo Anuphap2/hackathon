@@ -1,0 +1,36 @@
+.roadmap-mascot {
+  transition: opacity var(--dur-state) linear;
+}
+.roadmap-mascot[data-away='true'] {
+  opacity: 0;
+}
+
+/* Covers the whole map, so percentage translations follow the map size. */
+.roadmap-traveler {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.roadmap-traveler > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -88%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .roadmap-arrived {
+    animation: roadmap-arrive 420ms var(--ease-out-soft);
+  }
+}
+
+@keyframes roadmap-arrive {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roadmap-mascot { transition: none; }
+}

@@ -1,25 +1,18 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
-import {
-  Headphones,
-  ArrowRight,
-  Clock,
-  Sparkles,
-  RotateCcw,
-  HelpCircle,
-  Lightbulb,
-  ExternalLink,
-  ShieldCheck,
-  CheckCircle2,
-  Volume2,
-} from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { SparkLoadingScreen } from '@/components/SparkLoadingScreen';
-import { AudioStoryPlayer } from '@/components/AudioStoryPlayer';
-import { EpisodeExperienceHeader } from '@/components/EpisodeExperienceHeader';
+import { AudioStoryPlayer, AudioTranscript } from '@/components/AudioStoryPlayer';
 import { MissionSourcesCard } from '@/components/MissionSourcesCard';
+import {
+  Disclosure,
+  LessonExtras,
+  LessonFlow,
+  LessonIntro,
+  LessonLoadFailed,
+  NumberedPoints,
+} from '@/components/LessonStages';
 import { LevelChallengeGate } from '@/components/LevelChallengeGate';
 import { loadActiveMission, saveActiveMission, initLiff, getStoredUserHash } from '@/lib/liff-client';
 import {
@@ -27,11 +20,11 @@ import {
   generateMission,
   resolvePlayMission,
   saveActiveRoadmapContext,
-  type AudioScript,
   type MissionTagPayload,
   type ReadSheet,
   type RoadmapStepContext,
 } from '@/lib/api';
+import '@/app/lesson.css';
 
 export default function AudioPlayPage() {
   const [mission, setMission] = useState<MissionTagPayload | null>(null);
@@ -99,19 +92,13 @@ export default function AudioPlayPage() {
     return (
       <SparkLoadingScreen
         phase="loading"
-        stepCurrent={loadStep}
-        stepTotal={2}
         progress={loadStep === 1 ? 38 : 82}
         statusLine1={
           loadStep === 1
-            ? 'กำลังเชื่อมต่อ LINE ID และโปรไฟล์'
-            : 'กำลังเตรียม Voice Buddy และสคริปต์เสียง'
+            ? 'กำลังเปิดข้อมูลของคุณ'
+            : 'กำลังเตรียมบทเสียง'
         }
-        statusLine2={
-          loadStep === 1
-            ? 'ขั้นตอนที่ 1 จาก 2'
-            : 'ขั้นตอนที่ 2 จาก 2 · รอสักครู่...'
-        }
+        statusLine2="รอสักครู่นะ"
       />
     );
   }
@@ -119,40 +106,7 @@ export default function AudioPlayPage() {
   if (!mission) {
     return (
       <AppShell title="ฟังแทนอ่าน" backHref="/mission">
-        <div className="space-y-6 pt-6">
-          <div className="bg-white rounded-2xl p-6 border border-line text-center shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-brand/15 text-brand flex items-center justify-center mx-auto mb-3">
-              <Headphones className="w-6 h-6" />
-            </div>
-            <h2 className="text-base font-bold text-ink mb-1">
-              กำลังเตรียมเสียงเพื่อนคู่เรียน...
-            </h2>
-            <p className="text-xs text-muted leading-relaxed mb-5">
-              คุณสามารถโหลดตัวอย่างบทเรียนเสียงสำหรับสายฟัง หรือกลับไปเลือกหัวข้อที่ต้องการ
-            </p>
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                onClick={handleLoadSample}
-                disabled={loadingSample}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand text-white py-3 px-4 text-xs font-bold hover:bg-brand-strong transition-all cursor-pointer shadow-xs disabled:opacity-50"
-              >
-                {loadingSample ? (
-                  <RotateCcw className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Sparkles className="w-4 h-4" />
-                )}
-                <span>โหลดตัวอย่างแบบฟัง (การสั่งงาน AI)</span>
-              </button>
-              <Link
-                href="/mission"
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white text-ink py-2.5 px-4 text-xs font-semibold hover:border-ink transition-colors"
-              >
-                กลับไปเลือกหัวข้อภารกิจ
-              </Link>
-            </div>
-          </div>
-        </div>
+        <LessonLoadFailed loading={loadingSample} onLoadSample={handleLoadSample} sampleTopic="การนอนให้หลับดี" />
       </AppShell>
     );
   }
@@ -162,112 +116,61 @@ export default function AudioPlayPage() {
   const analogyText = mission.tags?.['[[ELI12_ANALOGY]]'] || '';
   const audioScript = mission.tags?.['[[AUDIO_SCRIPT]]'];
   const sheet: ReadSheet | undefined = mission.tags?.['[[CHEAT_SHEET]]'];
-  const quizPrompt = mission.tags?.['[[QUIZ_PROMPT]]'] || 'หลังจากฟังจบ คุณคิดว่าจะนำประเด็นไหนไปปรับใช้ก่อน?';
-  const cheerText = mission.tags?.['[[CHARACTER_CHEER]]'] || 'ยอดเยี่ยมมาก! คุณฟังและจับแก่นสำคัญได้ครบใน 3 นาที';
+  const fallbackText =
+    analogyText ||
+    (sheet ? `${sheet.line1} ${sheet.line2} ${sheet.line3}` : topicSubtitle) ||
+    topicTitle;
   const roadmapStep = roadmapCtx?.step ?? mission.roadmapStep;
   const roadmapTopicTitle = roadmapCtx?.topicTitle || mission.roadmapTopicTitle;
   const roadmapStepTitle = roadmapCtx?.stepTitle || mission.roadmapStepTitle;
   const proofHref = buildProofUrl(mission, roadmapCtx);
 
   return (
-    <AppShell title={topicTitle} subtitle={topicSubtitle} backHref="/mission">
-      <div className="space-y-4">
-        {roadmapStep !== undefined && (
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-brand-tint/70 border border-brand-line px-3 py-1.5 text-[11px]">
-            <span className="inline-flex items-center gap-1.5 font-bold text-brand-strong min-w-0">
-              <span className="rounded-full bg-brand text-white px-2 py-0.5 text-[10px] shrink-0">
-                Level {roadmapStep}
-              </span>
-              {roadmapTopicTitle && (
-                <span className="truncate">{roadmapTopicTitle}</span>
-              )}
-            </span>
-            {roadmapStepTitle && (
-              <span className="text-[10px] font-semibold text-muted-strong truncate shrink-0 max-w-[140px]">
-                {roadmapStepTitle}
-              </span>
+    <AppShell title={roadmapStepTitle || topicTitle} backHref="/mission" focus>
+      <LessonFlow
+        key={mission.missionId}
+        learnTitle="ฟังเรื่องนี้ก่อน"
+        learnIntro={<LessonIntro step={roadmapStep} topicTitle={roadmapTopicTitle} subtitle={topicSubtitle} />}
+        learn={
+          <>
+            <AudioStoryPlayer
+              title={topicTitle}
+              analogy={analogyText}
+              audioScript={audioScript}
+              fallbackText={fallbackText}
+              label="ฟังเพื่อนคู่เรียนเล่า"
+              withStar
+            />
+
+            {sheet && (
+              <section aria-labelledby="audio-points" className="space-y-3">
+                <h3 id="audio-points" className="text-base font-bold leading-normal text-ink">
+                  จำ 3 ข้อนี้
+                </h3>
+                <NumberedPoints
+                  points={[{ text: sheet.line1 }, { text: sheet.line2 }, { text: sheet.line3 }]}
+                />
+              </section>
             )}
-          </div>
-        )}
-        <EpisodeExperienceHeader
-          mission={mission}
-          activeBeat="explore"
-          icon={<Volume2 className="w-3.5 h-3.5 text-brand" />}
-          modeLabel="ฟังเล่าเรื่อง 2 นาที"
-        />
-
-        {/* FEATURE 1: AudioStoryPlayer Front-and-Center */}
-        <AudioStoryPlayer
-          title={topicTitle}
-          analogy={analogyText}
-          audioScript={audioScript}
-          fallbackText={
-            analogyText ||
-            (sheet ? `${sheet.line1} ${sheet.line2} ${sheet.line3}` : topicSubtitle) ||
-            topicTitle
-          }
-          defaultCollapsed={false}
-          label="กดเพื่อฟังเสียงเพื่อนคู่เรียน"
-        />
-
-        {/* Key Takeaways Card (from Cheat Sheet if present) */}
-        {sheet && (
-          <div className="bg-white rounded-2xl p-4.5 border border-line shadow-xs space-y-3">
-            <div className="text-xs font-bold text-ink flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-brand" />
-              3 ประเด็นสำคัญที่ควรจำจากการฟัง
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-line/70 text-xs text-ink-hover">
-                <span className="w-5 h-5 rounded-full bg-brand text-white font-bold text-[11px] flex items-center justify-center shrink-0">
-                  1
-                </span>
-                <span className="leading-relaxed">{sheet.line1}</span>
-              </div>
-              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-line/70 text-xs text-ink-hover">
-                <span className="w-5 h-5 rounded-full bg-brand text-white font-bold text-[11px] flex items-center justify-center shrink-0">
-                  2
-                </span>
-                <span className="leading-relaxed">{sheet.line2}</span>
-              </div>
-              <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-line/70 text-xs text-ink-hover">
-                <span className="w-5 h-5 rounded-full bg-accent text-ink font-bold text-[11px] flex items-center justify-center shrink-0">
-                  3
-                </span>
-                <span className="leading-relaxed">{sheet.line3}</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Quiz Prompt & Reflection */}
-        <div className="bg-accent-tint/80 rounded-2xl p-4 border border-accent-line shadow-xs space-y-3">
-          <div className="flex items-start gap-2.5">
-            <HelpCircle className="w-5 h-5 text-accent-icon shrink-0 mt-0.5" />
-            <div>
-              <div className="text-xs font-bold text-accent-ink">คำถามทบทวนจากการฟัง</div>
-              <p className="text-xs text-accent-ink-strong mt-1 leading-relaxed font-medium">
-                {quizPrompt}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <MissionSourcesCard mission={mission} />
-
-        {/* Level Mini-Game Challenge Gate (Hangman / Memory / Timed Quiz + Mascot + SFX + Pass >= 60%) */}
-        <div className="pt-1">
+            <LessonExtras>
+              <Disclosure title="อ่านบทแทนการฟัง">
+                <AudioTranscript analogy={analogyText} audioScript={audioScript} fallbackText={fallbackText} />
+              </Disclosure>
+              <MissionSourcesCard mission={mission} />
+            </LessonExtras>
+          </>
+        }
+        renderPlay={(active) => (
           <LevelChallengeGate
             mission={mission}
             defaultGame="timed-quiz"
             proofHref={proofHref}
             roadmapStep={roadmapStep}
             roadmapTopicTitle={roadmapTopicTitle}
-            roadmapStepTitle={roadmapStepTitle}
+            active={active}
           />
-        </div>
-      </div>
+        )}
+      />
     </AppShell>
   );
 }

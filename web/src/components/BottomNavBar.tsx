@@ -15,13 +15,14 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     href: '/mission',
-    label: 'สำรวจ 3 นาที',
+    label: 'เลือกเรื่อง',
     icon: Compass,
-    isActive: (p) => p.startsWith('/mission') || p.startsWith('/play'),
+    // A lesson runs through /play and ends on /proof, so both belong to this tab.
+    isActive: (p) => ['/mission', '/play', '/proof'].some((path) => p.startsWith(path)),
   },
   {
     href: '/roadmap',
-    label: 'แผนการเรียน',
+    label: 'เส้นทางเรียน',
     icon: MapIcon,
     isActive: (p) => p.startsWith('/roadmap'),
   },
@@ -29,7 +30,7 @@ const NAV_ITEMS: NavItem[] = [
     href: '/portfolio',
     label: 'คลังผลงาน',
     icon: Award,
-    isActive: (p) => p.startsWith('/portfolio') || p.startsWith('/proof'),
+    isActive: (p) => p.startsWith('/portfolio'),
   },
 ];
 
@@ -39,16 +40,15 @@ export function BottomNavBar() {
   return (
     <nav
       aria-label="เมนูหลัก"
-      className="fixed bottom-0 inset-x-0 z-40 pointer-events-none"
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-line bg-white pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="max-w-md mx-auto px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-1.5 pointer-events-auto">
-        <div className="grid grid-cols-3 gap-1 rounded-[22px] bg-white/95 backdrop-blur-md border-2 border-[#E2DCFB] p-1.5 shadow-[0_6px_24px_rgba(58,0,248,0.12)]">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = item.isActive(pathname);
-            return (
+      <ul className="grid grid-cols-3">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = item.isActive(pathname);
+          return (
+            <li key={item.href}>
               <Link
-                key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 onClick={(e) => {
@@ -57,26 +57,17 @@ export function BottomNavBar() {
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }
                 }}
-                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 px-2 text-[11px] font-bold transition-all min-h-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A00F8] ${
-                  active
-                    ? 'bg-[#3A00F8] text-white shadow-[0_3px_0_#2400A8]'
-                    : 'text-[#5A5478] hover:bg-[#F3F0FF] hover:text-[#1E1642]'
+                className={`pressable flex h-[3.75rem] flex-col items-center justify-center gap-1 px-2 text-[13px] leading-tight ${
+                  active ? 'font-bold text-ink' : 'font-medium text-muted-strong hover:text-ink'
                 }`}
               >
-                <Icon
-                  className={`w-[18px] h-[18px] ${
-                    active ? 'text-[#FFF839]' : 'text-[#5A5478]'
-                  }`}
-                  aria-hidden={true}
-                />
-                <span className="truncate max-w-full leading-tight">
-                  {item.label}
-                </span>
+                <Icon className={`h-5 w-5 ${active ? 'text-brand' : ''}`} aria-hidden={true} />
+                <span className={active ? 'marker px-1' : 'px-1'}>{item.label}</span>
               </Link>
-            );
-          })}
-        </div>
-      </div>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }

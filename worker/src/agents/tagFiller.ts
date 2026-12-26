@@ -28,6 +28,7 @@ import {
   chatHeaders,
   chatMaxTokens,
   chatReasoningConfig,
+  chatRoutingConfig,
   chatTimeoutMs,
   resolveChatProvider,
   type ChatProvider
@@ -464,9 +465,16 @@ function validateSynthesizedTags(
   return { tags: result };
 }
 
+/**
+ * OpenRouter models write a whole lesson too slowly for one request, so the lesson is written as two
+ * smaller requests at the same time. The page cannot open without 'lesson'; 'story' has a fallback.
+ */
+type LessonPart = 'lesson' | 'story';
+
 function buildSynthesizerPrompt(
   route: CurriculumRouteResult,
-  dossier: ResearchDossier
+  dossier: ResearchDossier,
+  part?: LessonPart
 ): string {
   const templateSchemaHint =
     route.templateType === 'matching'
@@ -535,9 +543,57 @@ ${
 }\n`
     : '';
 
+  const headFields = `"[[TOPIC_TITLE]]": "concise engaging Thai+English title",
+  "[[TOPIC_SUBTITLE]]": "1-sentence practical takeaway",
+  "[[ESTIMATED_MIN]]": 3,
+  "[[EPISODE_FORMAT]]": "${route.episodeFormat}",
+  "[[HOOK_QUESTION]]": "1 unexpected hook question that stops scrolling in Thai"`;
+  const beatsField = `"[[EXPERIENCE_BEATS]]": [
+    {"phase":"hook","timeWindow":"0:00–0:20","title":"...","prompt":"..."},
+    {"phase":"explore","timeWindow":"0:20–1:40","title":"...","prompt":"..."},
+    {"phase":"challenge","timeWindow":"1:40–2:30","title":"...","prompt":"..."},
+    {"phase":"spark","timeWindow":"2:30–3:00","title":"...","prompt":"..."}
+  ]`;
+  const analogyField = `"[[ELI12_ANALOGY]]": "fun everyday analogy in Thai explaining the core idea in 10 seconds"`;
+  const audioField = `"[[AUDIO_SCRIPT]]": {
+    "intro": "friendly 1-sentence Thai podcast intro",
+    "segments": [
+      {"speaker":"เพื่อนคู่เรียน","text":"curious beginner question in spoken Thai","keyWord":"2-4 word keyword"},
+      {"speaker":"ผู้เชี่ยวชาญ","text":"clear relatable answer using everyday analogy","keyWord":"2-4 word keyword"},
+      {"speaker":"เพื่อนคู่เรียน","text":"aha follow-up question","keyWord":"2-4 word keyword"},
+      {"speaker":"ผู้เชี่ยวชาญ","text":"concrete actionable takeaway","keyWord":"2-4 word keyword"}
+    ],
+    "outro": "warm 1-sentence invitation to share what sparked their curiosity"
+  }`;
+  const templateFields = templateSchemaHint.replace(/,\s*$/, '');
+  const closingFields = `"[[QUIZ_PROMPT]]": "1-line Thai reflection or curiosity prompt for the user",
+  "[[CHARACTER_CHEER]]": "short supportive Thai cheer from learning buddy"`;
+  const nextField = `"[[NEXT_CURIOSITY]]": {
+    "discoverySummary": "what the learner just discovered in 1 sentence",
+    "teasingQuestion": "unanswered curiosity question starting with แต่รู้ไหมว่า...",
+    "paths": [
+      {"title":"short Thai curiosity path 1","question":"why/how question","searchQuery":"concise search query"},
+      {"title":"short Thai curiosity path 2","question":"why/how question","searchQuery":"concise search query"},
+      {"title":"short Thai curiosity path 3","question":"why/how question","searchQuery":"concise search query"}
+    ]
+  }`;
+
+  // In an audio lesson the script is the lesson itself, so it is written together with its cheat sheet.
+  const audioFirst = route.templateType === 'audio';
+  const fields =
+    part === 'lesson'
+      ? [headFields, ...(audioFirst ? [audioField] : [analogyField]), templateFields, closingFields]
+      : part === 'story'
+        ? [...(audioFirst ? [analogyField] : [audioField]), nextField]
+        : [headFields, beatsField, analogyField, audioField, templateFields, closingFields, nextField];
+  const partNote = part
+    ? 'Another writer covers the remaining keys. Write ONLY the keys shown below and ignore rules about any other key.\n'
+    : '';
+
   return `You are 1st-ep Agent 2 (Experience Director & Curiosity Synthesizer).
 1st-ep is a 3-Minute Curiosity Starter — NOT a dry textbook or grindy quiz app. Your goal is to spark an "Aha!" moment in 180 seconds and leave the user eager to keep exploring on their own.
 Write in warm, sharp, beginner-friendly spoken Thai — NEVER dry textbook sentences or stiff translated English!
+Never use em dashes (U+2014) or emoji in any Thai output text; use a comma, colon, or new sentence instead.
 
 Pedagogical & Experience Director Rules:
 1. Episode Format is "${route.episodeFormat}" (${formatMeta.label} — ${formatMeta.tagline}).
@@ -555,87 +611,47 @@ Episode Format: ${route.episodeFormat} (${formatMeta.label})
 VARK learning preference: ${route.varkMode}
 Template: ${route.templateType}
 ${factsBlock}
-Return ONLY a single raw JSON object (no markdown fences, no extra prose) matching this exact key structure (keep keys wrapped in [[...]], and include every sub-key such as "id", "presetId", "mode", "paramUnit", exactly 3 strings in "takeaways", and "example" in [[CHEAT_SHEET]]):
+${partNote}Return ONLY a single raw JSON object (no markdown fences, no extra prose) matching this exact key structure (keep keys wrapped in [[...]], and include every sub-key such as "id", "presetId", "mode", "paramUnit", exactly 3 strings in "takeaways", and "example" in [[CHEAT_SHEET]]):
 {
-  "[[TOPIC_TITLE]]": "concise engaging Thai+English title",
-  "[[TOPIC_SUBTITLE]]": "1-sentence practical takeaway",
-  "[[ESTIMATED_MIN]]": 3,
-  "[[EPISODE_FORMAT]]": "${route.episodeFormat}",
-  "[[HOOK_QUESTION]]": "1 unexpected hook question that stops scrolling in Thai",
-  "[[EXPERIENCE_BEATS]]": [
-    {"phase":"hook","timeWindow":"0:00–0:20","title":"...","prompt":"..."},
-    {"phase":"explore","timeWindow":"0:20–1:40","title":"...","prompt":"..."},
-    {"phase":"challenge","timeWindow":"1:40–2:30","title":"...","prompt":"..."},
-    {"phase":"spark","timeWindow":"2:30–3:00","title":"...","prompt":"..."}
-  ],
-  "[[ELI12_ANALOGY]]": "fun everyday analogy in Thai explaining the core idea in 10 seconds",
-  "[[AUDIO_SCRIPT]]": {
-    "intro": "friendly 1-sentence Thai podcast intro",
-    "segments": [
-      {"speaker":"เพื่อนคู่เรียน","text":"curious beginner question in spoken Thai","keyWord":"2-4 word keyword"},
-      {"speaker":"ผู้เชี่ยวชาญ","text":"clear relatable answer using everyday analogy","keyWord":"2-4 word keyword"},
-      {"speaker":"เพื่อนคู่เรียน","text":"aha follow-up question","keyWord":"2-4 word keyword"},
-      {"speaker":"ผู้เชี่ยวชาญ","text":"concrete actionable takeaway","keyWord":"2-4 word keyword"}
-    ],
-    "outro": "warm 1-sentence invitation to share what sparked their curiosity"
-  },
-  ${templateSchemaHint}
-  "[[QUIZ_PROMPT]]": "1-line Thai reflection or curiosity prompt for the user",
-  "[[CHARACTER_CHEER]]": "short supportive Thai cheer from learning buddy",
-  "[[NEXT_CURIOSITY]]": {
-    "discoverySummary": "what the learner just discovered in 1 sentence",
-    "teasingQuestion": "unanswered curiosity question starting with แต่รู้ไหมว่า...",
-    "paths": [
-      {"title":"short Thai curiosity path 1","question":"why/how question","searchQuery":"concise search query"},
-      {"title":"short Thai curiosity path 2","question":"why/how question","searchQuery":"concise search query"},
-      {"title":"short Thai curiosity path 3","question":"why/how question","searchQuery":"concise search query"}
-    ]
-  }
+  ${fields.join(',\n  ')}
 }`;
 }
 
-function parseJsonResponseWithReason(
-  rawText: string,
-  templateType: TemplateType
-): { tags: MissionTags | null; reason?: string } {
+function parseJsonObject(rawText: string): { value?: unknown; reason?: string } {
   const cleaned = rawText
     .replace(/^```json\s*/i, '')
     .replace(/^```\s*/i, '')
     .replace(/```$/i, '')
     .trim();
 
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(cleaned);
+    return { value: JSON.parse(cleaned) };
   } catch {
     const firstBrace = cleaned.indexOf('{');
     const lastBrace = cleaned.lastIndexOf('}');
-    if (firstBrace >= 0 && lastBrace > firstBrace) {
-      try {
-        parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
-      } catch (err) {
-        return { tags: null, reason: `json parse failed: ${(err as Error).message}` };
-      }
-    } else {
-      return { tags: null, reason: 'no JSON object in response' };
+    if (firstBrace < 0 || lastBrace <= firstBrace) return { reason: 'no JSON object in response' };
+    try {
+      return { value: JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) };
+    } catch (err) {
+      return { reason: `json parse failed: ${(err as Error).message}` };
     }
   }
-
-  return validateSynthesizedTags(parsed, templateType);
 }
 
 function parseJsonResponse(rawText: string, templateType: TemplateType): MissionTags | null {
-  return parseJsonResponseWithReason(rawText, templateType).tags;
+  return validateSynthesizedTags(parseJsonObject(rawText).value, templateType).tags;
 }
 
-async function tryGroqSynthesize(
+async function requestChatLesson(
   route: CurriculumRouteResult,
   dossier: ResearchDossier,
   provider: ChatProvider,
   model: string,
   timeoutMs: number,
-  fetchImpl: typeof fetch
-): Promise<MissionTags | null> {
+  fetchImpl: typeof fetch,
+  part?: LessonPart
+): Promise<Record<string, unknown> | null> {
+  const label = `${provider.name}:${model}${part ? ` (${part})` : ''}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -655,10 +671,11 @@ async function tryGroqSynthesize(
             },
             {
               role: 'user',
-              content: buildSynthesizerPrompt(route, dossier)
+              content: buildSynthesizerPrompt(route, dossier, part)
             }
           ],
           ...(reasoningOverride ?? chatReasoningConfig(provider, 'synthesis')),
+          ...chatRoutingConfig(provider),
           response_format: { type: 'json_object' },
           max_tokens: chatMaxTokens(provider, 2400),
           temperature: 0.45
@@ -671,13 +688,13 @@ async function tryGroqSynthesize(
       if (/reasoning is mandatory|cannot be disabled/i.test(errBody)) {
         response = await send({ reasoning: { effort: 'minimal' } });
       } else {
-        console.warn(`[agent2] ${provider.name}:${model} HTTP 400`);
+        console.warn(`[agent2] ${label} HTTP 400`);
         return null;
       }
     }
 
     if (!response.ok) {
-      console.warn(`[agent2] ${provider.name}:${model} HTTP ${response.status}`);
+      console.warn(`[agent2] ${label} HTTP ${response.status}`);
       return null;
     }
     const data = (await response.json()) as {
@@ -685,20 +702,45 @@ async function tryGroqSynthesize(
     };
     const rawText = data.choices?.[0]?.message?.content;
     if (!rawText) {
-      console.warn(`[agent2] ${provider.name}:${model} empty content`);
+      console.warn(`[agent2] ${label} empty content`);
       return null;
     }
-    const { tags: parsed, reason } = parseJsonResponseWithReason(rawText, route.templateType);
+    const { value, reason } = parseJsonObject(rawText);
+    const parsed = normalizeTagObjectKeys(value);
     if (!parsed) {
-      console.warn(`[agent2] ${provider.name}:${model} returned JSON that failed validation (${reason ?? 'unknown'})`);
+      console.warn(`[agent2] ${label} returned unusable JSON (${reason ?? 'not an object'})`);
     }
     return parsed;
   } catch (err) {
-    console.warn(`[agent2] ${provider.name}:${model} request failed: ${(err as Error)?.name ?? err}`);
+    console.warn(`[agent2] ${label} request failed: ${(err as Error)?.name ?? err}`);
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function tryChatSynthesize(
+  route: CurriculumRouteResult,
+  dossier: ResearchDossier,
+  provider: ChatProvider,
+  model: string,
+  timeoutMs: number,
+  fetchImpl: typeof fetch
+): Promise<{ tags: MissionTags; complete: boolean } | null> {
+  const request = (part?: LessonPart) =>
+    requestChatLesson(route, dossier, provider, model, timeoutMs, fetchImpl, part);
+  const split = provider.name === 'openrouter';
+  const [lesson, story] = split
+    ? await Promise.all([request('lesson'), request('story')])
+    : [await request(), null];
+  if (!lesson) return null;
+
+  const { tags, reason } = validateSynthesizedTags({ ...story, ...lesson }, route.templateType);
+  if (!tags) {
+    console.warn(`[agent2] ${provider.name}:${model} returned JSON that failed validation (${reason ?? 'unknown'})`);
+    return null;
+  }
+  return { tags, complete: !split || story !== null };
 }
 
 async function tryGeminiSynthesize(
@@ -860,7 +902,8 @@ ${JSON.stringify(params.draft)}`;
           ],
           response_format: { type: 'json_object' },
           max_tokens: params.chat ? chatMaxTokens(params.chat, 2400) : 2400,
-          ...(params.chat ? chatReasoningConfig(params.chat, 'synthesis') : {}),
+          ...chatReasoningConfig(params.chat, 'synthesis'),
+          ...chatRoutingConfig(params.chat),
           temperature: 0.35
         })
       });
@@ -1044,6 +1087,7 @@ export async function fillMissionTags(
   let tags: MissionTags | null = null;
   let usedProvider: 'groq' | 'gemini' | 'fallback_cache' = 'fallback_cache';
   let synthesizerLabel = 'fallback_cache';
+  let lessonComplete = true;
 
   if (chat) {
     const reserveForFallback = geminiKey ? 2500 : 300;
@@ -1053,7 +1097,7 @@ export async function fillMissionTags(
       : rawChatBudget;
 
     if (!useDeadline || chatBudget >= 1500) {
-      const groqTags = await tryGroqSynthesize(
+      const written = await tryChatSynthesize(
         route,
         dossier,
         chat,
@@ -1061,8 +1105,9 @@ export async function fillMissionTags(
         chatBudget,
         fetchImpl
       );
-      if (groqTags) {
-        tags = backfillRichOptionalTags(groqTags, fallbackTags, route.templateType, route.episodeFormat);
+      if (written) {
+        lessonComplete = written.complete;
+        tags = backfillRichOptionalTags(written.tags, fallbackTags, route.templateType, route.episodeFormat);
         usedProvider = 'groq';
         synthesizerLabel = `${chat.name}:${groqModel}`;
       }
@@ -1098,10 +1143,13 @@ export async function fillMissionTags(
 
   let critique = evaluateTagsQuality(tags, route.templateType);
   let refinedByCritic = false;
+  // The critic rewrites the whole lesson, which OpenRouter models cannot finish within its 8 seconds.
+  const criticTooSlow = usedProvider === 'groq' && chat?.name === 'openrouter';
   const allowCritic =
     critique.score < 80 &&
+    !criticTooSlow &&
     options.timeoutMs === undefined &&
-    (!useDeadline || remainingMs() >= (chat?.name === 'openrouter' ? 9000 : 3500));
+    (!useDeadline || remainingMs() >= 3500);
 
   if (allowCritic && usedProvider !== 'fallback_cache') {
     const activeKey = usedProvider === 'groq' ? groqKey : geminiKey;
@@ -1169,7 +1217,7 @@ export async function fillMissionTags(
     tags
   };
 
-  if (options.storage && finalSource !== 'fallback_cache' && dossier.sources.length > 0) {
+  if (options.storage && finalSource !== 'fallback_cache' && dossier.sources.length > 0 && lessonComplete) {
     await options.storage.saveCachedMission(cacheKey, payload);
   }
 

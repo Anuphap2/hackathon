@@ -76,12 +76,17 @@ export {
 } from '@sparkstep/shared';
 import { extractBaseRoadmapTitle } from '@sparkstep/shared';
 
+/** Saved summaries keep markers such as [REDACTED_PHONE]; learners see dots instead. */
+export function displaySummary(text: string): string {
+  return text.replace(/\[REDACTED_[A-Z_]+\]/g, '•••••');
+}
+
 export function formatMissionSourceLabel(
   source: MissionTagPayload['source']
 ): string {
   switch (source) {
     case 'crew_grounded':
-      return 'สรุปจากแหล่งอ้างอิงจริง';
+      return 'สรุปจากแหล่งอ้างอิง';
     case 'groq':
     case 'gemini':
       return 'สรุปย่อยเข้าใจง่าย';
@@ -717,7 +722,11 @@ export async function resolvePlayMission(args: {
   const storedCtx = loadActiveRoadmapContext();
   const loaded = loadCachedMission() as MissionTagPayload | null;
 
-  if (loaded && shouldReuseLoadedMission(loaded, query)) {
+  // Each lesson page can only show its own kind of content.
+  const canReuse = (mission: MissionTagPayload) =>
+    mission.templateType === preferredTemplate && shouldReuseLoadedMission(mission, query);
+
+  if (loaded && canReuse(loaded)) {
     const resolvedCtx = extractMissionRoadmapContext(loaded, queryCtx || storedCtx);
     const enriched = attachRoadmapContextToMission(loaded, resolvedCtx);
     saveActiveRoadmapContext(resolvedCtx);
@@ -729,15 +738,14 @@ export async function resolvePlayMission(args: {
   const activeUserHash = await resolveUserHash();
   onStage?.(2);
 
-  if (!query.topicId && !query.topicTitle && query.step === undefined) {
-    const serverMission = await getActiveMission(activeUserHash);
-    if (serverMission) {
-      const resolvedCtx = extractMissionRoadmapContext(serverMission, storedCtx);
-      const enriched = attachRoadmapContextToMission(serverMission, resolvedCtx);
-      saveActiveRoadmapContext(resolvedCtx);
-      saveCachedMission(enriched);
-      return { mission: enriched, roadmapContext: resolvedCtx };
-    }
+  // A lesson opened from a LINE card is already on the server; making another would be slow.
+  const serverMission = await getActiveMission(activeUserHash).catch(() => null);
+  if (serverMission && canReuse(serverMission)) {
+    const resolvedCtx = extractMissionRoadmapContext(serverMission, queryCtx || storedCtx);
+    const enriched = attachRoadmapContextToMission(serverMission, resolvedCtx);
+    saveActiveRoadmapContext(resolvedCtx);
+    saveCachedMission(enriched);
+    return { mission: enriched, roadmapContext: resolvedCtx };
   }
 
   const generated = await generateMission(

@@ -1,5 +1,6 @@
 import {
   PRESET_TOPICS,
+  extractBaseRoadmapTitle,
   type MissionTagPayload,
   type ProofArtifact,
   type SimulatorChatMessage,
@@ -8,12 +9,22 @@ import {
 } from '@sparkstep/shared';
 import { getLiffBaseUrl, getPublicAssetUrl, type WorkerEnv } from './env.js';
 
-const VARK_LABELS: Record<VarkMode, string> = {
-  V: 'สายดูภาพ (V)',
-  A: 'สายฟังเล่า (A)',
-  R: 'สายอ่านสรุป (R)',
-  K: 'สายลองทำจริง (K)'
+export const VARK_LABELS: Record<VarkMode, string> = {
+  V: 'สายดูภาพ',
+  A: 'สายฟังเล่า',
+  R: 'สายอ่านสรุป',
+  K: 'สายลองทำจริง'
 };
+
+/** Saved text keeps markers such as [REDACTED_PHONE]; learners see dots instead. */
+export function maskRedactionTags(text: string): string {
+  return text.replace(/\[REDACTED_[A-Z_]+\]/g, '•••••');
+}
+
+/** Same, for a whole saved card: cards stored before masking still hold the markers. */
+export function maskFlexRedactionTags<T extends Record<string, unknown>>(flex: T): T {
+  return JSON.parse(maskRedactionTags(JSON.stringify(flex))) as T;
+}
 
 export const FLEX_CARD_THEME = {
   primary: '#3A00F8',
@@ -473,7 +484,7 @@ export function buildVarkQuizFlexMessage(
   const question = quizQuestionText(step);
   return {
     type: 'flex',
-    altText: `แบบทดสอบ VARK (${step}/3): ${question}`,
+    altText: `ค้นหาสไตล์การเรียน (${step}/3): ${question}`,
     contents: buildVarkQuizBubble(step, env, requestUrl)
   };
 }
@@ -483,7 +494,7 @@ export function buildVarkQuizCarouselFlexMessage(
   requestUrl?: string
 ): Record<string, unknown> {
   return buildStandardFlexCarousel(
-    'แบบทดสอบ VARK (3 ข้อ) · ปัดซ้าย-ขวาเพื่อดูทั้ง 3 ข้อ',
+    'ค้นหาสไตล์การเรียน ปัดซ้ายขวาเพื่อดูทั้ง 3 ข้อ',
     [
       buildVarkQuizBubble(1, env, requestUrl),
       buildVarkQuizBubble(2, env, requestUrl),
@@ -540,6 +551,8 @@ export function buildTopicCarouselFlexMessage(varkMode: VarkMode): Record<string
   );
 }
 
+const LINE_URI_MAX_LENGTH = 1000;
+
 export function buildMissionFlexMessage(
   mission: MissionTagPayload,
   env?: WorkerEnv
@@ -582,7 +595,7 @@ export function buildMissionFlexMessage(
       });
     }
     lines.push(
-      { text: `เทียบภาพรวม: ${preset.leftLabel} vs ${preset.rightLabel}`, bold: true },
+      { text: `เทียบภาพรวม: ${preset.leftLabel} กับ ${preset.rightLabel}`, bold: true },
       {
         text: `ค่าแนะนำ (${preset.paramName}): ${preset.defaultValue} ${preset.paramUnit}`,
         tone: 'accent',
@@ -610,18 +623,9 @@ export function buildMissionFlexMessage(
     sourceUrl.startsWith('https://') &&
     sourceUrl.length <= 900;
 
-  if (mission.source === 'crew_grounded') {
-    lines.push({
-      text: 'สรุปจากแหล่งข้อมูลอ้างอิง (AI Crew + แหล่งอ้างอิงจริง)',
-      tone: 'accent',
-      bold: true,
-      size: 'xxs'
-    });
-  }
-
   if (sourceTitle) {
     lines.push({
-      text: `แหล่งอ้างอิงจริง: ${sourceTitle}`,
+      text: `อ้างอิงจาก: ${sourceTitle}`,
       tone: 'muted',
       size: 'xxs'
     });
@@ -637,31 +641,34 @@ export function buildMissionFlexMessage(
   const liffBase = getLiffBaseUrl(env);
   const actions: Array<Record<string, unknown>> = [];
   if (liffBase) {
-    const isPresetTopic = PRESET_TOPICS.some((t) => t.id === mission.topicId);
-    const roadmapStep = (mission as MissionTagPayload & { roadmapStep?: number }).roadmapStep;
+    const { roadmapStep } = mission;
     const hasStep = typeof roadmapStep === 'number' && Number.isFinite(roadmapStep);
+    const isPresetTopic = PRESET_TOPICS.some((t) => t.id === mission.topicId);
     const queryParams = new URLSearchParams({ topicId: mission.topicId });
-    if (!isPresetTopic || hasStep) {
-      const topicTitle = tags['[[TOPIC_TITLE]]']?.trim();
-      if (topicTitle) {
-        queryParams.set('topicTitle', topicTitle);
-      }
-    }
     if (hasStep) {
       queryParams.set('step', String(roadmapStep));
+    }
+    const playUrl = () => `${liffBase}/play/${mission.templateType}?${queryParams.toString()}`;
+    const linkTitle = (
+      mission.roadmapTopicTitle || extractBaseRoadmapTitle(tags['[[TOPIC_TITLE]]'] ?? '')
+    ).trim();
+    if (linkTitle && (!isPresetTopic || hasStep)) {
+      queryParams.set('topicTitle', linkTitle);
+      // Encoded Thai is 9 characters per letter, and LINE rejects the whole message above this limit.
+      if (playUrl().length > LINE_URI_MAX_LENGTH) queryParams.delete('topicTitle');
     }
 
     actions.push(
       uriButton(
         liffCtaLabels[mission.templateType] ?? 'เปิดหน้าบทเรียน',
-        `${liffBase}/play/${mission.templateType}?${queryParams.toString()}`,
+        playUrl(),
         'primary',
         FLEX_CARD_THEME.primary
       )
     );
   }
   if (hasValidSourceUrl && sourceUrl) {
-    actions.push(uriButton('อ่านแหล่งอ้างอิงจริง', sourceUrl, 'secondary'));
+    actions.push(uriButton('อ่านแหล่งอ้างอิง', sourceUrl, 'secondary'));
   }
   actions.push(postbackButton('เปลี่ยนหัวข้อ', 'action=start_mission', 'secondary'));
 
@@ -695,7 +702,8 @@ export function buildPortfolioCarouselFlexMessage(
   const latestFive = proofs.slice(0, 5);
   const bubbles = latestFive
     .map((p) => p.flexMessage.contents as Record<string, unknown> | undefined)
-    .filter((b): b is Record<string, unknown> => Boolean(b && b.type === 'bubble'));
+    .filter((b): b is Record<string, unknown> => Boolean(b && b.type === 'bubble'))
+    .map(maskFlexRedactionTags);
 
   const liffBase = getLiffBaseUrl(env);
   if (liffBase) {
@@ -725,29 +733,29 @@ export function buildVarkMenuFlexMessage(current: VarkMode): Record<string, unkn
     eyebrow: `สไตล์ปัจจุบัน: ${VARK_LABELS[current]}`,
     title: 'เลือกรูปแบบบทเรียนที่ชอบ',
     callout: {
-      lines: [`${VARK_LABELS[current]} — แตะปุ่มด้านล่างเพื่อสลับรูปแบบทันที`]
+      lines: ['แตะแบบที่ชอบด้านล่าง บทเรียนถัดไปจะเปลี่ยนตามทันที']
     },
     actions: [
       postbackButton(
-        'สายดูภาพ (V)',
+        VARK_LABELS.V,
         'action=set_vark&mode=V',
         current === 'V' ? 'primary' : 'secondary',
         current === 'V' ? FLEX_CARD_THEME.primary : undefined
       ),
       postbackButton(
-        'สายฟังเล่า (A)',
+        VARK_LABELS.A,
         'action=set_vark&mode=A',
         current === 'A' ? 'primary' : 'secondary',
         current === 'A' ? FLEX_CARD_THEME.primary : undefined
       ),
       postbackButton(
-        'สายอ่านสรุป (R)',
+        VARK_LABELS.R,
         'action=set_vark&mode=R',
         current === 'R' ? 'primary' : 'secondary',
         current === 'R' ? FLEX_CARD_THEME.primary : undefined
       ),
       postbackButton(
-        'สายลองทำจริง (K)',
+        VARK_LABELS.K,
         'action=set_vark&mode=K',
         current === 'K' ? 'primary' : 'secondary',
         current === 'K' ? FLEX_CARD_THEME.primary : undefined
@@ -756,11 +764,29 @@ export function buildVarkMenuFlexMessage(current: VarkMode): Record<string, unkn
   });
 }
 
+export function buildAiConsentFlexMessage(): Record<string, unknown> {
+  return buildStandardFlexMessage('ให้ AI ช่วยทำบทเรียนไหม', {
+    eyebrow: 'เลือกได้ เปลี่ยนทีหลังได้',
+    title: 'ให้ AI ช่วยทำบทเรียนไหม',
+    callout: {
+      lines: [
+        '• ถ้าให้ช่วย: ส่งหัวข้อและสรุปที่ซ่อนข้อมูลส่วนตัวแล้วไปให้ AI บทเรียนจะตรงเรื่องที่คุณพิมพ์',
+        '• ถ้าไม่ใช้: เรียนจากบทเรียนที่เตรียมไว้ ไม่ส่งข้อความของคุณให้ AI'
+      ]
+    },
+    actions: [
+      postbackButton('ให้ AI ช่วย', 'action=set_ai&on=1', 'primary', FLEX_CARD_THEME.primary),
+      postbackButton('ไม่ใช้ AI', 'action=set_ai&on=0', 'secondary')
+    ]
+  });
+}
+
 export function buildPdpaMenuFlexMessage(env?: WorkerEnv): Record<string, unknown> {
   const liffBase = getLiffBaseUrl(env);
   const actions: Array<Record<string, unknown>> = [
     postbackButton('ดูคลังสรุปการเรียน', 'action=open_portfolio', 'secondary'),
-    postbackButton('ลบข้อมูลทั้งหมดของคุณได้ทันที', 'action=pdpa_delete', 'secondary')
+    postbackButton('ตั้งค่าการใช้ AI', 'action=ai_menu', 'secondary'),
+    postbackButton('ลบข้อมูลทั้งหมด', 'action=pdpa_delete', 'secondary')
   ];
   if (liffBase) {
     actions.unshift(

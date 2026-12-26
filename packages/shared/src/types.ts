@@ -221,6 +221,8 @@ export interface ProofArtifact {
   sanitizedSummary: string;
   redactedPiiTypes: string[];
   auditorFeedback: string;
+  /** Set on submission results. A summary that did not pass is never stored. */
+  passed?: boolean;
   flexMessage: Record<string, unknown>;
   createdAt: string;
   expiresAt: string;

@@ -12,7 +12,6 @@ export interface ActiveLevelContext {
 }
 
 const ACTIVE_LEVEL_KEY = 'sparkstep_active_level';
-const PASSED_LEVELS_KEY = 'sparkstep_passed_levels';
 
 export function saveActiveLevelContext(ctx: ActiveLevelContext): void {
   if (typeof window === 'undefined') return;
@@ -34,49 +33,17 @@ export function loadActiveLevelContext(): ActiveLevelContext | null {
   }
 }
 
+/** Marks the open level's mini-game as passed. Levels unlock on the server, not here. */
 export function markLevelPassed(
   roadmapTopicTitle: string,
   step: number,
   scorePct: number
 ): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const current = loadActiveLevelContext();
-    if (current && current.step === step) {
-      saveActiveLevelContext({ ...current, passed: true, scorePct });
-    }
-    const raw = window.localStorage.getItem(PASSED_LEVELS_KEY);
-    const map: Record<string, number[]> = raw ? (JSON.parse(raw) as Record<string, number[]>) : {};
-    const key = roadmapTopicTitle.trim().toLowerCase();
-    const list = Array.isArray(map[key]) ? map[key] : [];
-    if (!list.includes(step)) {
-      list.push(step);
-      list.sort((a, b) => a - b);
-    }
-    map[key] = list;
-    window.localStorage.setItem(PASSED_LEVELS_KEY, JSON.stringify(map));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-/**
- * Returns the highest contiguous passed level (strictly ascending: 1 -> 2 -> 3 -> 4).
- */
-export function getContiguousPassedCount(roadmapTopicTitle: string): number {
-  if (typeof window === 'undefined') return 0;
-  try {
-    const raw = window.localStorage.getItem(PASSED_LEVELS_KEY);
-    if (!raw) return 0;
-    const map = JSON.parse(raw) as Record<string, number[]>;
-    const key = roadmapTopicTitle.trim().toLowerCase();
-    const list = Array.isArray(map[key]) ? map[key] : [];
-    let count = 0;
-    while (list.includes(count + 1)) {
-      count += 1;
-    }
-    return count;
-  } catch {
-    return 0;
+  const current = loadActiveLevelContext();
+  if (
+    current?.step === step &&
+    current.roadmapTopicTitle.trim().toLowerCase() === roadmapTopicTitle.trim().toLowerCase()
+  ) {
+    saveActiveLevelContext({ ...current, passed: true, scorePct });
   }
 }

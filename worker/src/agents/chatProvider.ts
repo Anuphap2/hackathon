@@ -14,6 +14,8 @@ export interface ChatProvider {
   apiKey: string;
   model: string;
   extraHeaders: Record<string, string>;
+  /** OpenRouter only: the hosts allowed to serve the model, tried in this order. */
+  hosts?: string[];
 }
 
 export const DEFAULT_CHAT_MODEL = 'openai/gpt-oss-20b';
@@ -38,7 +40,12 @@ export function resolveChatProvider(
 ): ChatProvider | null {
   const openRouterKey = getEnvValue(env, 'OPENROUTER_API_KEY');
   if (openRouterKey) {
+    const hosts = (getEnvValue(env, 'OPENROUTER_PROVIDER') ?? '')
+      .split(',')
+      .map((slug) => slug.trim())
+      .filter(Boolean);
     return {
+      ...(hosts.length > 0 ? { hosts } : {}),
       name: 'openrouter',
       url: 'https://openrouter.ai/api/v1/chat/completions',
       apiKey: openRouterKey,
@@ -103,6 +110,11 @@ export function chatReasoningConfig(
       ? 'low'
       : 'none';
   return { reasoning: { effort } };
+}
+
+/** Pins OpenRouter to the configured hosts. If they are all down the call fails, and callers use their fallback. */
+export function chatRoutingConfig(provider: ChatProvider): Record<string, unknown> {
+  return provider.hosts ? { provider: { order: provider.hosts, allow_fallbacks: false } } : {};
 }
 
 export function chatHeaders(provider: ChatProvider): Record<string, string> {

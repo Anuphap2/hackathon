@@ -1,21 +1,22 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  CheckCircle2,
-  Flag,
-  Gamepad2,
-  HelpCircle,
+  Check,
+  ChevronDown,
+  Heart,
   Lightbulb,
-  Lock,
   RotateCcw,
-  Sparkles,
   Timer,
-  Trophy,
-  XCircle,
+  X,
 } from 'lucide-react';
+import {
+  PRIMARY_BUTTON,
+  SECONDARY_BUTTON,
+  TEXT_BUTTON,
+} from '@/components/LessonStages';
 import { StarCharacter, type StarMood } from '@/components/StarCharacter';
 import type { MissionTagPayload } from '@/lib/api';
 import {
@@ -24,6 +25,7 @@ import {
   type ActiveLevelContext,
 } from '@/lib/level-progress';
 import { playSfx } from '@/lib/sfx-client';
+import { clipText, pickPuzzleWord, splitGraphemes } from '@/lib/word-puzzle';
 
 export type ChallengeGameId = 'hangman' | 'memory' | 'timed-quiz';
 
@@ -33,7 +35,8 @@ interface LevelChallengeGateProps {
   proofHref?: string;
   roadmapStep?: number;
   roadmapTopicTitle?: string;
-  roadmapStepTitle?: string;
+  /** False while the game stage is hidden, so the quiz clock waits. */
+  active?: boolean;
 }
 
 interface LessonPair {
@@ -46,7 +49,6 @@ interface WordPuzzleData {
   answer: string;
   clusters: string[];
   hint: string;
-  category: string;
   pool: string[];
 }
 
@@ -59,16 +61,26 @@ interface TimedQuestion {
   hint: string;
 }
 
+interface GameProps {
+  /** The learner already won a game, so the way on is the primary action. */
+  gatePassed: boolean;
+  onReact: (mood: StarMood, speech: string) => void;
+  onComplete: (passed: boolean, scorePct: number) => void;
+}
+
 const PASS_THRESHOLD_PCT = 60;
+const MAX_LIVES = 5;
+const SECONDS_PER_QUESTION = 15;
+const PASS_KEY_PREFIX = 'lesson_game_pass_';
 
 const GAME_TABS: Array<{
   id: ChallengeGameId;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  intro: string;
 }> = [
-  { id: 'hangman', label: '1. ทายคำแฮงแมน', icon: HelpCircle },
-  { id: 'memory', label: '2. จับคู่ความจำ', icon: Gamepad2 },
-  { id: 'timed-quiz', label: '3. ควิซจับเวลา', icon: Timer },
+  { id: 'hangman', label: 'ทายคำ', intro: 'เลือกตัวอักษรทีละตัวให้ครบคำ แล้วไปเขียนสรุปกัน' },
+  { id: 'memory', label: 'จับคู่', intro: 'เปิดไพ่ทีละสองใบ หาคำกับความหมายที่คู่กัน' },
+  { id: 'timed-quiz', label: 'ตอบไว', intro: 'ตอบคำถามสั้นๆ ก่อนหมดเวลา ขอคำใบ้ได้ทุกข้อ' },
 ];
 
 function shuffleWithSeed<T>(items: T[], seedStr: string): T[] {
@@ -85,18 +97,9 @@ function shuffleWithSeed<T>(items: T[], seedStr: string): T[] {
   return arr;
 }
 
-function splitGraphemes(text: string): string[] {
-  const cleaned = text.replace(/\s+/g, '').trim();
-  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
-    const seg = new Intl.Segmenter('th', { granularity: 'grapheme' });
-    return Array.from(seg.segment(cleaned), (s) => s.segment);
-  }
-  return Array.from(cleaned);
-}
-
 function extractChallengeData(mission: MissionTagPayload): {
   pairs: LessonPair[];
-  wordPuzzle: WordPuzzleData;
+  wordPuzzle: WordPuzzleData | null;
   timedQuestions: TimedQuestion[];
 } {
   const tags = mission.tags;
@@ -178,43 +181,25 @@ function extractChallengeData(mission: MissionTagPayload): {
 
   const pairs = rawPairs.slice(0, 4);
 
-  // 2. Word Guess / Hangman puzzle
-  const candidates: Array<{ word: string; hint: string }> = [];
-  for (const p of pairs) {
-    const eng = p.term.match(/[A-Za-z]{4,9}/);
-    if (eng) {
-      candidates.push({ word: eng[0].toUpperCase(), hint: p.meaning });
-    }
-    const thaiClean = p.term
-      .replace(/\([^)]*\)/g, '')
-      .replace(/[^ก-๙]/g, '')
-      .trim();
-    const clusters = splitGraphemes(thaiClean);
-    if (clusters.length >= 3 && clusters.length <= 8) {
-      candidates.push({ word: thaiClean, hint: p.meaning });
-    }
+  // 2. Word game: only when the lesson has a whole word to guess
+  const picked = pickPuzzleWord(pairs);
+  let wordPuzzle: WordPuzzleData | null = null;
+  if (picked) {
+    const clusters = splitGraphemes(picked.word);
+    const decoyPool = /^[A-Z]+$/.test(picked.word)
+      ? ['A', 'E', 'I', 'O', 'R', 'S', 'T', 'N', 'L', 'P', 'K', 'M']
+      : ['ก', 'ข', 'ค', 'ง', 'จ', 'ต', 'น', 'ป', 'ม', 'ร', 'ล', 'ส', 'ห', 'อ'];
+    const uniqueTarget = Array.from(new Set(clusters));
+    const decoys = decoyPool
+      .filter((letter) => !uniqueTarget.includes(letter))
+      .slice(0, Math.max(4, 10 - uniqueTarget.length));
+    wordPuzzle = {
+      answer: picked.word,
+      clusters,
+      hint: picked.hint,
+      pool: shuffleWithSeed([...uniqueTarget, ...decoys], mission.missionId + picked.word),
+    };
   }
-  const chosen = candidates[0] ?? {
-    word: 'SPARK',
-    hint: subtitle || `คำสำคัญของบทเรียน ${topicTitle}`,
-  };
-  const clusters = splitGraphemes(chosen.word);
-  const isEng = /^[A-Z]+$/.test(chosen.word);
-  const decoyPool = isEng
-    ? ['A', 'E', 'I', 'O', 'R', 'S', 'T', 'N', 'L', 'P', 'K', 'M']
-    : ['ก', 'ข', 'ค', 'ง', 'จ', 'ต', 'น', 'ป', 'ม', 'ร', 'ล', 'ส', 'ห', 'อ'];
-  const uniqueTarget = Array.from(new Set(clusters));
-  const decoys = decoyPool
-    .filter((d) => !uniqueTarget.includes(d))
-    .slice(0, Math.max(4, 10 - uniqueTarget.length));
-
-  const wordPuzzle: WordPuzzleData = {
-    answer: chosen.word,
-    clusters,
-    hint: chosen.hint,
-    category: topicTitle.slice(0, 42),
-    pool: shuffleWithSeed([...uniqueTarget, ...decoys], mission.missionId + chosen.word),
-  };
 
   // 3. Timed Recall Quiz (3 questions with hints)
   const timedQuestions: TimedQuestion[] = [];
@@ -226,7 +211,7 @@ function extractChallengeData(mission: MissionTagPayload): {
         options: gc.options,
         correctIndex: gc.correctIndex,
         explanation: gc.explanation,
-        hint: `สังเกตคำตอบที่ตรงกับหลักการ: ${gc.explanation.slice(0, 58)}...`,
+        hint: clipText(gc.explanation, 58),
       });
     });
   }
@@ -245,96 +230,109 @@ function extractChallengeData(mission: MissionTagPayload): {
     );
     timedQuestions.push({
       id: `tq_pair_${i}`,
-      prompt: `ข้อใดอธิบายความหมายของ "${p.term}" ได้ถูกต้องที่สุด?`,
+      prompt: `"${p.term}" หมายถึงข้อใด`,
       options: opts,
       correctIndex: opts.indexOf(p.meaning),
       explanation: `${p.term}: ${p.meaning}`,
-      hint: `คำตอบที่ถูกขึ้นต้นด้วย "${p.meaning.slice(0, 24)}..."`,
+      hint: `คำตอบขึ้นต้นด้วย "${clipText(p.meaning, 24)}"`,
     });
   }
 
   return { pairs, wordPuzzle, timedQuestions };
 }
 
-/* ============================================================================
-   GAME 1: HANGMAN / WORD GUESS WITH HINT & MASCOT REACTIONS
-   ============================================================================ */
-function HangmanChallenge({
-  puzzle,
-  onReact,
-  onComplete,
-}: {
-  puzzle: WordPuzzleData;
-  onReact: (mood: StarMood, speech: string) => void;
-  onComplete: (passed: boolean, scorePct: number) => void;
+function GameToolbar({ status, hintLabel, hintDisabled = false, onHint }: {
+  status: React.ReactNode;
+  hintLabel: string;
+  hintDisabled?: boolean;
+  onHint: () => void;
 }) {
-  const maxLives = 5;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-2">
+      <div className="text-[13px] font-semibold text-ink">{status}</div>
+      <button type="button" data-sfx="none" disabled={hintDisabled} onClick={onHint} className={`${TEXT_BUTTON} -mr-3`}>
+        <Lightbulb className="h-4 w-4" aria-hidden="true" />
+        <span>{hintLabel}</span>
+      </button>
+    </div>
+  );
+}
+
+function PlayAgainButton({ gatePassed, onClick }: { gatePassed: boolean; onClick: () => void }) {
+  return (
+    <div className="text-center">
+      <button type="button" data-sfx="none" onClick={onClick} className={gatePassed ? TEXT_BUTTON : PRIMARY_BUTTON}>
+        <RotateCcw className={gatePassed ? 'h-4 w-4' : 'h-5 w-5 shrink-0'} aria-hidden="true" />
+        <span>เล่นอีกรอบ</span>
+      </button>
+    </div>
+  );
+}
+
+function HintLine({ text }: { text: string }) {
+  return (
+    <p className="lesson-fade rounded-2xl bg-accent-tint px-4 py-3 text-[15px] leading-[1.65] text-ink">
+      <strong className="font-semibold">คำใบ้: </strong>
+      {text}
+    </p>
+  );
+}
+
+function WordGame({ puzzle, gatePassed, onReact, onComplete }: GameProps & { puzzle: WordPuzzleData }) {
   const [guessed, setGuessed] = useState<string[]>([]);
   const [showTextHint, setShowTextHint] = useState(false);
   const [hintsUsed, setHintsUsed] = useState(0);
 
-  const wrongCount = guessed.filter((ch) => !puzzle.clusters.includes(ch)).length;
-  const livesLeft = Math.max(0, maxLives - wrongCount);
-  const solved = puzzle.clusters.every((ch) => guessed.includes(ch));
+  const wrongCount = guessed.filter((letter) => !puzzle.clusters.includes(letter)).length;
+  const livesLeft = Math.max(0, MAX_LIVES - wrongCount);
+  const solved = puzzle.clusters.every((letter) => guessed.includes(letter));
   const failed = livesLeft === 0 && !solved;
 
-  const handleGuess = (ch: string) => {
-    if (guessed.includes(ch) || solved || failed) return;
-    const next = [...guessed, ch];
+  const finishIfSolved = (nextGuessed: string[], hints: number): boolean => {
+    if (!puzzle.clusters.every((letter) => nextGuessed.includes(letter))) return false;
+    const pct = Math.max(PASS_THRESHOLD_PCT, Math.round((livesLeft / MAX_LIVES) * 100) - hints * 5);
+    playSfx('celebrate');
+    onReact('celebrate', `ครบคำแล้ว คำนี้คือ "${puzzle.answer}"`);
+    onComplete(true, pct);
+    return true;
+  };
+
+  const handleGuess = (letter: string) => {
+    if (guessed.includes(letter) || solved || failed) return;
+    const next = [...guessed, letter];
     setGuessed(next);
 
-    if (puzzle.clusters.includes(ch)) {
-      const nowSolved = puzzle.clusters.every((c) => next.includes(c));
-      if (nowSolved) {
-        const pct = Math.max(60, Math.round((livesLeft / maxLives) * 100) - hintsUsed * 5);
-        playSfx('celebrate');
-        onReact('celebrate', `เย้!! ทายคำว่า "${puzzle.answer}" ถูกแล้ว เก่งสุดๆ เลย! 🎉`);
-        onComplete(pct >= PASS_THRESHOLD_PCT, pct);
-      } else {
-        playSfx('correct');
-        onReact('celebrate', `ถูกต้อง! มีตัว "${ch}" อยู่ในคำนี้ด้วย ไปต่อเลย! ✨`);
-      }
+    if (puzzle.clusters.includes(letter)) {
+      if (finishIfSolved(next, hintsUsed)) return;
+      playSfx('correct');
+      onReact('celebrate', `ถูกแล้ว มี "${letter}" ในคำนี้`);
+      return;
+    }
+
+    playSfx('wrong');
+    if (livesLeft - 1 === 0) {
+      onReact('encourage', `คำนี้คือ "${puzzle.answer}" ลองใหม่อีกรอบได้เลย`);
+      onComplete(false, 20);
     } else {
-      const nextLives = Math.max(0, maxLives - (wrongCount + 1));
-      playSfx('wrong');
-      if (nextLives === 0) {
-        onReact(
-          'encourage',
-          `ไม่เป็นไรนะ! คำตอบคือ "${puzzle.answer}" กดลองแก้มืออีกรอบได้เลย น้องดาวเชียร์อยู่ 💛`
-        );
-        onComplete(false, 20);
-      } else {
-        onReact(
-          'encourage',
-          `อุ๊ย ยังไม่มีตัว "${ch}" นะ ไม่เป็นไร! เหลืออีก ${nextLives} หัวใจ กด 💡 ดูคำใบ้ได้นะ`
-        );
-      }
+      onReact('encourage', `ยังไม่มี "${letter}" ในคำนี้ พลาดได้อีก ${livesLeft - 1} ครั้ง`);
     }
   };
 
   const handleHint = () => {
     if (solved || failed) return;
     playSfx('step');
+    setHintsUsed((count) => count + 1);
     if (!showTextHint) {
       setShowTextHint(true);
-      setHintsUsed((h) => h + 1);
-      onReact('thinking', 'เปิดคำใบ้ให้แล้วนะ ลองอ่านความหมายแล้วทายตัวอักษรดูสิ!');
+      onReact('thinking', 'อ่านคำใบ้แล้วลองทายดูนะ');
       return;
     }
-    const unrevealed = puzzle.clusters.find((c) => !guessed.includes(c));
-    if (unrevealed) {
-      setHintsUsed((h) => h + 1);
-      const next = [...guessed, unrevealed];
-      setGuessed(next);
-      const nowSolved = puzzle.clusters.every((c) => next.includes(c));
-      if (nowSolved) {
-        const pct = Math.max(60, Math.round((livesLeft / maxLives) * 100) - 10);
-        playSfx('celebrate');
-        onReact('celebrate', `เฉลยครบแล้ว! คำตอบคือ "${puzzle.answer}" 🎉`);
-        onComplete(pct >= PASS_THRESHOLD_PCT, pct);
-      } else {
-        onReact('thinking', `น้องดาวแอบเปิดตัว "${unrevealed}" ให้แล้วนะ ลองเติมตัวที่เหลือเลย!`);
-      }
+    const letter = puzzle.clusters.find((cluster) => !guessed.includes(cluster));
+    if (!letter) return;
+    const next = [...guessed, letter];
+    setGuessed(next);
+    if (!finishIfSolved(next, hintsUsed + 1)) {
+      onReact('thinking', `เปิด "${letter}" ให้แล้ว ลองเติมตัวที่เหลือ`);
     }
   };
 
@@ -342,116 +340,93 @@ function HangmanChallenge({
     setGuessed([]);
     setShowTextHint(false);
     setHintsUsed(0);
-    onReact('thinking', 'มาเริ่มทายคำกันใหม่นะ! กดปุ่ม 💡 ขอคำใบ้ได้ทุกเมื่อเลย');
+    onReact('thinking', 'เริ่มคำนี้ใหม่กัน');
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="font-bold text-[#3A00F8]">
-          {'❤️'.repeat(livesLeft)}
-          {'🤍'.repeat(maxLives - livesLeft)}
-        </span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-sfx="none"
-            disabled={solved || failed}
-            onClick={handleHint}
-            className="inline-flex items-center gap-1 rounded-full bg-[#FFF9D6] border border-[#F3DF7C] px-2.5 py-1 text-[11px] font-bold text-[#1E1642] hover:bg-[#FFF839] disabled:opacity-40 cursor-pointer"
-          >
-            <Lightbulb className="w-3.5 h-3.5 text-[#D97706]" />
-            <span>{showTextHint ? 'ใบ้เปิด 1 ตัว' : 'ขอคำใบ้'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={reset}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A5478] hover:text-[#3A00F8] cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            เริ่มใหม่
-          </button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      {showTextHint && <HintLine text={puzzle.hint} />}
 
-      <p className="text-[11px] font-semibold text-[#5A5478]">
-        หมวดหมู่: <strong className="text-[#1E1642]">{puzzle.category}</strong>
-      </p>
-
-      {showTextHint && (
-        <div className="rounded-xl bg-[#FFF9D6] border border-[#F3DF7C] p-2.5 text-xs text-[#1E1642]">
-          <strong className="text-[#3A00F8]">💡 คำใบ้: </strong>
-          {puzzle.hint}
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-center gap-1.5 py-2">
-        {puzzle.clusters.map((ch, idx) => {
-          const revealed = guessed.includes(ch) || failed;
+      <div className="flex flex-wrap items-center justify-center gap-2 py-2">
+        {puzzle.clusters.map((letter, idx) => {
+          const revealed = guessed.includes(letter) || failed;
           return (
             <span
-              key={`${ch}_${idx}`}
-              className={`min-w-[34px] h-10 px-2 rounded-xl border-2 flex items-center justify-center text-sm font-extrabold transition-all ${
+              key={`${idx}_${revealed}`}
+              className={`flex h-12 min-w-9 items-center justify-center px-2 text-xl font-bold ${
                 revealed
                   ? solved
-                    ? 'bg-[#FFF839] border-[#3A00F8] text-[#1E1642]'
-                    : 'bg-white border-[#3A00F8] text-[#3A00F8]'
-                  : 'bg-[#F8F6FF] border-[#D5CDF8] text-transparent'
+                    ? 'lesson-right rounded-xl bg-brand text-white'
+                    : failed
+                      ? 'rounded-xl bg-surface-2 text-ink'
+                      : 'lesson-right rounded-xl bg-brand-tint text-brand-strong'
+                  : 'border-b-[3px] border-brand'
               }`}
             >
-              {revealed ? ch : '_'}
+              {revealed ? letter : <span className="sr-only">ยังไม่รู้</span>}
             </span>
           );
         })}
       </div>
 
-      <div className="flex flex-wrap justify-center gap-1.5">
-        {puzzle.pool.map((ch) => {
-          const used = guessed.includes(ch);
-          const isHit = used && puzzle.clusters.includes(ch);
-          return (
-            <button
-              key={ch}
-              type="button"
-              data-sfx="none"
-              disabled={used || solved || failed}
-              onClick={() => handleGuess(ch)}
-              className={`min-w-[38px] h-9 px-2.5 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer disabled:cursor-default ${
-                isHit
-                  ? 'bg-[#3A00F8] border-[#2400A8] text-white'
-                  : used
-                    ? 'bg-zinc-100 border-zinc-200 text-zinc-400 line-through'
-                    : 'bg-white border-[#DCD4FF] text-[#1E1642] hover:border-[#3A00F8]'
-              }`}
-            >
-              {ch}
-            </button>
-          );
-        })}
-      </div>
+      {solved || failed ? (
+        <PlayAgainButton gatePassed={gatePassed} onClick={reset} />
+      ) : (
+        <>
+          <div className="flex flex-wrap justify-center gap-2">
+            {puzzle.pool.map((letter) => {
+              const used = guessed.includes(letter);
+              const isHit = used && puzzle.clusters.includes(letter);
+              return (
+                <button
+                  key={letter}
+                  type="button"
+                  data-sfx="none"
+                  disabled={used}
+                  aria-label={used ? `${letter} ${isHit ? 'มีในคำนี้' : 'ไม่มีในคำนี้'}` : letter}
+                  onClick={() => handleGuess(letter)}
+                  className={`pressable h-12 min-w-12 rounded-2xl border-[1.5px] px-3 text-base font-bold cursor-pointer disabled:cursor-not-allowed ${
+                    isHit
+                      ? 'border-brand-tint bg-brand-tint text-brand-strong'
+                      : used
+                        ? 'lesson-wrong border-line bg-surface-2 text-muted line-through'
+                        : 'border-line bg-white text-ink hover:border-brand-soft-line'
+                  }`}
+                >
+                  {letter}
+                </button>
+              );
+            })}
+          </div>
+          <GameToolbar
+            status={
+              <span role="img" aria-label={`พลาดได้อีก ${livesLeft} ครั้ง`} className="flex items-center gap-1">
+                {Array.from({ length: MAX_LIVES }, (_, idx) => (
+                  <Heart
+                    key={idx}
+                    aria-hidden="true"
+                    className={`h-5 w-5 ${idx < livesLeft ? 'fill-current text-brand' : 'text-line-strong'}`}
+                  />
+                ))}
+              </span>
+            }
+            hintLabel={showTextHint ? 'เปิด 1 ตัว' : 'ขอคำใบ้'}
+            onHint={handleHint}
+          />
+        </>
+      )}
     </div>
   );
 }
 
-/* ============================================================================
-   GAME 2: MEMORY / MATCHING GAME WITH HINT & MASCOT REACTIONS
-   ============================================================================ */
-function MemoryChallenge({
-  pairs,
-  seed,
-  onReact,
-  onComplete,
-}: {
+function MemoryGame({ pairs, seed, gatePassed, onReact, onComplete }: GameProps & {
   pairs: LessonPair[];
   seed: string;
-  onReact: (mood: StarMood, speech: string) => void;
-  onComplete: (passed: boolean, scorePct: number) => void;
 }) {
   const deck = useMemo(() => {
-    const activePairs = pairs.slice(0, 3);
-    const cards = activePairs.flatMap((p) => [
-      { uid: `${p.id}_term`, pairId: p.id, kind: 'คำศัพท์', text: p.term },
-      { uid: `${p.id}_mean`, pairId: p.id, kind: 'ความหมาย', text: p.meaning },
+    const cards = pairs.slice(0, 3).flatMap((pair) => [
+      { uid: `${pair.id}_term`, pairId: pair.id, kind: 'คำ', text: pair.term },
+      { uid: `${pair.id}_mean`, pairId: pair.id, kind: 'ความหมาย', text: pair.meaning },
     ]);
     return shuffleWithSeed(cards, seed + 'mem_gate');
   }, [pairs, seed]);
@@ -459,385 +434,297 @@ function MemoryChallenge({
   const [flipped, setFlipped] = useState<string[]>([]);
   const [matched, setMatched] = useState<string[]>([]);
   const [moves, setMoves] = useState(0);
-  const [locked, setLocked] = useState(false);
+  const [mismatched, setMismatched] = useState(false);
   const [hintPairId, setHintPairId] = useState<string | null>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const hintTimer = useRef<number | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(closeTimer.current);
+      window.clearTimeout(hintTimer.current);
+    },
+    []
+  );
 
   const totalPairs = deck.length / 2;
+  const finished = matched.length === totalPairs;
+
+  const closeMismatch = () => {
+    window.clearTimeout(closeTimer.current);
+    setFlipped([]);
+    setMismatched(false);
+  };
 
   const handleFlip = (uid: string, pairId: string) => {
-    if (locked || flipped.includes(uid) || matched.includes(pairId)) return;
-    playSfx('pop');
+    if (mismatched) {
+      closeMismatch();
+      return;
+    }
+    if (flipped.includes(uid) || matched.includes(pairId)) return;
     const nextFlipped = [...flipped, uid];
     setFlipped(nextFlipped);
+    if (nextFlipped.length < 2) {
+      playSfx('pop');
+      return;
+    }
 
-    if (nextFlipped.length === 2) {
-      const nextMoves = moves + 1;
-      setMoves(nextMoves);
-      const first = deck.find((c) => c.uid === nextFlipped[0]);
-      const second = deck.find((c) => c.uid === nextFlipped[1]);
-      if (first && second && first.pairId === second.pairId) {
-        const nextMatched = [...matched, first.pairId];
-        setMatched(nextMatched);
-        setFlipped([]);
-        setHintPairId(null);
+    const nextMoves = moves + 1;
+    setMoves(nextMoves);
+    const first = deck.find((card) => card.uid === nextFlipped[0]);
+    if (first?.pairId !== pairId) {
+      playSfx('wrong');
+      onReact('encourage', 'สองใบนี้ยังไม่คู่กัน จำตำแหน่งไว้แล้วลองใหม่');
+      setMismatched(true);
+      closeTimer.current = window.setTimeout(closeMismatch, 2400);
+      return;
+    }
 
-        if (nextMatched.length === totalPairs) {
-          // 3-5 moves = 100%, 6 moves = 85%, 7 moves = 70%, 8 moves = 60%, >8 moves = <60%
-          const pct = Math.max(30, Math.min(100, 100 - Math.max(0, nextMoves - 4) * 12));
-          if (pct >= PASS_THRESHOLD_PCT) {
-            playSfx('celebrate');
-            onReact(
-              'celebrate',
-              `จับคู่ครบใน ${nextMoves} ครั้ง (${pct}%) สุดยอดเลย! พร้อมไปด่านถัดไปแล้ว 🎉`
-            );
-            onComplete(true, pct);
-          } else {
-            playSfx('wrong');
-            onReact(
-              'encourage',
-              `จับคู่ครบแล้วแต่เปิดไป ${nextMoves} ครั้ง (${pct}%) ลองเล่นอีกรอบให้เปิดไม่เกิน 7 ครั้งนะ สู้ๆ! 💛`
-            );
-            onComplete(false, pct);
-          }
-        } else {
-          playSfx('correct');
-          onReact('celebrate', `จับคู่ถูกแล้ว! (${nextMatched.length}/${totalPairs} คู่) เก่งมาก ✨`);
-        }
-      } else {
-        playSfx('wrong');
-        onReact('encourage', 'ยังไม่ตรงคู่นะ ไม่เป็นไร! จำตำแหน่งไว้แล้วลองเปิดใหม่อีกที 💛');
-        setLocked(true);
-        window.setTimeout(() => {
-          setFlipped([]);
-          setLocked(false);
-        }, 720);
-      }
+    const nextMatched = [...matched, pairId];
+    setMatched(nextMatched);
+    setFlipped([]);
+    setHintPairId(null);
+    if (nextMatched.length < totalPairs) {
+      playSfx('correct');
+      onReact('celebrate', `คู่นี้ถูกแล้ว ได้ ${nextMatched.length} จาก ${totalPairs} คู่`);
+      return;
+    }
+
+    const pct = Math.max(30, Math.min(100, 100 - Math.max(0, nextMoves - 4) * 12));
+    if (pct >= PASS_THRESHOLD_PCT) {
+      playSfx('celebrate');
+      onReact('celebrate', `จับคู่ครบใน ${nextMoves} ครั้ง`);
+      onComplete(true, pct);
+    } else {
+      playSfx('wrong');
+      onReact('encourage', `จับคู่ครบแล้ว รอบหน้าลองเปิดไม่เกิน 7 ครั้งนะ`);
+      onComplete(false, pct);
     }
   };
 
-  const triggerHint = () => {
-    const remaining = deck.find((c) => !matched.includes(c.pairId));
+  const handleHint = () => {
+    const remaining = deck.find((card) => !matched.includes(card.pairId));
     if (!remaining) return;
     playSfx('step');
     setHintPairId(remaining.pairId);
-    onReact('thinking', 'น้องดาวทำกรอบสีเหลืองใบ้คู่ที่ตรงกันให้แล้วนะ รีบแตะเปิดเลย! 💡');
-    window.setTimeout(() => setHintPairId(null), 2000);
+    onReact('thinking', 'ไพ่สองใบที่มีกรอบสีม่วงคู่กันนะ');
+    window.clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => setHintPairId(null), 4000);
   };
 
   const reset = () => {
-    setFlipped([]);
+    closeMismatch();
     setMatched([]);
     setMoves(0);
-    setLocked(false);
     setHintPairId(null);
-    onReact('thinking', 'มาเริ่มจับคู่ไพ่ความจำกันใหม่นะ! ลองเปิดไพ่ 2 ใบที่คู่กันเลย');
+    onReact('thinking', 'เริ่มจับคู่ใหม่กัน');
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="font-bold text-[#3A00F8]">
-          ได้ {matched.length}/{totalPairs} คู่ · เปิด {moves} ครั้ง
-        </span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-sfx="none"
-            disabled={matched.length === totalPairs}
-            onClick={triggerHint}
-            className="inline-flex items-center gap-1 rounded-full bg-[#FFF9D6] border border-[#F3DF7C] px-2.5 py-1 text-[11px] font-bold text-[#1E1642] hover:bg-[#FFF839] disabled:opacity-40 cursor-pointer"
-          >
-            <Lightbulb className="w-3.5 h-3.5 text-[#D97706]" />
-            <span>ขอคำใบ้</span>
-          </button>
-          <button
-            type="button"
-            onClick={reset}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A5478] hover:text-[#3A00F8] cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            เริ่มใหม่
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2.5">
-        {deck.map((card) => {
-          const isOpen = flipped.includes(card.uid) || matched.includes(card.pairId);
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2">
+        {deck.map((card, idx) => {
           const isDone = matched.includes(card.pairId);
+          const isFlipped = flipped.includes(card.uid);
           const isHinted = hintPairId === card.pairId && !isDone;
           return (
             <button
               key={card.uid}
               type="button"
               data-sfx="none"
+              disabled={isDone}
+              aria-label={
+                isDone || isFlipped
+                  ? `${card.kind}: ${card.text}${isDone ? ' จับคู่แล้ว' : ''}`
+                  : `ไพ่ใบที่ ${idx + 1} ยังไม่เปิด${isHinted ? ' ใบ้ว่าใบนี้มีคู่' : ''}`
+              }
               onClick={() => handleFlip(card.uid, card.pairId)}
-              className={`min-h-[84px] rounded-2xl border-2 p-2.5 text-left transition-all cursor-pointer flex flex-col justify-center ${
+              className={`pressable min-h-[120px] rounded-2xl border-[1.5px] p-3 cursor-pointer disabled:cursor-not-allowed ${
                 isDone
-                  ? 'bg-[#EBE5FF] border-[#3A00F8] text-[#1E1642]'
-                  : isOpen
-                    ? 'bg-[#FFF9D6] border-[#F4B624] text-[#1E1642]'
+                  ? 'lesson-right border-line bg-white text-muted-strong'
+                  : isFlipped
+                    ? mismatched
+                      ? 'lesson-wrong border-rose-300 bg-rose-50 text-ink'
+                      : 'border-brand bg-white text-ink'
                     : isHinted
-                      ? 'bg-[#3A00F8] border-[#FFF839] ring-4 ring-[#FFF839]/70 text-white items-center'
-                      : 'bg-[#3A00F8] border-[#2400A8] text-white items-center shadow-[0_3px_0_#2400A8] active:translate-y-0.5'
+                      ? 'border-brand bg-brand-tint ring-2 ring-brand'
+                      : 'border-brand-tint bg-brand-tint'
               }`}
             >
-              {isOpen ? (
-                <>
-                  <span className="text-[9px] font-extrabold text-[#3A00F8] mb-0.5">
+              {isDone || isFlipped ? (
+                <span className="lesson-flip block text-left">
+                  <span className="flex items-center gap-1 text-xs text-muted-strong">
                     {card.kind}
+                    {isDone && <Check className="h-4 w-4 text-brand" aria-hidden="true" />}
                   </span>
-                  <span className="text-[11px] font-bold leading-snug line-clamp-3">
-                    {card.text}
-                  </span>
-                </>
+                  <span className="mt-1 block text-[13px] font-semibold leading-normal">{card.text}</span>
+                </span>
               ) : (
-                <Sparkles className="w-6 h-6 text-[#FFF839]" />
+                <span className="block text-center text-2xl font-bold text-brand" aria-hidden="true">{idx + 1}</span>
               )}
             </button>
           );
         })}
       </div>
+
+      {finished ? (
+        <PlayAgainButton gatePassed={gatePassed} onClick={reset} />
+      ) : (
+        <GameToolbar
+          status={`ได้ ${matched.length} จาก ${totalPairs} คู่ · เปิด ${moves} ครั้ง`}
+          hintLabel="ขอคำใบ้"
+          onHint={handleHint}
+        />
+      )}
     </div>
   );
 }
 
-/* ============================================================================
-   GAME 3: TIMED RECALL QUIZ WITH PER-QUESTION HINT & MASCOT REACTIONS
-   ============================================================================ */
-function TimedQuizChallenge({
-  questions,
-  onReact,
-  onComplete,
-}: {
+function QuizGame({ questions, active, gatePassed, onReact, onComplete }: GameProps & {
   questions: TimedQuestion[];
-  onReact: (mood: StarMood, speech: string) => void;
-  onComplete: (passed: boolean, scorePct: number) => void;
+  active: boolean;
 }) {
-  const SECONDS_PER_Q = 15;
   const [started, setStarted] = useState(false);
   const [qIdx, setQIdx] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(SECONDS_PER_Q);
+  const [timeLeft, setTimeLeft] = useState(SECONDS_PER_QUESTION);
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
-  const [showHint, setShowHint] = useState(false);
   const [eliminatedIdx, setEliminatedIdx] = useState<number | null>(null);
 
   const current = questions[qIdx];
+  const mainButton = gatePassed ? SECONDARY_BUTTON : PRIMARY_BUTTON;
 
   useEffect(() => {
-    if (!started || finished || picked !== null) return;
+    if (!active || !started || finished || picked !== null) return;
     if (timeLeft <= 0) {
       setPicked(-1);
       playSfx('wrong');
-      onReact('encourage', 'หมดเวลาข้อนี้แล้ว! ไม่เป็นไรนะ อ่านเฉลยสั้นๆ แล้วลุยข้อต่อไปเลย 💛');
+      onReact('encourage', 'หมดเวลาข้อนี้แล้ว อ่านเฉลยแล้วไปต่อกัน');
       return;
     }
-    const timer = window.setTimeout(() => setTimeLeft((t) => t - 1), 1000);
+    const timer = window.setTimeout(() => setTimeLeft((seconds) => seconds - 1), 1000);
     return () => window.clearTimeout(timer);
-  }, [started, finished, picked, timeLeft, onReact]);
+  }, [active, started, finished, picked, timeLeft, onReact]);
+
+  const openQuestion = (idx: number) => {
+    setQIdx(idx);
+    setTimeLeft(SECONDS_PER_QUESTION);
+    setPicked(null);
+    setEliminatedIdx(null);
+    playSfx('step');
+  };
 
   const startQuiz = () => {
     setStarted(true);
-    setQIdx(0);
-    setTimeLeft(SECONDS_PER_Q);
-    setPicked(null);
-    setScore(0);
     setFinished(false);
-    setShowHint(false);
-    setEliminatedIdx(null);
-    playSfx('step');
-    onReact('thinking', 'เริ่มจับเวลาแล้ว! ตั้งสติแล้วเลือกคำตอบที่ใช่ กด 💡 ขอคำใบ้ได้ทุกข้อนะ');
+    setScore(0);
+    openQuestion(0);
+    onReact('thinking', 'เริ่มจับเวลาแล้ว ค่อยๆ อ่านแล้วเลือกคำตอบ');
   };
 
   const handleHint = () => {
-    if (!current || picked !== null || showHint) return;
+    if (picked !== null || eliminatedIdx !== null) return;
     playSfx('step');
-    setShowHint(true);
-    // Eliminate 1 wrong option (50/50 helper)
-    const wrongIdx = current.options.findIndex((_, idx) => idx !== current.correctIndex);
-    if (wrongIdx >= 0) setEliminatedIdx(wrongIdx);
-    onReact('thinking', 'น้องดาวตัดตัวเลือกผิดออกให้ 1 ข้อ พร้อมคำใบ้แล้วนะ! 💡');
+    setEliminatedIdx(current.options.findIndex((_, idx) => idx !== current.correctIndex));
+    onReact('thinking', 'ตัดข้อที่ผิดออกให้หนึ่งข้อแล้ว');
   };
 
   const handleAnswer = (optIdx: number) => {
-    if (picked !== null || !current) return;
+    if (picked !== null) return;
     setPicked(optIdx);
     if (optIdx === current.correctIndex) {
-      setScore((s) => s + 1);
+      setScore((prev) => prev + 1);
       playSfx('correct');
-      onReact('celebrate', 'ตอบถูกเป๊ะเลย!! ความจำดีมาก ✨');
+      onReact('celebrate', 'ถูกแล้ว ไปข้อต่อไปกัน');
     } else {
       playSfx('wrong');
-      onReact('encourage', 'ข้อนี้ยังไม่ใช่นะ ไม่เป็นไรเลย! อ่านคำอธิบายด้านล่างแล้วไปต่อกัน 💛');
+      onReact('encourage', 'ข้อนี้ยังไม่ใช่ อ่านเหตุผลด้านล่างก่อนนะ');
     }
   };
 
-  const nextQuestion = () => {
-    if (qIdx + 1 >= questions.length) {
-      const pct = Math.round((score / Math.max(1, questions.length)) * 100);
-      setFinished(true);
-      if (pct >= PASS_THRESHOLD_PCT) {
-        playSfx('celebrate');
-        onReact('celebrate', `เย้!! ได้ ${score}/${questions.length} (${pct}%) ผ่านด่านนี้เรียบร้อย! 🎉`);
-        onComplete(true, pct);
-      } else {
-        playSfx('wrong');
-        onReact(
-          'encourage',
-          `ได้ ${score}/${questions.length} (${pct}%) ยังไม่ถึงเกณฑ์ 60% ไม่เป็นไรนะ กดแก้มืออีกรอบได้เลย 💛`
-        );
-        onComplete(false, pct);
-      }
-    } else {
-      setQIdx((i) => i + 1);
-      setPicked(null);
-      setTimeLeft(SECONDS_PER_Q);
-      setShowHint(false);
-      setEliminatedIdx(null);
-      playSfx('step');
-      onReact('thinking', `มาต่อข้อ ${qIdx + 2}/${questions.length} กันเลย! คิดดีๆ นะ`);
+  const goNext = () => {
+    if (qIdx + 1 < questions.length) {
+      openQuestion(qIdx + 1);
+      onReact('thinking', `ข้อ ${qIdx + 2} จาก ${questions.length}`);
+      return;
     }
+    const pct = Math.round((score / Math.max(1, questions.length)) * 100);
+    const passed = pct >= PASS_THRESHOLD_PCT;
+    setFinished(true);
+    playSfx(passed ? 'celebrate' : 'wrong');
+    onReact(
+      passed ? 'celebrate' : 'encourage',
+      passed
+        ? `ตอบถูก ${score} จาก ${questions.length} ข้อ`
+        : `ตอบถูก ${score} จาก ${questions.length} ข้อ ลองอีกรอบได้เลย`
+    );
+    onComplete(passed, pct);
   };
 
   if (!started) {
     return (
-      <div className="rounded-2xl bg-[#F3F0FF] border-2 border-[#DCD4FF] p-4 text-center space-y-3">
-        <div className="w-11 h-11 rounded-2xl bg-[#3A00F8] text-[#FFF839] mx-auto flex items-center justify-center">
-          <Timer className="w-5 h-5" />
-        </div>
-        <div className="space-y-0.5">
-          <p className="text-sm font-extrabold text-[#1E1642]">
-            ควิซจับเวลา ({questions.length} ข้อ · ข้อละ {SECONDS_PER_Q} วิ)
-          </p>
-          <p className="text-[11px] text-[#5A5478]">
-            ต้องตอบถูกอย่างน้อย 60% เพื่อผ่านด่าน (มีปุ่ม 💡 Hint ช่วยตัดช้อยส์ทุกข้อ)
-          </p>
-        </div>
-        <button
-          type="button"
-          data-sfx="none"
-          onClick={startQuiz}
-          className="w-full rounded-full bg-[#3A00F8] hover:bg-[#2B00C9] text-white py-3 text-xs font-extrabold shadow-[0_4px_0_#2400A8] cursor-pointer"
-        >
-          เริ่มควิซจับเวลาเลย!
+      <div className="space-y-4 text-center">
+        <p className="text-[15px] leading-[1.65] text-ink">
+          {questions.length} ข้อ ข้อละ {SECONDS_PER_QUESTION} วินาที ตอบถูก {PASS_THRESHOLD_PCT}% ขึ้นไปถือว่าผ่าน
+        </p>
+        <button type="button" data-sfx="none" onClick={startQuiz} className={mainButton}>
+          <Timer className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>เริ่มจับเวลา</span>
         </button>
       </div>
     );
   }
 
   if (finished) {
-    const pct = Math.round((score / Math.max(1, questions.length)) * 100);
     return (
-      <div className="rounded-2xl bg-[#FFF9D6] border-2 border-[#F4B624] p-4 text-center space-y-2.5">
-        <Trophy className="w-7 h-7 text-[#3A00F8] mx-auto" />
-        <p className="text-sm font-extrabold text-[#1E1642]">
-          คะแนนควิซจับเวลา: {score}/{questions.length} ({pct}%)
+      <div className="space-y-4 text-center">
+        <p className="text-xl font-bold leading-[1.35] text-ink">
+          ถูก {score} จาก {questions.length} ข้อ
         </p>
-        <button
-          type="button"
-          data-sfx="none"
-          onClick={startQuiz}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white border-2 border-[#3A00F8] text-[#3A00F8] px-4 py-2 text-xs font-extrabold cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          เล่นอีกรอบ
-        </button>
+        <PlayAgainButton gatePassed={gatePassed} onClick={startQuiz} />
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
-        <span className="text-[#3A00F8]">
-          ข้อ {qIdx + 1}/{questions.length} · ถูก {score}
-        </span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-sfx="none"
-            disabled={picked !== null || showHint}
-            onClick={handleHint}
-            className="inline-flex items-center gap-1 rounded-full bg-[#FFF9D6] border border-[#F3DF7C] px-2.5 py-0.5 text-[11px] font-bold text-[#1E1642] disabled:opacity-40 cursor-pointer"
-          >
-            <Lightbulb className="w-3 h-3 text-[#D97706]" />
-            <span>Hint 50/50</span>
-          </button>
-          <span
-            className={`px-2.5 py-0.5 rounded-full ${
-              timeLeft <= 5 ? 'bg-rose-100 text-rose-700' : 'bg-[#EBE5FF] text-[#3A00F8]'
-            }`}
-          >
-            ⏱ {timeLeft} วิ
-          </span>
-        </div>
-      </div>
-
-      <div className="h-2 w-full rounded-full bg-[#ECEAF4] overflow-hidden">
+    <div className="space-y-4">
+      <GameToolbar
+        status={`ข้อ ${qIdx + 1} จาก ${questions.length} · เหลือ ${timeLeft} วินาที`}
+        hintLabel="ขอคำใบ้"
+        hintDisabled={picked !== null || eliminatedIdx !== null}
+        onHint={handleHint}
+      />
+      <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-brand-tint">
         <div
-          className={`h-full transition-all duration-1000 ${
-            timeLeft <= 5 ? 'bg-rose-500' : 'bg-[#3A00F8]'
-          }`}
-          style={{ width: `${(timeLeft / SECONDS_PER_Q) * 100}%` }}
+          key={qIdx}
+          className={`lesson-timer h-full origin-left ${timeLeft <= 5 ? 'bg-rose-500' : 'bg-brand'}`}
+          style={{ transform: `scaleX(${timeLeft / SECONDS_PER_QUESTION})` }}
         />
       </div>
 
-      <p className="text-xs font-extrabold text-[#1E1642] leading-relaxed">
-        {current.prompt}
-      </p>
-
-      {showHint && (
-        <div className="rounded-xl bg-[#FFF9D6] border border-[#F3DF7C] p-2.5 text-[11px] text-[#1E1642]">
-          <strong className="text-[#3A00F8]">💡 คำใบ้: </strong>
-          {current.hint}
-        </div>
-      )}
+      <p className="text-base font-semibold leading-[1.65] text-ink">{current.prompt}</p>
+      {eliminatedIdx !== null && picked === null && <HintLine text={current.hint} />}
 
       <div className="space-y-2">
-        {current.options.map((opt, idx) => {
-          const isEliminated = eliminatedIdx === idx && picked === null;
-          const isPicked = picked === idx;
-          const isRight = picked !== null && idx === current.correctIndex;
-          return (
-            <button
-              key={`${current.id}_${idx}`}
-              type="button"
-              data-sfx="none"
-              disabled={picked !== null || isEliminated}
-              onClick={() => handleAnswer(idx)}
-              className={`w-full rounded-xl border-2 p-3 text-left text-xs font-semibold transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                isEliminated
-                  ? 'bg-zinc-100 border-zinc-200 text-zinc-400 line-through opacity-50 cursor-not-allowed'
-                  : isRight
-                    ? 'bg-[#EBE5FF] border-[#3A00F8] text-[#1E1642]'
-                    : isPicked
-                      ? 'bg-rose-50 border-rose-300 text-rose-700'
-                      : 'bg-white border-[#E2DCFB] text-[#1E1642] hover:border-[#3A00F8]'
-              }`}
-            >
-              <span className="leading-snug">{opt}</span>
-              {isRight && <CheckCircle2 className="w-4 h-4 text-[#3A00F8] shrink-0" />}
-              {isPicked && !isRight && <XCircle className="w-4 h-4 text-rose-500 shrink-0" />}
-            </button>
-          );
-        })}
+        {current.options.map((option, idx) => (
+          <AnswerOption
+            key={`${current.id}_${idx}`}
+            text={option}
+            answered={picked !== null}
+            picked={picked === idx}
+            correct={idx === current.correctIndex}
+            eliminated={eliminatedIdx === idx && picked === null}
+            onClick={() => handleAnswer(idx)}
+          />
+        ))}
       </div>
 
       {picked !== null && (
-        <div className="space-y-2">
-          <div className="rounded-xl bg-[#F3F0FF] border border-[#DCD4FF] p-2.5 text-[11px] text-[#1E1642] leading-relaxed">
-            {picked === -1 && <strong className="text-rose-600 block mb-0.5">หมดเวลา!</strong>}
-            {current.explanation}
-          </div>
-          <button
-            type="button"
-            data-sfx="none"
-            onClick={nextQuestion}
-            className="w-full rounded-full bg-[#3A00F8] text-white py-2.5 text-xs font-extrabold cursor-pointer"
-          >
-            {qIdx + 1 >= questions.length ? 'สรุปคะแนนด่านนี้' : 'ข้อถัดไป ›'}
+        <div className="lesson-fade space-y-4">
+          <p className="text-[15px] leading-[1.65] text-ink-2">{current.explanation}</p>
+          <button type="button" data-sfx="none" onClick={goNext} className={mainButton}>
+            {qIdx + 1 < questions.length ? 'ไปข้อถัดไป' : 'ดูคะแนน'}
           </button>
         </div>
       )}
@@ -845,232 +732,213 @@ function TimedQuizChallenge({
   );
 }
 
-/* ============================================================================
-   MAIN LEVEL CHALLENGE GATE (LEVEL INDICATOR + MASCOT + 3 GAMES + PASS GATE)
-   ============================================================================ */
+export function AnswerOption({ text, answered, picked, correct, eliminated = false, onClick }: {
+  text: string;
+  answered: boolean;
+  picked: boolean;
+  correct: boolean;
+  eliminated?: boolean;
+  onClick: () => void;
+}) {
+  const showRight = answered && correct;
+  const showWrong = answered && picked && !correct;
+  return (
+    <button
+      type="button"
+      data-sfx="none"
+      disabled={answered || eliminated}
+      onClick={onClick}
+      className={`pressable flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl border-[1.5px] px-4 py-3 text-left text-[15px] leading-normal cursor-pointer disabled:cursor-not-allowed ${
+        showRight
+          ? `border-brand bg-brand-tint font-semibold text-brand-strong ${picked ? 'lesson-right' : ''}`
+          : showWrong
+            ? 'lesson-wrong border-rose-300 bg-rose-50 text-rose-700'
+            : eliminated
+              ? 'border-line bg-surface-2 text-muted line-through'
+              : answered
+                ? 'border-line bg-white text-muted-strong'
+                : 'border-line bg-white text-ink hover:border-brand-soft-line'
+      }`}
+    >
+      <span className="min-w-0">{text}</span>
+      {showRight && (
+        <span className="shrink-0">
+          <Check className="h-5 w-5" aria-hidden="true" />
+          <span className="sr-only">คำตอบที่ถูก</span>
+        </span>
+      )}
+      {showWrong && (
+        <span className="shrink-0">
+          <X className="h-5 w-5" aria-hidden="true" />
+          <span className="sr-only">ยังไม่ถูก</span>
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Stage 2: win any one game to go on and write the summary. */
 export function LevelChallengeGate({
   mission,
   defaultGame,
   proofHref = '/proof',
   roadmapStep,
   roadmapTopicTitle,
-  roadmapStepTitle,
+  active = true,
 }: LevelChallengeGateProps) {
   const [levelCtx, setLevelCtx] = useState<ActiveLevelContext | null>(null);
+  const [result, setResult] = useState<{ passed: boolean; scorePct: number } | null>(null);
+  const passKey = `${PASS_KEY_PREFIX}${mission.missionId}`;
 
   useEffect(() => {
     setLevelCtx(loadActiveLevelContext());
-  }, [mission.missionId]);
+    let savedScore: string | null = null;
+    try {
+      savedScore = window.sessionStorage.getItem(passKey);
+    } catch {
+      // Storage can be blocked; the learner just plays again.
+    }
+    setResult(savedScore === null ? null : { passed: true, scorePct: Number(savedScore) });
+  }, [passKey]);
 
-  // Infer level number from explicit roadmapStep prop, active context, mission field, or title ("Lv.2 ...")
-  const inferredLv = useMemo(() => {
+  const levelNumber = useMemo(() => {
     if (typeof roadmapStep === 'number' && roadmapStep >= 1) return roadmapStep;
     if (levelCtx?.step) return levelCtx.step;
-    if (typeof mission.roadmapStep === 'number' && mission.roadmapStep >= 1) {
-      return mission.roadmapStep;
-    }
+    if (typeof mission.roadmapStep === 'number' && mission.roadmapStep >= 1) return mission.roadmapStep;
     const match = mission.tags?.['[[TOPIC_TITLE]]']?.match(/Lv\.?\s*(\d+)/i);
     return match ? Number(match[1]) : 1;
   }, [roadmapStep, levelCtx, mission.roadmapStep, mission.tags]);
 
-  const totalSteps = levelCtx?.totalSteps ?? 4;
   const roadmapTitle =
     roadmapTopicTitle ||
     levelCtx?.roadmapTopicTitle ||
     mission.roadmapTopicTitle ||
     mission.tags?.['[[TOPIC_TITLE]]'] ||
     '';
-  const stepLabelTitle =
-    roadmapStepTitle ||
-    levelCtx?.stepTitle ||
-    mission.roadmapStepTitle ||
-    '';
-
-  const initialGame: ChallengeGameId = useMemo(() => {
-    if (defaultGame) return defaultGame;
-    const cycle: ChallengeGameId[] = ['hangman', 'memory', 'timed-quiz'];
-    return cycle[(Math.max(1, inferredLv) - 1) % cycle.length];
-  }, [defaultGame, inferredLv]);
-
-  const [activeGame, setActiveGame] = useState<ChallengeGameId>(initialGame);
-  const [mascotMood, setMascotMood] = useState<StarMood>('thinking');
-  const [mascotSpeech, setMascotSpeech] = useState<string>(
-    `กำลังลุย Lv.${inferredLv}/${totalSteps}! ผ่านมินิเกมให้ได้ ≥ ${PASS_THRESHOLD_PCT}% เพื่อปลดล็อกด่านถัดไปนะ`
-  );
-  const [hasInteracted, setHasInteracted] = useState(false);
-  const [challengeResult, setChallengeResult] = useState<{
-    passed: boolean;
-    scorePct: number;
-  } | null>(null);
-
-  useEffect(() => {
-    if (!hasInteracted) {
-      setMascotSpeech(
-        `กำลังลุย Lv.${inferredLv}/${totalSteps}! ผ่านมินิเกมให้ได้ ≥ ${PASS_THRESHOLD_PCT}% เพื่อปลดล็อกด่านถัดไปนะ`
-      );
-    }
-  }, [inferredLv, totalSteps, hasInteracted]);
 
   const data = useMemo(() => extractChallengeData(mission), [mission]);
+  const games = GAME_TABS.filter((game) => game.id !== 'hangman' || data.wordPuzzle);
+  const [chosenGame, setChosenGame] = useState<ChallengeGameId | null>(null);
+  const preferredGame = chosenGame ?? defaultGame ?? 'hangman';
+  const activeGame: ChallengeGameId = games.some((game) => game.id === preferredGame)
+    ? preferredGame
+    : 'memory';
 
-  const handleReact = (mood: StarMood, speech: string) => {
-    setHasInteracted(true);
-    setMascotMood(mood);
-    setMascotSpeech(speech);
+  const otherGames = games.filter((game) => game.id !== activeGame);
+  const [choosingGame, setChoosingGame] = useState(false);
+  const chooseGameRef = useRef<HTMLButtonElement | null>(null);
+
+  const [reaction, setReaction] = useState<{ mood: StarMood; speech: string } | null>(null);
+  const mood = reaction?.mood ?? 'thinking';
+  const speech = reaction?.speech ?? games.find((game) => game.id === activeGame)?.intro;
+
+  const handleReact = useCallback((nextMood: StarMood, nextSpeech: string) => {
+    setReaction({ mood: nextMood, speech: nextSpeech });
+  }, []);
+
+  const switchGame = (id: ChallengeGameId) => {
+    setChosenGame(id);
+    setReaction(null);
+    setChoosingGame(false);
+    // The list that was tapped is gone and the new game starts at the top.
+    chooseGameRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleComplete = (passed: boolean, scorePct: number) => {
-    setHasInteracted(true);
-    setChallengeResult({ passed, scorePct });
-    if (passed && roadmapTitle) {
-      markLevelPassed(roadmapTitle, inferredLv, scorePct);
+    // A later lost round never takes away a win.
+    const best = result?.passed
+      ? { passed: true, scorePct: passed ? Math.max(result.scorePct, scorePct) : result.scorePct }
+      : { passed, scorePct };
+    setResult(best);
+    if (!passed) return;
+    try {
+      window.sessionStorage.setItem(passKey, String(best.scorePct));
+    } catch {
+      // See above.
     }
+    if (roadmapTitle) markLevelPassed(roadmapTitle, levelNumber, best.scorePct);
   };
 
-  const isPassed = Boolean(challengeResult?.passed);
+  const gatePassed = Boolean(result?.passed);
+  const gameProps = { gatePassed, onReact: handleReact, onComplete: handleComplete };
 
   return (
-    <section
-      aria-label="ภารกิจมินิเกมประจำด่าน"
-      className="space-y-3.5"
-    >
-      {/* Current Level + Strictly Ascending Checkpoints Banner */}
-      <div className="rounded-3xl bg-white border-2 border-[#E2DCFB] p-4 shadow-[0_4px_0_#E8E2FF] space-y-3.5">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#3A00F8] text-white px-3 py-1 text-xs font-extrabold shadow-xs shrink-0">
-              <Flag className="w-3.5 h-3.5 text-[#FFF839]" />
-              <span>
-                กำลังทำภารกิจ Lv.{inferredLv} / {totalSteps}
-              </span>
-            </span>
-            {stepLabelTitle && (
-              <span className="text-[11px] font-bold text-[#5A5478] truncate max-w-[140px]">
-                {stepLabelTitle}
-              </span>
-            )}
-          </div>
-
-          {/* Ascending Checkpoint Dots 1 -> 4 */}
-          <div className="flex items-center gap-1" aria-label="จุดเช็กพอยต์จากน้อยไปมาก">
-            {Array.from({ length: totalSteps }, (_, idx) => {
-              const lv = idx + 1;
-              const done = lv < inferredLv || (lv === inferredLv && isPassed);
-              const current = lv === inferredLv && !isPassed;
-              return (
-                <span
-                  key={lv}
-                  className={`w-6 h-6 rounded-full text-[10px] font-extrabold flex items-center justify-center border ${
-                    done
-                      ? 'bg-[#3A00F8] border-[#2400A8] text-[#FFF839]'
-                      : current
-                        ? 'bg-[#FFF839] border-[#3A00F8] text-[#3A00F8]'
-                        : 'bg-[#F3F0FF] border-[#DCD4FF] text-[#8E88A8]'
-                  }`}
-                >
-                  {done ? '✓' : lv}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Live Reactive Star Mascot */}
-        <div className="rounded-2xl bg-[#F8F6FF] border border-[#E6E0FF] p-3">
-          <StarCharacter mood={mascotMood} size="sm" speech={mascotSpeech} />
-        </div>
-
-        {/* 3 Mini-Game Selector */}
-        <div className="grid grid-cols-3 gap-1.5">
-          {GAME_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeGame === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setActiveGame(tab.id);
-                  setMascotMood('thinking');
-                  setMascotSpeech(
-                    `มาลองโหมด "${tab.label}" กัน! ตอบให้ได้ ≥ ${PASS_THRESHOLD_PCT}% นะ กด 💡 ดูคำใบ้ได้ตลอด`
-                  );
-                }}
-                className={`flex flex-col items-center justify-center gap-1 rounded-2xl py-2 px-1.5 text-[10px] font-extrabold transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#3A00F8] text-white shadow-[0_2px_0_#2400A8]'
-                    : 'bg-[#F3F0FF] text-[#3B3363] hover:bg-[#E7E1FF]'
-                }`}
-              >
-                <Icon className={`w-4 h-4 ${active ? 'text-[#FFF839]' : 'text-[#3A00F8]'}`} />
-                <span className="truncate max-w-full">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Active Mini-Game */}
-        <div className="pt-1">
-          {activeGame === 'hangman' && (
-            <HangmanChallenge
-              puzzle={data.wordPuzzle}
-              onReact={handleReact}
-              onComplete={handleComplete}
-            />
-          )}
-          {activeGame === 'memory' && (
-            <MemoryChallenge
-              pairs={data.pairs}
-              seed={mission.missionId}
-              onReact={handleReact}
-              onComplete={handleComplete}
-            />
-          )}
-          {activeGame === 'timed-quiz' && (
-            <TimedQuizChallenge
-              questions={data.timedQuestions}
-              onReact={handleReact}
-              onComplete={handleComplete}
-            />
-          )}
-        </div>
+    <div className="space-y-6">
+      <div aria-live="polite">
+        <StarCharacter mood={mood} size="sm" speech={speech} bubble={false} />
       </div>
 
-      {/* Pass / Lock Gate CTA */}
-      {challengeResult && !challengeResult.passed && (
-        <div className="rounded-2xl bg-rose-50 border-2 border-rose-200 p-3.5 text-center space-y-1">
-          <p className="text-xs font-extrabold text-rose-700">
-            คะแนนได้ {challengeResult.scorePct}% (ยังไม่ถึงเกณฑ์ {PASS_THRESHOLD_PCT}%)
-          </p>
-          <p className="text-[11px] text-rose-600">
-            ยังไม่สามารถผ่านไป Lv.{Math.min(totalSteps, inferredLv + 1)} ได้ กรุณากดเล่นมินิเกมอีกรอบนะ!
-          </p>
+      {/* All games stay mounted so switching between them keeps each one's progress. */}
+      {data.wordPuzzle && (
+        <div key={`word_${mission.missionId}`} hidden={activeGame !== 'hangman'} className="lesson-fade">
+          <WordGame puzzle={data.wordPuzzle} {...gameProps} />
         </div>
       )}
+      <div key={`memory_${mission.missionId}`} hidden={activeGame !== 'memory'} className="lesson-fade">
+        <MemoryGame pairs={data.pairs} seed={mission.missionId} {...gameProps} />
+      </div>
+      <div key={`quiz_${mission.missionId}`} hidden={activeGame !== 'timed-quiz'} className="lesson-fade">
+        <QuizGame
+          questions={data.timedQuestions}
+          active={active && activeGame === 'timed-quiz'}
+          {...gameProps}
+        />
+      </div>
 
-      {isPassed ? (
-        <Link
-          href={proofHref}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#3A00F8] hover:bg-[#2B00C9] text-white py-3.5 px-5 text-xs font-extrabold shadow-[0_5px_0_#2400A8] transition-all min-h-[48px]"
-        >
-          <span>
-            ผ่าน Lv.{inferredLv} แล้ว ({challengeResult?.scorePct}%) · บันทึกผลงาน & ปลดล็อกด่านถัดไป
-          </span>
-          <ArrowRight className="w-4 h-4 text-[#FFF839] shrink-0" />
-        </Link>
+      {gatePassed ? (
+        <div className="lesson-pass space-y-3 text-center">
+          <p className="text-[15px] font-semibold leading-[1.65] text-ink text-balance">
+            ผ่านเกมแล้ว ได้ {result?.scorePct}% ต่อไปลองเขียนสรุปด้วยคำของคุณ
+          </p>
+          <Link href={proofHref} className={PRIMARY_BUTTON}>
+            <span>เขียนสรุป</span>
+            <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+          </Link>
+        </div>
       ) : (
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#E5E3F0] text-[#6E6887] py-3.5 px-5 text-xs font-extrabold cursor-not-allowed min-h-[48px]"
-        >
-          <Lock className="w-4 h-4 shrink-0" />
-          <span>
-            ผ่านมินิเกม Lv.{inferredLv} (≥ {PASS_THRESHOLD_PCT}%) เพื่อปลดล็อกด่านถัดไป
-          </span>
-        </button>
+        result && (
+          <p className="text-center text-[13px] leading-relaxed text-muted-strong">
+            รอบนี้ได้ {result.scorePct}% ต้องได้ {PASS_THRESHOLD_PCT}% ขึ้นไป
+          </p>
+        )
       )}
-    </section>
+
+      <div className="text-center">
+        <button
+          ref={chooseGameRef}
+          type="button"
+          aria-expanded={choosingGame}
+          onClick={() => setChoosingGame((open) => !open)}
+          className={TEXT_BUTTON}
+        >
+          <span>เปลี่ยนเป็นเกมอื่น</span>
+          <ChevronDown className={`lesson-chevron h-4 w-4 ${choosingGame ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+        {choosingGame && (
+          <div className="lesson-fade mt-2">
+            <ul className="divide-y divide-line border-y border-line">
+              {otherGames.map((game) => (
+                <li key={game.id}>
+                  <button
+                    type="button"
+                    onClick={() => switchGame(game.id)}
+                    className="pressable w-full py-3 text-left cursor-pointer"
+                  >
+                    <span className="block text-base font-semibold leading-normal text-ink">{game.label}</span>
+                    <span className="block text-[13px] leading-relaxed text-muted-strong">{game.intro}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {!gatePassed && (
+              <p className="mt-2 text-[13px] leading-relaxed text-muted-strong">
+                ชนะเกมไหนก็ได้หนึ่งเกมก็ไปต่อได้
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
